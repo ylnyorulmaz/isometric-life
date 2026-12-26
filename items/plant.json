@@ -6,10 +6,6 @@
   "position": [1, 11],
   "model": "plant",
   "interactions": [
-    {
-      "action": "Sula",
-      "duration": 2,
-      "happiness": 5
-    }
+    { "action": "Sula", "duration": 2, "happiness": 5, "animation": "water" }
   ]
 }

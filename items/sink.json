@@ -5,5 +5,7 @@
   "size": [2, 1],
   "model": "sink",
   "price": 150,
-  "interactions": [{ "action": "Yıkan", "duration": 3, "hygiene": 45 }]
+  "interactions": [
+    { "action": "Yıkan", "duration": 3, "hygiene": 45, "animation": "wash" }
+  ]
 }

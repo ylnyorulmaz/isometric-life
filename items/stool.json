@@ -6,10 +6,6 @@
   "position": [11, 10],
   "model": "stool",
   "interactions": [
-    {
-      "action": "Mola ver",
-      "duration": 2,
-      "energy": 5
-    }
+    { "action": "Mola ver", "duration": 2, "energy": 5, "animation": "sit" }
   ]
 }

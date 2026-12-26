@@ -9,7 +9,8 @@
     {
       "action": "Dergi oku",
       "duration": 2,
-      "happiness": 4
+      "happiness": 4,
+      "animation": "read"
     }
   ]
 }

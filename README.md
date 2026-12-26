@@ -13,7 +13,7 @@ An isometric, single-player room prototype built with TypeScript, Three.js and P
 | Reset | Home or house button |
 | Shuffle | Yeni Mobilya Düzeni |
 
-The actor walks to furniture before applying a timed effect. Tap the same item again before completion to cycle its actions. Walking elsewhere cancels the action. Tap a need to use the item with the largest matching gain. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay while the tab is visible. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Values reset on reload. Prices are metadata for a future shop.
+The actor walks to furniture before applying a timed effect. Tap the sofa to choose Otur (sit) or Uyu (sleep). Use İptal, Escape or a new destination to cancel. Effects apply only at completion. Tap a need to use the item with the largest matching gain. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay while the tab is visible. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Values reset on reload. Prices are metadata for a future shop.
 
 ## Development
 
@@ -23,7 +23,7 @@ Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run build`. Refresh in
 
 - src/catalog.ts and items/ define content, validation and initial placement.
 - src/models.ts, src/items.ts and src/shapes.ts create and load objects.
-- src/room.ts and src/actor.ts build the room and character.
+- src/room.ts and src/actor.ts and src/poses.ts build the room and character.
 - src/navigation.ts handles movement planning and layout changes.
 - src/camera.ts handles camera and pointer gestures.
 - src/main.ts coordinates input, walking, interactions and rendering.
