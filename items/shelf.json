@@ -5,5 +5,7 @@
   "size": [3, 1],
   "position": [12, 1],
   "model": "shelf",
-  "interactions": [{ "action": "Kitap oku", "duration": 2, "fun": 35 }]
+  "interactions": [
+    { "action": "Kitap oku", "duration": 2, "fun": 35, "animation": "read" }
+  ]
 }

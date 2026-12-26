@@ -6,6 +6,12 @@
   "model": "toilet",
   "price": 150,
   "interactions": [
-    { "action": "Tuvaleti kullan", "duration": 3, "bladder": 80, "hygiene": -5 }
+    {
+      "action": "Tuvaleti kullan",
+      "duration": 3,
+      "bladder": 80,
+      "hygiene": -5,
+      "animation": "sit"
+    }
   ]
 }

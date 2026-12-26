@@ -3,6 +3,7 @@ import { needsPanel } from "./hud";
 import * as THREE from "three";
 import { gridFor, pathTo, shuffleLayout } from "./navigation";
 import { room } from "./room";
+import { pose, resetPose } from "./poses";
 import { character } from "./actor";
 import { furnish, type Item, type Cell } from "./items";
 import { N } from "./catalog";
@@ -27,7 +28,8 @@ async function start() {
 
   const walls = room(scene, N);
   const items = await furnish(scene);
-  const { actor, body, legs, arms } = character(scene);
+  const rig = character(scene);
+  const { actor, body, legs, arms } = rig;
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
@@ -83,6 +85,26 @@ async function start() {
 
   // Furniture actions use the closest reachable free edge of the footprint.
   let pending: { item: Item; index: number; remaining: number } | undefined;
+  const actions = document.querySelector<HTMLElement>("#actions")!;
+  const progress = document.querySelector<HTMLProgressElement>("#progress")!;
+  const cancel = document.querySelector<HTMLButtonElement>("#cancel")!;
+  function clearAction() {
+    pending = undefined;
+    resetPose(rig);
+    dirty = true;
+    actions.hidden = progress.hidden = cancel.hidden = true;
+    status.textContent = "";
+  }
+  function stop() {
+    clearAction();
+    route = route.slice(0, 1);
+    target.visible = false;
+    notice("İptal edildi.");
+  }
+  cancel.onclick = stop;
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !cancel.hidden) stop();
+  });
   const needs = initialNeeds();
   const update = needsPanel((key) => {
     const options = items.flatMap((item) =>
@@ -129,16 +151,22 @@ async function start() {
     if (!item) {
       if (!goal) return;
       if (!move(goal)) return notice("Bu kareye yol yok.");
-      pending = undefined;
-      status.textContent = "";
+      clearAction();
       return;
     }
-    useItem(
-      item,
-      pending?.item === item
-        ? (pending.index + 1) % item.data.interactions.length
-        : 0,
-    );
+    if (item.data.interactions.length <= 1) return useItem(item, 0);
+    clearAction();
+    route = route.slice(0, 1);
+    target.visible = false;
+    actions.replaceChildren();
+    actions.hidden = cancel.hidden = false;
+    status.textContent = item.data.name;
+    item.data.interactions.forEach((action, index) => {
+      const choice = document.createElement("button");
+      choice.textContent = action.action + " · " + action.duration + " sn";
+      choice.onclick = () => useItem(item, index);
+      actions.append(choice);
+    });
   }
   function useItem(item: Item, index: number) {
     if (!item.data.interactions.length) return notice(item.data.name);
@@ -159,6 +187,10 @@ async function start() {
     )
       return notice("Yol yok.");
     const action = item.data.interactions[index];
+    clearAction();
+    cancel.hidden = false;
+    progress.max = action.duration;
+    progress.value = 0;
     pending = { item, index, remaining: action.duration };
     status.textContent =
       item.data.name + " · " + action.action + (route.length ? " …" : "");
@@ -167,6 +199,18 @@ async function start() {
     if (!pending || route.length) return;
     pending.remaining -= dt;
     if (pending.remaining > 0) {
+      const action = pending.item.data.interactions[pending.index];
+      progress.hidden = false;
+      target.visible = false;
+      progress.value = action.duration - pending.remaining;
+      pose(
+        rig,
+        pending.item,
+        action.animation,
+        progress.value,
+        pending.remaining,
+      );
+      dirty = true;
       const text =
         pending.item.data.interactions[pending.index].action +
         " · " +
@@ -178,8 +222,8 @@ async function start() {
     const action = pending.item.data.interactions[pending.index];
     apply(needs, action);
     update(needs);
+    clearAction();
     status.textContent = "✓ " + action.action;
-    pending = undefined;
   }
   controls(renderer, camera, walls, tap, invalidate);
   // Arada en az bir hücre bırakarak geçitleri açık tut.
@@ -191,8 +235,7 @@ async function start() {
       items[i].model.position.set(p.x + p.w / 2, 0, p.z + p.d / 2);
     });
     grid = gridFor(items);
-    pending = undefined;
-    status.textContent = "";
+    clearAction();
     route = route.slice(0, 1);
     dirty = true;
     target.visible = hover.visible = false;

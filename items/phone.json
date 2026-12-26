@@ -6,6 +6,12 @@
   "model": "phone",
   "price": 150,
   "interactions": [
-    { "action": "Arkadaşını ara", "duration": 3, "social": 40, "fun": 8 }
+    {
+      "action": "Arkadaşını ara",
+      "duration": 3,
+      "social": 40,
+      "fun": 8,
+      "animation": "call"
+    }
   ]
 }

@@ -181,7 +181,7 @@
           font-size: 18px;
         }
         #needs {
-          top: 88px;
+          top: 94px;
           left: 10px;
           width: min(350px, calc(100vw - 20px));
           padding: 6px;
@@ -207,6 +207,60 @@
           display: none;
         }
       }
+
+      #actions,
+      #cancel,
+      #progress {
+        position: static;
+        pointer-events: auto;
+      }
+      #actions:not([hidden]) {
+        display: flex;
+        gap: 6px;
+      }
+      #actions button,
+      #cancel {
+        position: static;
+        font-size: 12px;
+        padding: 7px 11px;
+        box-shadow: none;
+        min-height: 34px;
+      }
+      #cancel {
+        color: #933e29;
+        background: #f8e5d9;
+      }
+      #progress {
+        display: block;
+        height: 7px;
+        width: 100%;
+        accent-color: #347459;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #task {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 3;
+        white-space: nowrap;
+      }
+      #task:has(#cancel:not([hidden])) {
+        background: #fffdf5ed;
+        border-radius: 21px;
+        padding: 5px;
+        box-shadow: 0 3px 12px #57382016;
+      }
+      @media (max-width: 820px) {
+        #task {
+          bottom: 126px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -218,9 +272,14 @@
       </svg>
       <div>
         <b>Avlu</b><span id="hint" role="status">Oda yükleniyor…</span
-        ><small id="status"></small>
+        ><small id="status"></small
+        ><progress id="progress" aria-label="Eylem" hidden></progress>
       </div>
     </aside>
+    <div id="task">
+      <div id="actions" hidden></div>
+      <button id="cancel" hidden>İptal</button>
+    </div>
     <details id="needs">
       <summary>İhtiyaçlar</summary>
       <div></div>

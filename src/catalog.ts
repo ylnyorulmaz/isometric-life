@@ -1,7 +1,18 @@
 import { keys, type Effects } from "./needs.ts";
 export type Cell = [number, number];
 export type Rect = { x: number; z: number; w: number; d: number };
-type Action = {
+export const animations = [
+  "sit",
+  "sleep",
+  "read",
+  "water",
+  "call",
+  "wash",
+  "eat",
+] as const;
+export type Animation = (typeof animations)[number];
+export type Action = {
+  animation?: Animation;
   action: string;
   duration: number;
 } & Effects;
@@ -50,6 +61,10 @@ export function layout(definitions: Definition[]) {
       if (!label(a.action) || !Number.isFinite(a.duration) || a.duration <= 0)
         fail("action/duration");
       for (const [key, value] of Object.entries(a)) {
+        if (key === "animation") {
+          if (!animations.includes(value as Animation)) fail("animation");
+          continue;
+        }
         if (key === "action" || key === "duration") continue;
         if (![...keys, "happiness"].includes(key) || !Number.isFinite(value))
           fail(key);

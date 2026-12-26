@@ -6,6 +6,12 @@
   "model": "fridge",
   "price": 150,
   "interactions": [
-    { "action": "Yemek ye", "duration": 3, "hunger": 45, "bladder": -8 }
+    {
+      "action": "Yemek ye",
+      "duration": 3,
+      "hunger": 45,
+      "bladder": -8,
+      "animation": "eat"
+    }
   ]
 }
