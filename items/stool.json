@@ -1,0 +1,15 @@
+{
+  "id": "stool",
+  "name": "Puf",
+  "price": 80,
+  "size": [2, 2],
+  "position": [11, 10],
+  "model": "stool",
+  "interactions": [
+    {
+      "action": "Mola ver",
+      "duration": 2,
+      "energy": 5
+    }
+  ]
+}
