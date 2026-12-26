@@ -1,0 +1,15 @@
+{
+  "id": "table",
+  "name": "Sehpa",
+  "price": 95,
+  "size": [3, 2],
+  "position": [6, 8],
+  "model": "table",
+  "interactions": [
+    {
+      "action": "Dergi oku",
+      "duration": 2,
+      "happiness": 4
+    }
+  ]
+}

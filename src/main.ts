@@ -1,0 +1,226 @@
+import * as THREE from "three";
+import { gridFor, pathTo, shuffleLayout } from "./navigation";
+import { room } from "./room";
+import { character } from "./actor";
+import { furnish, type Item, type Cell } from "./items";
+import { N } from "./catalog";
+import { controls } from "./camera";
+const hint = document.querySelector<HTMLElement>("#hint")!,
+  shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
+const status = document.querySelector<HTMLElement>("#status")!;
+const instruction = "Zemine tıkla · Sürükleyerek kaydır";
+async function start() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  } catch {
+    hint.textContent = "Bu sahne için WebGL desteği gerekiyor.";
+    return;
+  }
+  document.body.append(renderer.domElement);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const walls = room(scene, N);
+  const items = await furnish(scene);
+  const { actor, body, legs, arms } = character(scene);
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ray = new THREE.Raycaster(),
+    point = new THREE.Vector3();
+  function ring(color: number) {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.46, 40),
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  }
+  const target = ring(0x00ad58),
+    hover = ring(0xffffff);
+  let grid = gridFor(items),
+    route: Cell[] = [],
+    cell: Cell = [0, 0],
+    phase = 0,
+    timer: number;
+  function notice(message: string) {
+    clearTimeout(timer);
+    hint.textContent = message;
+    timer = setTimeout(() => (hint.textContent = instruction), 1700);
+  }
+  function pick(event: { clientX: number; clientY: number }): Cell | undefined {
+    ray.setFromCamera(
+      new THREE.Vector2(
+        (event.clientX / innerWidth) * 2 - 1,
+        1 - (event.clientY / innerHeight) * 2,
+      ),
+      camera,
+    );
+    if (!ray.ray.intersectPlane(plane, point)) return;
+    const x = Math.floor(point.x),
+      z = Math.floor(point.z);
+    if (grid.isInside(x, z)) return [x, z];
+  }
+  let dirty = true;
+  const canvas = renderer.domElement;
+  canvas.onpointermove = (e) => {
+    if (e.buttons || e.pointerType !== "mouse") return;
+    dirty = true;
+    const c = pick(e);
+    hover.visible = !!c && grid.isWalkableAt(...c) && e.pointerType === "mouse";
+    if (c && hover.visible) hover.position.set(c[0] + 0.5, 0.055, c[1] + 0.5);
+  };
+  const invalidate = () => {
+    hover.visible = false;
+    dirty = true;
+  };
+  canvas.onpointerleave = invalidate;
+
+  // Furniture actions use the closest reachable free edge of the footprint.
+  let pending: { item: Item; index: number; remaining: number } | undefined;
+  const needs = { energy: 50, happiness: 50, bladder: 50 };
+  function move(goal: Cell) {
+    const from = route[0] || cell;
+    const path = pathTo(grid, from, goal);
+    if (!path.length) return false;
+    route = route.length ? path : path.slice(1);
+    target.position.set(goal[0] + 0.5, 0.065, goal[1] + 0.5);
+    dirty = true;
+    target.visible = true;
+    hover.visible = false;
+    return true;
+  }
+  function tap(event: PointerEvent) {
+    const goal = pick(event);
+    const hits = ray.intersectObjects(
+      items.map((i) => i.model),
+      true,
+    );
+    let node: THREE.Object3D | null = hits[0]?.object;
+    while (node && node.parent !== scene) node = node.parent;
+    const item =
+      items.find((i) => i.model === node) ??
+      (goal &&
+        items.find(
+          (i) =>
+            goal[0] >= i.x &&
+            goal[0] < i.x + i.w &&
+            goal[1] >= i.z &&
+            goal[1] < i.z + i.d,
+        ));
+    if (!item) {
+      if (!goal) return;
+      if (!move(goal)) return notice("Bu kareye yol yok.");
+      pending = undefined;
+      status.textContent = "";
+      return;
+    }
+    if (!item.data.interactions.length) return notice(item.data.name);
+    const { x, z, w, d } = item;
+    const edges: Cell[] = [];
+    for (let a = x; a < x + w; a++) edges.push([a, z - 1], [a, z + d]);
+    for (let b = z; b < z + d; b++) edges.push([x - 1, b], [x + w, b]);
+    const [cx, cz] = route[0] || cell;
+    const dist = ([a, b]: Cell) => Math.hypot(a - cx, b - cz);
+    if (
+      !edges
+        .sort((a, b) => dist(a) - dist(b))
+        .some((p) => grid.isWalkableAt(...p) && move(p))
+    )
+      return notice("Yol yok.");
+    const index =
+      pending?.item === item
+        ? (pending.index + 1) % item.data.interactions.length
+        : 0;
+    const action = item.data.interactions[index];
+    pending = { item, index, remaining: action.duration };
+    status.textContent = item.data.name + " · " + action.action;
+  }
+  function interact(dt: number) {
+    if (!pending || route.length) return;
+    pending.remaining -= dt;
+    if (pending.remaining > 0) return;
+    const action = pending.item.data.interactions[pending.index];
+    for (const key of Object.keys(needs) as (keyof typeof needs)[])
+      needs[key] = THREE.MathUtils.clamp(
+        needs[key] + (action[key] ?? 0),
+        0,
+        100,
+      );
+    status.textContent =
+      "Enerji " +
+      needs.energy +
+      " · Mutluluk " +
+      needs.happiness +
+      " · Mesane " +
+      needs.bladder;
+    pending = undefined;
+  }
+  controls(renderer, camera, walls, tap, invalidate);
+  // Arada en az bir hücre bırakarak geçitleri açık tut.
+  shuffle.onclick = () => {
+    const next = shuffleLayout(items, [cell, route[0]].filter(Boolean));
+    if (!next) return notice("Yeni düzen için tekrar dene.");
+    next.forEach((p, i) => {
+      Object.assign(items[i], p);
+      items[i].model.position.set(p.x + p.w / 2, 0, p.z + p.d / 2);
+    });
+    grid = gridFor(items);
+    pending = undefined;
+    status.textContent = "";
+    route = route.slice(0, 1);
+    dirty = true;
+    target.visible = hover.visible = false;
+    notice("Mobilyalar taşındı.");
+  };
+  function walk(dt: number) {
+    if (route.length) {
+      const [x, z] = route[0],
+        dx = x + 0.5 - actor.position.x,
+        dz = z + 0.5 - actor.position.z;
+      const distance = Math.hypot(dx, dz),
+        step = Math.min(distance, dt * 4);
+      const angle = Math.atan2(dx, dz) - actor.rotation.y;
+      actor.rotation.y +=
+        Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-19 * dt));
+      if (step >= distance) {
+        actor.position.set(x + 0.5, 0.05, z + 0.5);
+        cell = route.shift()!;
+      } else {
+        actor.position.x += (step * dx) / distance;
+        actor.position.z += (step * dz) / distance;
+      }
+      phase += step * 4.2;
+    }
+    const swing = route.length ? Math.sin(phase) * 0.55 : 0;
+    legs[0].rotation.x = arms[1].rotation.x = swing;
+    legs[1].rotation.x = arms[0].rotation.x = -swing;
+    body.position.y = Math.abs(swing) * 0.11;
+  }
+  hint.textContent = instruction;
+  shuffle.disabled = false;
+  let last = performance.now();
+  function frame(now: number) {
+    const moving = route.length > 0;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    walk(dt);
+    interact(dt);
+    last = now;
+    if (moving || dirty) {
+      target.scale.setScalar(
+        route.length ? 0.94 + 0.07 * Math.sin(now * 0.006) : 1,
+      );
+      renderer.render(scene, camera);
+      dirty = false;
+    }
+    requestAnimationFrame(frame);
+  }
+  frame(last);
+}
+start().catch((error) => {
+  console.error(error);
+  hint.textContent = "Oda yüklenemedi.";
+});

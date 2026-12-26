@@ -1,304 +1,152 @@
 <!doctype html>
 <html lang="tr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avlu • Ev simülasyonu</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 50% 40%,#fff9ea,#ebdfce);font:14px system-ui;color:#254539}
-canvas{display:block;touch-action:none;cursor:crosshair}
-aside,button{position:fixed;display:flex;align-items:center;gap:13px;padding:15px 20px;border-radius:19px;box-shadow:0 5px 20px #57382016;z-index:1}
-aside{top:20px;left:20px;background:#fffdf5ed;pointer-events:none}
-b{display:block;font: bold 23px Georgia;letter-spacing:-.6px}
-button{bottom:20px;right:20px;background:#214d41;color:white;border:none;font:600 15px system-ui;cursor:pointer}
-button:hover{background:#326854}button:active{transform:translateY(2px)}
-svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-aside svg{width:36px;color:#c36040}
-@media(max-width:520px){aside,button{padding:12px 14px;gap:9px;font-size:13px}aside{left:10px;top:10px}button{bottom:12px;right:12px}}
-</style>
-</head>
-<body>
-<aside>
-<svg viewBox="0 0 32 32"><path d="M3 14 16 4l13 10M6 12v15h20V12M16 27v-7q-7 0-7-6 7 0 7 6 0-9 7-9 0 7-7 7"/></svg>
-<div><b>Avlu</b><span id="hint" role="status">Oda yükleniyor…</span></div>
-</aside>
-<button disabled><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>Yeni Mobilya Düzeni</button>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pathfinding@0.4.18/visual/lib/pathfinding-browser.min.js"></script>
-<script>
-'use strict';
-const hint = document.querySelector('#hint'), shuffle = document.querySelector('button');
-const instruction = 'Zemine tıklayarak karakteri hareket ettir';
-if (!window.THREE || !window.PF) {
-  hint.textContent = 'Kütüphaneler yüklenemedi. İnternet bağlantısını kontrol et.';
-} else {
-  start();
-}
-
-function start(){
-  const N = 16, scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-12,12,12,-12,.1,100);
-  const center = new THREE.Vector3(8,1.65,8);
-  camera.position.copy(center).addScalar(24);
-  camera.lookAt(center);
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({alpha:true,antialias:true});
-  } catch {
-    hint.textContent = 'Bu sahne için WebGL desteği gerekiyor.';
-    return;
-  }
-  document.body.append(renderer.domElement);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  function resize(){
-    const w = innerWidth, h = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-    renderer.setSize(w,h);
-    const scale = Math.min(w/24.5,Math.max(100,h-145)/16.5);
-    camera.left = -w/(2*scale); camera.right = -camera.left;
-    camera.top = (h/2+10)/scale; camera.bottom = camera.top-h/scale;
-    camera.updateProjectionMatrix();
-  }
-  resize();
-  window.addEventListener('resize',resize);
-  scene.add(new THREE.AmbientLight(0xfff6ec,1.65));
-  const sun = new THREE.DirectionalLight(0xfff1d9,2.05);
-  sun.position.set(12,19,16);
-  sun.target.position.set(8,0,8);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:45});
-  sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.normalBias = .018;
-  scene.add(sun,sun.target);
-
-  // Ortak geometriler ve malzemeler düzen değiştiğinde de kullanılır.
-  const cube = new THREE.BoxGeometry(), sphere = new THREE.SphereGeometry(1,20,14);
-  const materials = new Map();
-  function shape(parent,geometry,color,x,y,z,w,h,d){
-    if(!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color}));
-    const mesh = new THREE.Mesh(geometry,materials.get(color));
-    mesh.scale.set(w,h,d);
-    mesh.position.set(x,y,z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-  const box = (parent,...args)=>shape(parent,cube,...args);
-  const ball = (parent,...args)=>shape(parent,sphere,...args);
-  function group(parent,x=0,y=0,z=0){
-    const g = new THREE.Group();
-    g.position.set(x,y,z); parent.add(g);
-    return g;
-  }
-  const oak = 0xa86643, cream = 0xffefd2, dark = 0x493134;
-  box(scene,oak,8,-.39,8,16.15,.48,16.15);
-  box(scene,cream,8,-.105,8,16.1,.19,16.1);
-  for(let x=0;x<N;x++) for(let z=0;z<N;z++){
-    box(scene,[0xeec597,0xeac091,0xe9ba89,0xf0c99d][(x*7+z*3+x*z)%4],
-        x+.5,-.04,z+.5,1,.08,1).castShadow=false;
-  }
-  const lines = new THREE.GridHelper(N,N,0x865330,0x865330);
-  lines.position.set(8,.009,8);
-  lines.material.transparent=true; lines.material.opacity=.26;
-  scene.add(lines);
-
-  // İki duvarın yerel +Z yüzü odaya bakar.
-  const left = group(scene), right = group(scene);
-  left.rotation.y = Math.PI/2;
-  for(const wall of [left,right]){
-    const mid = wall===left ? -8 : 8;
-    box(wall,wall===left?0x8ab8a7:0xb6cfb7,mid,1.85,-.13,16.25,3.7,.26);
-    box(wall,cream,mid,3.72,-.13,16.38,.14,.36);
-    box(wall,cream,mid,.15,.04,16,.3,.09);
-    for(const edge of [mid-8,mid+8]) box(wall,cream,edge,1.85,0,.13,3.7,.15);
-  }
-  for(const x of [-11.8,-5.4]){
-    box(left,cream,x,2,.07,3.65,2.55,.15);
-    box(left,0x9fdced,x,2,.16,3.36,2.25,.06);
-    for(const dx of [-.58,.58]) box(left,cream,x+dx,2,.23,.09,2.3,.1);
-    box(left,cream,x,2.28,.23,3.4,.09,.1);
-    box(left,oak,x,.73,.2,3.95,.13,.54);
-  }
-  // Soyut manzara baskıları
-  for(const x of [4,6.5,9]){
-    box(right,oak,x,2.15,.08,1.98,2.44,.14);
-    box(right,cream,x,2.15,.16,1.8,2.26,.05);
-    ball(right,0xe98543,x-.26,2.55,.2,.38,.38,.03);
-    box(right,0x548777,x,1.68,.21,1.52,.72,.04);
-    box(right,0x295e57,x,1.49,.24,1.52,.34,.04);
-  }
-  // Halı yürünebilir. Işın testi tüm zeminde aynı matematiksel düzlemi kullanır.
-  box(scene,0xb5805d,8,.012,8,7,.018,6).castShadow=false;
-  box(scene,0xffdfa8,8,.025,8,6.76,.012,5.76).castShadow=false;
-  for(const x of [5,11]) for(const dx of [-.1,.1])
-    box(scene,0xcf754f,x+dx,.034,8,.08,.007,5.74).castShadow=false;
-  lines.position.y=.045;
-
-  // Her parçanın tabanı tam sayıda hücre kaplar.
-  const items=[];
-  function item(w,d,x,z){
-    const model=group(scene,x+w/2,0,z+d/2);
-    items.push({model,w,d,x,z});
-    return model;
-  }
-  const sofa=item(4,2,5,4);
-  box(sofa,0xc5543b,0,.5,0,3.94,.74,1.88);
-  box(sofa,0xd56649,0,1.18,-.73,3.9,1.25,.45);
-  for(const s of [-1,1]){
-    box(sofa,0xf18a61,s*.81,.92,.2,1.58,.32,1.35);
-    box(sofa,0xde694b,s*1.78,.96,.12,.36,.78,1.62);
-    box(sofa,s===1?cream:0xffbf4b,s*1.07,1.4,-.24,.78,.73,.33).rotation.z=s*.16;
-  }
-  const table=item(3,2,6,8);
-  box(table,oak,0,.81,0,2.88,.2,1.82);
-  for(const x of [-1.2,1.2]) for(const z of [-.68,.68])
-    box(table,dark,x,.38,z,.15,.76,.15);
-  box(table,0x367c79,.52,.98,.15,.78,.14,.96);
-  box(table,cream,.52,.992,.16,.79,.07,.96);
-  const shelf=item(3,1,12,1);
-  box(shelf,0x704633,0,1.32,-.41,2.96,2.64,.14);
-  for(const x of [-1.4,1.4]) box(shelf,oak,x,1.32,0,.14,2.64,.93);
-  for(let i=0;i<4;i++){
-    box(shelf,oak,0,.13+i*.83,0,2.96,.15,.96);
-    if(i<3) for(let j=0;j<9;j++){
-      const h=.38+((i+j*3)%5)*.065;
-      box(shelf,[cream,0x368882,0xe29442,0xb44e38][(i+j)%4],j*.28-1.12,.21+i*.83+h/2,0,.24,h,.63);
-    }
-  }
-  const plant=item(2,2,1,11);
-  shape(plant,new THREE.CylinderGeometry(.64,.44,1,16),0xc06643,0,.5,0,1,1,1);
-  for(let i=0;i<9;i++){
-    const stem=group(plant); stem.rotation.y=i*2.4;
-    ball(stem,i%2?0x458660:0x27694e,.35,1.52+i*.082,0,.27,.81,.22).rotation.z=-.49;
-  }
-  const stool=item(2,2,11,10);
-  box(stool,0x245453,0,.31,0,1.58,.52,1.58);
-  box(stool,0x499e99,0,.75,0,1.85,.58,1.85);
-  box(stool,0x6dbab0,0,1.06,0,1.78,.09,1.78);
-
-  // Karakterin ayak noktası (0,0) hücresinin merkezidir.
-  const actor=group(scene,.5,.05,.5), body=group(actor);
-  actor.rotation.y=Math.PI/4;
-  const skin=0xffb481, legs=[], arms=[];
-  for(const s of [-1,1]){
-    const leg=group(body,s*.145,.68,0), arm=group(body,s*.336,1.22,0);
-    legs.push(leg); arms.push(arm);
-    box(leg,0x304363,0,-.29,0,.23,.58,.28);
-    box(leg,cream,0,-.57,.055,.25,.17,.41);
-    ball(arm,skin,0,-.31,0,.105,.34,.11);
-    box(arm,0xffa622,0,-.095,0,.2,.34,.35);
-  }
-  box(body,0xffac21,0,.99,0,.56,.67,.44);
-  ball(body,skin,0,1.65,0,.398,.407,.385);
-  ball(body,dark,0,1.855,-.07,.431,.331,.42);
-  ball(body,dark,0,2.15,-.135,.23,.23,.23);
-  for(const s of [-1,1]) ball(body,dark,s*.144,1.64,.357,.036,.061,.033);
-
-  const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-  const ray=new THREE.Raycaster(), point=new THREE.Vector3();
-  function ring(color){
-    const mesh=new THREE.Mesh(new THREE.RingGeometry(.32,.46,40),
-      new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
-    mesh.rotation.x=-Math.PI/2; mesh.visible=false; scene.add(mesh);
-    return mesh;
-  }
-  const target=ring(0x00ad58), hover=ring(0xffffff);
-  const gridFor=layout=>{
-    const grid=new PF.Grid(N,N);
-    for(const {x,z,w,d} of layout)
-      for(let a=x;a<x+w;a++) for(let b=z;b<z+d;b++) grid.setWalkableAt(a,b,false);
-    return grid;
-  };
-  let grid=gridFor(items), route=[], cell=[0,0], phase=0, timer;
-  // Sekiz yönde gerçek mesafeye uygun octile sezgiseli.
-  const finder=new PF.AStarFinder({allowDiagonal:true,dontCrossCorners:true,
-    heuristic:(dx,dz)=>Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz)});
-  function notice(message){
-    clearTimeout(timer); hint.textContent=message;
-    timer=setTimeout(()=>hint.textContent=instruction,1700);
-  }
-  function pick(event){
-    ray.setFromCamera({x:event.clientX/innerWidth*2-1,y:1-event.clientY/innerHeight*2},camera);
-    if(!ray.ray.intersectPlane(plane,point)) return;
-    const x=Math.floor(point.x),z=Math.floor(point.z);
-    if(grid.isInside(x,z)) return [x,z];
-  }
-  const canvas=renderer.domElement;
-  canvas.onpointermove=e=>{
-    const c=pick(e);
-    hover.visible=!!c && grid.isWalkableAt(...c) && e.pointerType==='mouse';
-    if(hover.visible) hover.position.set(c[0]+.5,.055,c[1]+.5);
-  };
-  canvas.onpointerleave=()=>hover.visible=false;
-  canvas.onclick=e=>{
-    const goal=pick(e);
-    if(!goal) return;
-    if(!grid.isWalkableAt(...goal)) return notice('Bu karede mobilya var.');
-    // Yürürken yeni bir hedef seçilirse mevcut adımı önce tamamla.
-    const from=route[0] || cell;
-    const path=finder.findPath(...from,...goal,grid.clone());
-    if(!path.length) return notice('Bu kareye yol yok.');
-    route=route.length ? path : path.slice(1);
-    target.position.set(goal[0]+.5,.065,goal[1]+.5);
-    target.visible=true; hover.visible=false;
-  };
-
-  // Arada en az bir hücre bırakarak geçitleri açık tut.
-  shuffle.onclick=()=>{
-    const next=[];
-    const protectedCells=[cell,route[0]].filter(Boolean);
-    for(const item of items){
-      const {w,d}=item, choices=[];
-      for(let x=1;x<N-w;x++) for(let z=1;z<N-d;z++){
-        if(x===item.x && z===item.z) continue;
-        if(protectedCells.some(([a,b])=>a>=x-1 && a<=x+w && b>=z-1 && b<=z+d)) continue;
-        if(next.some(o=>x<=o.x+o.w && x+w>=o.x && z<=o.z+o.d && z+d>=o.z)) continue;
-        choices.push({x,z,w,d});
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Avlu • Ev simülasyonu</title>
+    <style>
+      * {
+        box-sizing: border-box;
       }
-      if(!choices.length) return notice('Yeni düzen için tekrar dene.');
-      next.push(choices[Math.floor(Math.random()*choices.length)]);
-    }
-    next.forEach((p,i)=>{
-      Object.assign(items[i],p);
-      items[i].model.position.set(p.x+p.w/2,0,p.z+p.d/2);
-    });
-    grid=gridFor(items);
-    route=route.slice(0,1);
-    target.visible=hover.visible=false;
-    notice('Mobilyalar taşındı.');
-  };
-  function walk(dt){
-    if(route.length){
-      const [x,z]=route[0], dx=x+.5-actor.position.x, dz=z+.5-actor.position.z;
-      const distance=Math.hypot(dx,dz), step=Math.min(distance,dt*4);
-      const angle=Math.atan2(dx,dz)-actor.rotation.y;
-      actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-19*dt));
-      if(step>=distance){
-        actor.position.set(x+.5,.05,z+.5);
-        cell=route.shift();
-      }else{
-        actor.position.x+=step*dx/distance;
-        actor.position.z+=step*dz/distance;
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at 50% 40%, #fff9ea, #ebdfce);
+        font: 14px system-ui;
+        color: #254539;
       }
-      phase+=step*4.2;
-    }
-    const swing=route.length ? Math.sin(phase)*.55 : 0;
-    legs[0].rotation.x=arms[1].rotation.x=swing;
-    legs[1].rotation.x=arms[0].rotation.x=-swing;
-    body.position.y=Math.abs(swing)*.11;
-  }
-  hint.textContent=instruction; shuffle.disabled=false;
-  let last=performance.now();
-  function frame(now){
-    walk(Math.min(.05,(now-last)/1000)); last=now;
-    target.scale.setScalar(.94+.07*Math.sin(now*.006));
-    renderer.render(scene,camera);
-    requestAnimationFrame(frame);
-  }
-  frame(last);
-}
-</script>
-</body>
+      canvas {
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      aside,
+      button {
+        position: fixed;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 15px 20px;
+        border-radius: 19px;
+        box-shadow: 0 5px 20px #57382016;
+        z-index: 1;
+      }
+      aside {
+        top: 20px;
+        left: 20px;
+        background: #fffdf5ed;
+        pointer-events: none;
+      }
+      b {
+        display: block;
+        font: bold 23px Georgia;
+        letter-spacing: -0.6px;
+      }
+      button {
+        bottom: 20px;
+        right: 20px;
+        background: #214d41;
+        color: white;
+        border: none;
+        font: 600 15px system-ui;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #326854;
+      }
+      button:active {
+        transform: translateY(2px);
+      }
+      svg {
+        width: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      aside svg {
+        width: 36px;
+        color: #c36040;
+      }
+      nav {
+        position: fixed;
+        bottom: 20px;
+        left: 20px;
+        display: flex;
+        gap: 4px;
+        z-index: 2;
+      }
+      nav button {
+        position: static;
+        padding: 0;
+        width: 42px;
+        height: 42px;
+        justify-content: center;
+        border-radius: 14px;
+        font-size: 21px;
+      }
+      #status {
+        display: block;
+        font-size: 12px;
+        color: #547268;
+      }
+      @media (max-width: 650px) {
+        nav {
+          left: 50%;
+          transform: translateX(-50%);
+          bottom: 72px;
+        }
+        #shuffle {
+          right: 50%;
+          transform: translateX(50%);
+          white-space: nowrap;
+        }
+      }
+      @media (max-width: 520px) {
+        aside,
+        button {
+          padding: 12px 14px;
+          gap: 9px;
+          font-size: 13px;
+        }
+        aside {
+          left: 10px;
+          top: 10px;
+        }
+        button {
+          bottom: 12px;
+          right: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <svg viewBox="0 0 32 32">
+        <path
+          d="M3 14 16 4l13 10M6 12v15h20V12M16 27v-7q-7 0-7-6 7 0 7 6 0-9 7-9 0 7-7 7"
+        />
+      </svg>
+      <div>
+        <b>Avlu</b><span id="hint" role="status">Oda yükleniyor…</span
+        ><small id="status"></small>
+      </div>
+    </aside>
+    <button id="shuffle" disabled>
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"
+        /></svg
+      >Yeni Mobilya Düzeni
+    </button>
+
+    <nav aria-label="Kamera">
+      <button id="ccw" aria-label="Sola döndür (Q)">↶</button>
+      <button id="out" aria-label="Uzaklaştır">−</button>
+      <button id="reset" aria-label="Merkeze dön (Home)">⌂</button>
+      <button id="in" aria-label="Yakınlaştır">+</button>
+      <button id="cw" aria-label="Sağa döndür (E)">↷</button>
+    </nav>
+    <script src="./avlu.js"></script>
+  </body>
 </html>

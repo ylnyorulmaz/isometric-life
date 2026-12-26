@@ -1,0 +1,81 @@
+export type Cell = [number, number];
+export type Rect = { x: number; z: number; w: number; d: number };
+type Action = {
+  action: string;
+  duration: number;
+  energy?: number;
+  happiness?: number;
+  bladder?: number;
+};
+export type Definition = {
+  id: string;
+  name: string;
+  price: number;
+  size: Cell;
+  position?: Cell;
+  model?: string;
+  color?: string;
+  interactions: Action[];
+};
+export const N = 16;
+const pair = (p: unknown): p is Cell =>
+  Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
+const label = (s: unknown) => typeof s === "string" && s.trim().length > 0;
+export function layout(definitions: Definition[]) {
+  const ids = new Set<string>();
+  const result: (Rect & { data: Definition })[] = [];
+  // Reserve explicit positions first. A new JSON file needs no layout edits.
+  for (const data of [...definitions].sort(
+    (a, b) => Number(!!b.position) - Number(!!a.position),
+  )) {
+    const { id, name, price, size, position, model, color, interactions } =
+      data;
+    const fail = (field: string): never => {
+      throw Error(String(id) + ": invalid " + field);
+    };
+    if (!label(id) || !/^[a-z][a-z0-9_-]*$/.test(id) || ids.has(id))
+      fail("or duplicate id");
+    ids.add(id);
+    if (!label(name) || !Number.isFinite(price) || price < 0)
+      fail("name/price");
+    if (!pair(size) || size.some((n) => n < 1 || n > N - 2)) fail("size");
+    if (position !== undefined && !pair(position)) fail("position");
+    if (color !== undefined && !/^#[0-9a-f]{6}$/i.test(color)) fail("color");
+    if (
+      model !== undefined &&
+      (!label(model) ||
+        !/^(?:[a-z][a-z0-9_-]*|(?:models\/)?[\w-]+\.glb)$/.test(model))
+    )
+      fail("model");
+    if (!Array.isArray(interactions)) fail("interactions");
+    for (const a of interactions) {
+      if (!label(a.action) || !Number.isFinite(a.duration) || a.duration <= 0)
+        fail("action/duration");
+      for (const [key, value] of Object.entries(a)) {
+        if (key === "action" || key === "duration") continue;
+        if (
+          !["energy", "happiness", "bladder"].includes(key) ||
+          !Number.isFinite(value)
+        )
+          fail(key);
+      }
+    }
+    const [w, d] = size;
+    const fits = ([x, z]: Cell) =>
+      x >= 0 &&
+      z >= 0 &&
+      x + w <= N &&
+      z + d <= N &&
+      (x > 0 || z > 0) &&
+      !result.some(
+        (o) => x < o.x + o.w && x + w > o.x && z < o.z + o.d && z + d > o.z,
+      );
+    const candidates: Cell[] = [];
+    for (let z = 1; z < N - d; z++)
+      for (let x = 1; x < N - w; x++) candidates.push([x, z]);
+    const [x, z] = position ?? candidates.find(fits) ?? fail("placement");
+    if (!fits([x, z])) fail("position or overlap");
+    result.push({ data, x, z, w, d });
+  }
+  return result;
+}
