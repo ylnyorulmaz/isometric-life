@@ -55,8 +55,9 @@ export function controls(
     const w = innerWidth,
       h = innerHeight;
     const bottom = w <= 650 ? 126 : 76;
-    midY = (h + 94 - bottom) / 2;
-    const next = Math.min(w / 24.5, Math.max(h * 0.52, h - 94 - bottom) / 16.5);
+    const top = w <= 740 && h >= 580 ? 212 : 94;
+    midY = (h + top - bottom) / 2;
+    const next = Math.min(w / 24.5, Math.max(h * 0.4, h - top - bottom) / 16.5);
     ox *= next / scale;
     oy *= next / scale;
     scale = next;

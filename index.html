@@ -118,6 +118,95 @@
           right: 12px;
         }
       }
+
+      #needs {
+        position: fixed;
+        z-index: 3;
+        right: 16px;
+        top: 16px;
+        background: #fffdf5f7;
+        box-shadow: 0 5px 20px #57382016;
+        border-radius: 18px;
+        padding: 9px 12px;
+        width: 318px;
+      }
+      #needs summary {
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 3px 6px;
+      }
+      #needs div {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      #needs button {
+        position: static;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 5px 3px;
+        box-shadow: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #254539;
+        font: 600 12px system-ui;
+        padding: 6px;
+        text-align: left;
+      }
+      #needs button:hover {
+        background: #eee9d8;
+      }
+      #needs output {
+        font-variant-numeric: tabular-nums;
+        color: #647468;
+      }
+      #needs i {
+        grid-column: 1/-1;
+        height: 6px;
+        background: linear-gradient(
+          to right,
+          var(--tone) var(--value),
+          #e8e3d6 var(--value)
+        );
+        border-radius: 8px;
+      }
+      @media (max-width: 740px) {
+        aside {
+          left: 10px;
+          top: 8px;
+          padding: 8px 12px;
+          font-size: 12px;
+        }
+        aside b {
+          font-size: 18px;
+        }
+        #needs {
+          top: 88px;
+          left: 10px;
+          width: min(350px, calc(100vw - 20px));
+          padding: 6px;
+        }
+      }
+      @media (max-height: 579px) {
+        #needs {
+          top: 8px;
+          left: auto;
+          right: 8px;
+          width: min(310px, calc(100vw - 16px));
+        }
+        aside {
+          top: 8px;
+          left: 8px;
+          font-size: 11px;
+          padding: 6px;
+        }
+        aside svg {
+          display: none;
+        }
+        #hint {
+          display: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -132,6 +221,10 @@
         ><small id="status"></small>
       </div>
     </aside>
+    <details id="needs">
+      <summary>İhtiyaçlar</summary>
+      <div></div>
+    </details>
     <button id="shuffle" disabled>
       <svg viewBox="0 0 24 24">
         <path

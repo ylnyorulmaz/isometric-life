@@ -1,3 +1,5 @@
+import { initialNeeds, apply, decay, effect } from "./needs";
+import { needsPanel } from "./hud";
 import * as THREE from "three";
 import { gridFor, pathTo, shuffleLayout } from "./navigation";
 import { room } from "./room";
@@ -81,7 +83,20 @@ async function start() {
 
   // Furniture actions use the closest reachable free edge of the footprint.
   let pending: { item: Item; index: number; remaining: number } | undefined;
-  const needs = { energy: 50, happiness: 50, bladder: 50 };
+  const needs = initialNeeds();
+  const update = needsPanel((key) => {
+    const options = items.flatMap((item) =>
+      item.data.interactions.map((action, index) => ({
+        item,
+        index,
+        gain: effect(action, key),
+      })),
+    );
+    const best = options.sort((a, b) => b.gain - a.gain)[0];
+    if (!best || best.gain <= 0) return notice("Uygun eşya yok.");
+    useItem(best.item, best.index);
+  });
+  update(needs);
   function move(goal: Cell) {
     const from = route[0] || cell;
     const path = pathTo(grid, from, goal);
@@ -118,45 +133,52 @@ async function start() {
       status.textContent = "";
       return;
     }
+    useItem(
+      item,
+      pending?.item === item
+        ? (pending.index + 1) % item.data.interactions.length
+        : 0,
+    );
+  }
+  function useItem(item: Item, index: number) {
     if (!item.data.interactions.length) return notice(item.data.name);
     const { x, z, w, d } = item;
     const edges: Cell[] = [];
     for (let a = x; a < x + w; a++) edges.push([a, z - 1], [a, z + d]);
     for (let b = z; b < z + d; b++) edges.push([x - 1, b], [x + w, b]);
     const [cx, cz] = route[0] || cell;
-    const dist = ([a, b]: Cell) => Math.hypot(a - cx, b - cz);
+    // Prefer the appliance front, keeping the other edges as fallbacks.
+    const dist = ([a, b]: Cell) => {
+      const front = item.data.model === "fridge" ? a === x + w : b === z + d;
+      return Math.hypot(a - cx, b - cz) + (front ? 0 : 2 * N);
+    };
     if (
       !edges
         .sort((a, b) => dist(a) - dist(b))
         .some((p) => grid.isWalkableAt(...p) && move(p))
     )
       return notice("Yol yok.");
-    const index =
-      pending?.item === item
-        ? (pending.index + 1) % item.data.interactions.length
-        : 0;
     const action = item.data.interactions[index];
     pending = { item, index, remaining: action.duration };
-    status.textContent = item.data.name + " · " + action.action;
+    status.textContent =
+      item.data.name + " · " + action.action + (route.length ? " …" : "");
   }
   function interact(dt: number) {
     if (!pending || route.length) return;
     pending.remaining -= dt;
-    if (pending.remaining > 0) return;
+    if (pending.remaining > 0) {
+      const text =
+        pending.item.data.interactions[pending.index].action +
+        " · " +
+        Math.ceil(pending.remaining) +
+        " sn";
+      if (status.textContent !== text) status.textContent = text;
+      return;
+    }
     const action = pending.item.data.interactions[pending.index];
-    for (const key of Object.keys(needs) as (keyof typeof needs)[])
-      needs[key] = THREE.MathUtils.clamp(
-        needs[key] + (action[key] ?? 0),
-        0,
-        100,
-      );
-    status.textContent =
-      "Enerji " +
-      needs.energy +
-      " · Mutluluk " +
-      needs.happiness +
-      " · Mesane " +
-      needs.bladder;
+    apply(needs, action);
+    update(needs);
+    status.textContent = "✓ " + action.action;
     pending = undefined;
   }
   controls(renderer, camera, walls, tap, invalidate);
@@ -203,11 +225,27 @@ async function start() {
   hint.textContent = instruction;
   shuffle.disabled = false;
   let last = performance.now();
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now();
+  });
+  let elapsed = 0;
   function frame(now: number) {
     const moving = route.length > 0;
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    if (document.hidden) {
+      last = now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const seconds = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.05, seconds);
+    elapsed += seconds;
+    decay(needs, seconds);
     walk(dt);
-    interact(dt);
+    if (!moving) interact(seconds);
+    if (elapsed >= 0.2) {
+      update(needs);
+      elapsed = 0;
+    }
     last = now;
     if (moving || dirty) {
       target.scale.setScalar(

@@ -1,0 +1,40 @@
+import { meters, keys, mood, type Need, type Needs } from "./needs";
+export function needsPanel(choose: (key: Need) => void) {
+  const panel = document.querySelector<HTMLDetailsElement>("#needs")!;
+  const header = panel.querySelector("summary")!;
+  const container = panel.querySelector("div")!;
+  panel.open = innerHeight >= 580;
+  const rows = keys.map((key) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = "<span></span><output></output><i></i>";
+    button.querySelector("span")!.textContent = meters[key].label;
+    button.onclick = () => choose(key);
+    container.append(button);
+    const output = button.querySelector("output")!;
+    const bar = button.querySelector("i")!;
+    return { key, button, bar, output };
+  });
+  return (state: Needs) => {
+    const { label, lowest } = mood(state);
+    const title =
+      "Ruh hâli · " +
+      label +
+      (state[lowest] <= 25 ? "  —  " + meters[lowest].label + " düşük" : "");
+    if (header.textContent !== title) header.textContent = title;
+    for (const { key, button, bar, output } of rows) {
+      const value = Math.round(state[key]);
+      if (output.value === String(value)) continue;
+      output.value = String(value);
+      button.setAttribute(
+        "aria-label",
+        meters[key].label + " " + value + "/100, karşıla",
+      );
+      bar.style.setProperty("--value", value + "%");
+      bar.style.setProperty(
+        "--tone",
+        value <= 25 ? "#be4934" : value < 50 ? "#d49332" : "#348568",
+      );
+    }
+  };
+}
