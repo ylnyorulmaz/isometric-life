@@ -1,0 +1,11 @@
+{
+  "id": "phone",
+  "name": "Telefon",
+  "position": [12, 6],
+  "size": [1, 1],
+  "model": "phone",
+  "price": 150,
+  "interactions": [
+    { "action": "Arkadaşını ara", "duration": 3, "social": 40, "fun": 8 }
+  ]
+}

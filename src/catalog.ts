@@ -1,12 +1,10 @@
+import { keys, type Effects } from "./needs.ts";
 export type Cell = [number, number];
 export type Rect = { x: number; z: number; w: number; d: number };
 type Action = {
   action: string;
   duration: number;
-  energy?: number;
-  happiness?: number;
-  bladder?: number;
-};
+} & Effects;
 export type Definition = {
   id: string;
   name: string;
@@ -53,10 +51,7 @@ export function layout(definitions: Definition[]) {
         fail("action/duration");
       for (const [key, value] of Object.entries(a)) {
         if (key === "action" || key === "duration") continue;
-        if (
-          !["energy", "happiness", "bladder"].includes(key) ||
-          !Number.isFinite(value)
-        )
+        if (![...keys, "happiness"].includes(key) || !Number.isFinite(value))
           fail(key);
       }
     }

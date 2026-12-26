@@ -1,0 +1,11 @@
+{
+  "id": "toilet",
+  "name": "Tuvalet",
+  "position": [9, 1],
+  "size": [1, 2],
+  "model": "toilet",
+  "price": 150,
+  "interactions": [
+    { "action": "Tuvaleti kullan", "duration": 3, "bladder": 80, "hygiene": -5 }
+  ]
+}

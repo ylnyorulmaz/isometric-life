@@ -13,7 +13,7 @@ An isometric, single-player room prototype built with TypeScript, Three.js and P
 | Reset | Home or house button |
 | Shuffle | Yeni Mobilya Düzeni |
 
-The actor walks to furniture before applying a timed effect. Tap the same item again before completion to cycle its actions. Walking elsewhere cancels the action. Energy, happiness and bladder values last for the current session. Prices are metadata for a future shop.
+The actor walks to furniture before applying a timed effect. Tap the same item again before completion to cycle its actions. Walking elsewhere cancels the action. Tap a need to use the item with the largest matching gain. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay while the tab is visible. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Values reset on reload. Prices are metadata for a future shop.
 
 ## Development
 
