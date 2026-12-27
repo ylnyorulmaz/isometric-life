@@ -1,3 +1,5 @@
+import { houseCat } from "./cat";
+import { gingerCat } from "./catModel";
 import { stepSimulation, stepAction, stepMovement } from "./simulation";
 import { createView } from "./render";
 import { effect, initialNeeds } from "./needs";
@@ -297,6 +299,7 @@ async function start() {
   const world = (): WorldRecord => {
     syncInstances();
     return serializeWorld(worldState, {
+      catCell: cat.cell,
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
       savedAt: Date.now(),
@@ -415,6 +418,14 @@ async function start() {
     saveSoon();
   }
 
+  const cat = houseCat(),
+    tabby = gingerCat(scene);
+  let lastCatFrame = 0;
+  function settleCat(cell: unknown = cat.cell) {
+    cat.reset(cell, grid, pathCtx(), people);
+    tabby.root.visible = !!cat.cell && !building;
+    dirty = true;
+  }
   const taken: Cell[] = [];
   const records = saved.characters.length
     ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
@@ -442,6 +453,7 @@ async function start() {
     taken.push(record.cell);
     people.push(spawn(record));
   }
+  settleCat(saved.world?.catCell);
   select(
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
   );
@@ -521,6 +533,7 @@ async function start() {
   function refreshWorld() {
     dirty = true;
     grid = rebuildGrid();
+    settleCat();
     walls.sync();
     syncInstances();
   }
@@ -670,6 +683,17 @@ async function start() {
       items.map((i) => i.model),
       true,
     );
+    const fur =
+      tabby.root.visible &&
+      ray
+        .intersectObject(tabby.root, true)
+        .find((hit) => isVisible(hit.object));
+    if (fur && fur.distance < (hits[0]?.distance ?? Infinity)) {
+      cat.pet();
+      notice("Tarçın · Mırıl mırıl", 1400);
+      dirty = true;
+      return;
+    }
     let node: THREE.Object3D | null = hits[0]?.object;
     while (node && node.parent !== scene) node = node.parent;
     const item =
@@ -910,6 +934,7 @@ async function start() {
     const reserved = people.flatMap((p) =>
       [p.record.cell, p.route.at(-1)].filter((cell): cell is Cell => !!cell),
     );
+    if (cat.cell) reserved.push(cat.cell);
     const cell =
       people.length < MAX_CHARACTERS
         ? freeCell(
@@ -961,6 +986,7 @@ async function start() {
   function setBuilding(active: boolean) {
     if (loadingEdit) return;
     building = active;
+    settleCat();
     document.body.classList.toggle("editing", active);
     cam.setEditing(active);
     if (active) {
@@ -1085,6 +1111,7 @@ async function start() {
       syncParcelCamera();
       refreshWorld();
       repositionPeople();
+      settleCat();
       saveSoon();
       buildUi.refresh();
       notice("Parsel güncellendi.");
@@ -1150,6 +1177,12 @@ async function start() {
         walk(person, tick.movementDt);
         if (!person.route.length) interact(person, tick.dt);
       }
+      cat.update(tick.movementDt, grid, pathCtx(), people);
+      // Cap idle animation cost on mobile while keeping walking smooth.
+      if (cat.cell && (cat.walking || now - lastCatFrame >= 100)) {
+        dirty = true;
+        lastCatFrame = now;
+      }
     }
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
@@ -1165,6 +1198,7 @@ async function start() {
         buildTool === "roof" &&
         worldState.roof !== "none"
       );
+    if (dirty && tabby.root.visible) tabby.draw(cat.pose, camera);
     render({
       now,
       clock,

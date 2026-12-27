@@ -24,6 +24,7 @@ export type CameraState = {
 };
 
 export type WorldRecord = {
+  catCell?: Cell;
   key: "world";
   layout: Record<string, Cell>;
   camera: CameraState;

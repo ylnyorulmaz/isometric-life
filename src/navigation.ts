@@ -21,7 +21,7 @@ export type PathContext = {
   structure: StructureState;
 };
 
-function neighbors(
+export function neighbors(
   cell: Cell,
   ctx: PathContext,
   grid: InstanceType<typeof PF.Grid>,
