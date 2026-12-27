@@ -5,7 +5,7 @@ import type { Parts } from "./models.ts";
 type Rig = ReturnType<typeof character>;
 type Item = Rect & { rot?: 0 | 1; data: { model?: string }; parts?: Parts };
 
-const EAR = new THREE.Vector3(0.42, 1.6, 0.08);
+import { HIP, phoneAnchor as EAR } from "./anatomy.ts";
 const point = new THREE.Vector3(),
   temp = new THREE.Vector3();
 const smooth = (value: number) => {
@@ -30,6 +30,7 @@ function rest(part: THREE.Object3D) {
 export function resetPose(rig: Rig, item?: Item) {
   const { body, legs, arms, knees, elbows, props, eyes } = rig;
   for (const eye of eyes) eye.scale.y = 0.061;
+  rig.head.rotation.set(0, 0, 0);
   body.position.set(0, 0, 0);
   body.rotation.set(0, 0, 0);
   for (const joint of [...legs, ...arms, ...knees, ...elbows])
@@ -85,7 +86,7 @@ export function pose(
     angle = (((sleep ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
     x = dx + (item.rot ? front : side);
     z = dz + (item.rot ? -side : front);
-    y = sleep ? 1.4 + 0.018 * Math.sin(t * 3) : 0.5;
+    y = sleep ? 1.34 + 0.018 * Math.sin(t * 3) : 1.18 - HIP * rig.height;
     if (sleep) {
       for (const eye of rig.eyes) eye.scale.y = 0.061 - 0.05 * f;
       body.rotation.x = (-Math.PI / 2) * f;
@@ -101,20 +102,26 @@ export function pose(
     props.snack.visible = show;
     props.snack.position.set(
       0.28 - 0.15 * bite,
-      1.11 + 0.39 * bite,
-      0.52 - 0.04 * bite,
+      1.23 + 0.45 * bite,
+      0.54 - 0.15 * bite,
     );
-    arms[1].rotation.x = -(1.35 * out + (0.91 + 0.48 * bite) * inHand) * f;
-    elbows[1].rotation.x = -(0.2 * out + (1.12 + 0.39 * bite) * inHand) * f;
-    arms[1].rotation.y = -0.27 * inHand * f;
+    arms[1].rotation.x = -(1.35 * out + (0.75 + 0.39 * bite) * inHand) * f;
+    elbows[1].rotation.x = -(0.2 * out + (1.36 + 0.64 * bite) * inHand) * f;
+    arms[1].rotation.y = -0.19 * inHand * f;
   } else if (animation === "call") {
     props.handset.visible = show;
-    arms[1].rotation.x = -(1.3 * out + 1.46 * inHand) * f;
-    elbows[1].rotation.x = -(0.25 * out + 2.04 * inHand) * f;
+    arms[1].rotation.x = -(1.3 * out + 1.56 * inHand) * f;
+    elbows[1].rotation.x = -(0.25 * out + 2.24 * inHand) * f;
+    arms[1].rotation.y = 0.2 * f * inHand;
     arms[0].rotation.x = -(0.5 + 0.4 * beat) * f * inHand;
   } else if (animation === "read") {
     props.book.visible = show;
-    props.book.position.y = 1.15 + 0.032 * beat;
+    props.book.position.y = 1.32 + 0.032 * beat;
+    rig.head.rotation.x = 0.23 * f;
+    props.book.position.z = 0.635;
+    const spread = (0.415 - Math.abs(arms[0].position.x)) / 0.56;
+    arms[0].rotation.y = -spread * f * inHand;
+    arms[1].rotation.y = spread * f * inHand;
     arms[0].rotation.x = -0.92 * f * inHand;
     elbows[0].rotation.x = -1.18 * f * inHand;
     arms[1].rotation.x = -(1.35 * out + 0.92 * inHand) * f;

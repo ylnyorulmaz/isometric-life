@@ -26,14 +26,15 @@ export function socialPose(
   const delta = yaw - actor.rotation.y;
   actor.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * f;
   if (event.kind === "hug") {
-    body.position.z = 0.15 * f;
-    body.position.x = 0.17 * f;
-    body.rotation.z = -0.09 * f;
+    body.position.z = 0.26 * f;
+    body.position.x = 0.075 * f;
+    body.rotation.z = -0.055 * f;
     for (const eye of eyes) eye.scale.y *= 1 - 0.88 * f;
     for (let i = 0; i < 2; i++) {
-      arms[i].rotation.x = -(reply ? 1.26 : 1.64) * f;
-      elbows[i].rotation.x = -0.25 * f;
-      elbows[i].rotation.y = (i ? -1 : 1) * 0.85 * f;
+      arms[i].rotation.x = -(reply ? 1.25 : 1.54) * f;
+      arms[i].rotation.y = (i ? 1 : -1) * 0.23 * f;
+      elbows[i].rotation.x = -0.1 * f;
+      elbows[i].rotation.z = (i ? -1 : 1) * 0.95 * f;
     }
   } else if (event.kind === "joke") {
     const laugh = Math.max(0, Math.sin((t - (reply ? 0.6 : 0)) * 4));
@@ -41,12 +42,13 @@ export function socialPose(
     body.rotation.x = 0.14 * laugh * f;
     body.rotation.z = 0.105 * Math.sin(phase * 2) * f;
     for (const eye of eyes) eye.scale.y *= 1 - 0.85 * laugh * f;
-    for (const arm of arms) arm.rotation.x = -(0.45 + beat) * f;
-    for (const elbow of elbows) elbow.rotation.x = -0.85 * f;
+    for (const arm of arms) arm.rotation.x = -(0.24 + beat * 0.58) * f;
+    for (const elbow of elbows) elbow.rotation.x = -1.85 * f;
   } else if (event.kind === "argue") {
-    body.rotation.x = 0.09 * beat * f;
+    body.rotation.x = 0.035 * beat * f;
     body.rotation.y = 0.2 * Math.sin(phase * 2) * f;
-    arms[0].rotation.x = -(0.7 + beat * 1.25) * f;
+    arms[0].rotation.x = -(0.36 + beat * 0.68) * f;
+    elbows[0].rotation.x = -1.53 * f;
     arms[1].rotation.z = 0.65 * f;
     elbows[1].rotation.x = -1.35 * f;
   } else {

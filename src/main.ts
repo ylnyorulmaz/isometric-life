@@ -1107,7 +1107,7 @@ async function start() {
     notice("Mobilyalar taşındı.");
   };
   function walk(person: Person, dt: number) {
-    const { actor, body, legs, arms } = person.rig;
+    const { actor, body, legs, arms, knees, elbows } = person.rig;
     const route = person.route;
     if (route.length) {
       const [x, z] = route[0];
@@ -1144,9 +1144,14 @@ async function start() {
       dirty = true;
     }
     const swing = person.route.length ? Math.sin(person.phase) * 0.55 : 0;
-    legs[0].rotation.x = arms[1].rotation.x = swing;
-    legs[1].rotation.x = arms[0].rotation.x = -swing;
-    body.position.y = Math.abs(swing) * 0.11;
+    for (let i = 0; i < 2; i++) {
+      const stride = i ? -swing : swing;
+      legs[i].rotation.x = stride;
+      knees[i].rotation.x = Math.max(0, stride) * 0.66;
+      arms[i].rotation.x = -stride * 0.73;
+      elbows[i].rotation.x = -Math.abs(stride) * 0.38;
+    }
+    body.position.y = -0.84 * (1 - Math.cos(swing)) * person.rig.height;
   }
 
   function createPerson(name: string, look: Look, personality: Personality) {
@@ -1183,6 +1188,7 @@ async function start() {
     if (!person || people.length <= 1) return;
     clearPending(person);
     scene.remove(person.rig.actor);
+    person.rig.dispose();
     person.tag.dispose();
     people.splice(people.indexOf(person), 1);
     selected = undefined;

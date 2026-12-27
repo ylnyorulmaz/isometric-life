@@ -9,3 +9,9 @@ Avlu is a warm, sunlit miniature home. Keep each object recognizable at the defa
 - Keep interface labels short and in Turkish. Pair color with text or a symbol. Test portrait and landscape with the construction palette open.
 
 Review all four camera angles, full and cut walls, placement, rotation and one interaction. Include a screenshot and the provenance described in [ASSETS.md](ASSETS.md).
+
+## Residents
+
+Keep the jaw, neckline, shoulders, waist and shoe soles legible in silhouette. The torso and limbs use elliptical cross sections in `src/anatomy.ts`. Dimensions are local to the joints, with +Z pointing forward. Preserve the same world-space foot anchor across sizes. Adjust seated hip height and held props when changing proportions.
+
+Check short hair, bun and long hair from front, side and back. Check a seated resident on a rotated sofa, the phone at the ear and both sides of a hug. Batch fixed details per joint and release the generated buffers when replacing a preview.

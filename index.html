@@ -729,6 +729,19 @@
       #social .dialog-actions {justify-content:space-between}
       #social-error {color:#9c3922}
       #social-status {padding:0 7px;font-size:13px;font-weight:600}
+      #preview {align-self:flex-start;cursor:default}
+      #creator .swatches button {gap:6px}
+      #creator .creator-options {flex:1 1 auto;max-height:max(210px,calc(100dvh - 244px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
+      #creator .creator-options fieldset {min-width:0}
+      #creator fieldset {min-width:0}
+      @media(max-width:560px){
+        #preview {width:132px;height:156px;align-self:center;z-index:2;box-shadow:0 4px 14px #53361719}
+        .creator-body {gap:8px}
+        .creator-options {gap:7px}
+        #creator .creator-options {max-height:max(180px,calc(100dvh - 370px))}
+        #creator .swatches button {padding:6px 8px}
+      }
+      @media(max-height:500px){#creator .creator-options {max-height:none;overflow:visible}}
     </style>
   </head>
   <body>
@@ -807,6 +820,8 @@
               <legend>Kıyafet</legend>
               <div id="c-outfit" class="swatches"></div>
             </fieldset>
+            <fieldset><legend>Boy</legend><div id="c-height" class="swatches"></div></fieldset>
+            <fieldset><legend>Vücut yapısı</legend><div id="c-frame" class="swatches"></div></fieldset>
           </div>
         </div>
         <section id="personality" hidden aria-label="Kişilik">
