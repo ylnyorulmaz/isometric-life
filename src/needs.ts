@@ -17,12 +17,17 @@ export type Needs = Record<Need, number>;
 export type Effects = Partial<Needs> & { happiness?: number };
 export const initialNeeds = () =>
   Object.fromEntries(keys.map((k) => [k, meters[k].initial])) as Needs;
-export function decay(state: Needs, seconds: number) {
+export function decay(
+  state: Needs,
+  seconds: number,
+  modifiers?: Partial<Record<Need, number>>,
+) {
   if (!Number.isFinite(seconds) || seconds <= 0) return;
-  // Çarpımsal düşüş: adım sayısından bağımsız olarak aynı sonucu verir.
   const elapsed = Math.min(seconds, MAX_AWAY_SECONDS);
-  for (const k of keys)
-    state[k] *= Math.exp((-meters[k].perMinute * elapsed) / 6000);
+  for (const k of keys) {
+    const scale = modifiers?.[k] ?? 1;
+    state[k] *= Math.exp((-meters[k].perMinute * scale * elapsed) / 6000);
+  }
 }
 export function effect(a: Effects, k: Need) {
   return a[k] ?? (k === "fun" ? a.happiness : 0) ?? 0;

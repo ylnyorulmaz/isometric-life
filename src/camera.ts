@@ -14,6 +14,8 @@ export function controls(
 ) {
   const canvas = renderer.domElement;
   const center = new THREE.Vector3(8, 1.65, 8);
+  let lotCx = 8;
+  let lotCz = 8;
   let zoom = 1,
     quarter = 0,
     scale = 1,
@@ -48,7 +50,7 @@ export function controls(
     camera.bottom = camera.top - h / unit;
     const x = [1, 1, -1, -1][quarter],
       z = [1, -1, -1, 1][quarter];
-    camera.position.set(8 + 24 * x, 1.65 + 24, 8 + 24 * z);
+    camera.position.set(lotCx + 24 * x, 1.65 + 24, lotCz + 24 * z);
     camera.lookAt(center);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -167,7 +169,20 @@ export function controls(
   window.addEventListener("resize", resize);
   resize();
 
+  function setParcelCenter(lotW: number, lotD: number) {
+    lotCx = lotW / 2;
+    lotCz = lotD / 2;
+    center.set(lotCx, 1.65, lotCz);
+    const span = Math.max(lotW, lotD);
+    const unit = scale * zoom;
+    const pan = Math.min(10 * unit, 4 + span * 0.45 * unit);
+    ox = clamp(ox, -pan, pan);
+    oy = clamp(oy, -pan * 0.6, pan * 0.6);
+    update();
+  }
+
   return {
+    setParcelCenter,
     state: (): CameraState => ({ zoom, quarter, ox, oy }),
     // Kayıttan gelen kamera değerlerini güvenli aralığa indirger.
     restore(saved: Partial<CameraState> | undefined) {
