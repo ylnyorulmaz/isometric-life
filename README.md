@@ -7,7 +7,8 @@ An isometric, single-player room prototype built with TypeScript, Three.js, Path
 | Action | Controls |
 | --- | --- |
 | Walk or use furniture | Click or tap |
-| Select a character | Click or tap a character or its name tag |
+| Select a character | Tap the name tag or use Kontrolü devral in the social dialog |
+| Social interaction | Tap another resident’s body or use Menü → Sosyalleş |
 | Pan | Drag with mouse or finger |
 | Zoom | Wheel, pinch, + or − |
 | Rotate 90° | Q / E or arrow buttons |
@@ -31,6 +32,21 @@ Progress is stored in the browser with IndexedDB through Dexie.js, so a reload c
 Tarçın, the orange tabby, joins existing and new households automatically. Tap the cat to pet it. The cat roams on walkable tiles, rests and gives way to residents. Its last completed cell is saved separately from human characters. It stays out of sight during construction.
 
 The room holds up to six characters. Use Menü → Yeni karakter to pick a name, hair style, hair colour, skin tone and outfit; the new character appears in the room as soon as you save. Every character has its own needs and looks after them: an idle character walks to the furniture that restores its most urgent need, and goes to sleep at night when it is tired. Only one character uses a piece of furniture at a time. Click a character or its name tag to command it; a command interrupts what it was doing, and it waits fifteen seconds before acting on its own again. Menü → Karakteri sil removes the selected character, and Menü → Yeni oyun wipes everything and starts over with a single default character.
+
+## Social interactions
+
+New households start with two residents. An existing single-resident save gets a companion once if there is a reachable empty tile. The newcomer is Deniz (Ege if the original resident is already named Deniz). Removing a resident is permanent. The companion counts toward the six-person limit.
+
+Choose a partner and an action. Both residents finish their current step, meet on adjacent tiles and turn toward each other. The conversation pauses while the social picker is open. Cancel before completion to release both residents without applying the effects.
+
+| Action | Duration | Effect on both residents |
+| --- | --- | --- |
+| Konuş | 4 s | Social and fun, with a larger social gain for outgoing residents |
+| Şakalaş | 3 s | Social and fun, with a larger fun gain for playful residents |
+| Tartış | 4 s | Reduces social, fun and energy |
+| Sarıl | 3 s | Social and fun, with larger gains for kind residents |
+
+During the day, idle residents can initiate friendly interactions based on their personalities and needs. Arguments require a player command. These actions affect current needs. Long-term relationships are outside this release.
 
 ## Personality
 

@@ -26,6 +26,7 @@ export type CameraState = {
 };
 
 export type WorldRecord = {
+  companionSeeded?: boolean;
   catCell?: Cell;
   key: "world";
   layout: Record<string, Cell>;

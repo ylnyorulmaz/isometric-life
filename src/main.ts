@@ -1,3 +1,16 @@
+import { socialBubble } from "./socialBubble";
+import {
+  advanceSocial,
+  companion,
+  encounter,
+  meetingPath,
+  preferredSocial,
+  socials,
+  type Encounter,
+  type Social,
+} from "./social";
+import { animatePair } from "./socialPose";
+import { socialDialog } from "./socialDialog";
 import { balanced, walkPace, type Personality } from "./personality";
 import { canCross } from "./structure";
 import { houseCat } from "./cat";
@@ -71,11 +84,13 @@ type Person = {
   tag: ReturnType<typeof nameTag>;
   route: Cell[];
   pending?: { item: Item; index: number; remaining: number };
+  pair?: Pair;
   phase: number;
   // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
   hold: number;
 };
 
+type Pair = { a: Person; b: Person; event: Encounter; bubble: THREE.Sprite };
 async function start() {
   const store = await openStore();
   const saved = await store.load();
@@ -283,6 +298,18 @@ async function start() {
   let choosing: Item | undefined;
   const people: Person[] = [];
   let selected: Person | undefined;
+  const socialize = document.querySelector<HTMLButtonElement>("#socialize")!;
+  const socialStatus = document.querySelector<HTMLElement>("#social-status")!;
+  const socialPanel = document.querySelector<HTMLDialogElement>("#social")!;
+  const openSocial = socialDialog<Person>(select, startSocial);
+  socialize.onclick = () => {
+    menu.close();
+    if (selected)
+      openSocial(
+        selected,
+        people.filter((p) => p !== selected),
+      );
+  };
 
   // Kayıt: ihtiyaçlar sürekli değiştiği için kısa aralıklarla yazılır.
   let saving = false,
@@ -301,6 +328,7 @@ async function start() {
   const world = (): WorldRecord => {
     syncInstances();
     return serializeWorld(worldState, {
+      companionSeeded: true,
       catCell: cat.cell,
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
@@ -402,7 +430,15 @@ async function start() {
   }
   function refreshUi() {
     const person = selected;
-    cancel.hidden = !(choosing || person?.pending || person?.route.length);
+    socialize.disabled = people.length < 2;
+    socialStatus.hidden = !person?.pair;
+    if (person?.pair) showSocial(person.pair);
+    cancel.hidden = !(
+      choosing ||
+      person?.pair ||
+      person?.pending ||
+      person?.route.length
+    );
     progress.hidden = !person?.pending || person.route.length > 0;
   }
   function select(person: Person) {
@@ -456,6 +492,18 @@ async function start() {
     taken.push(record.cell);
     people.push(spawn(record));
   }
+  const extra = companion(
+    people.map((p) => p.record),
+    saved.world?.companionSeeded === true,
+    grid,
+    pathCtx(),
+    saved.world?.catCell,
+  );
+  if (extra) {
+    const newcomer = spawn(extra);
+    newcomer.hold = activeMs + 15000;
+    people.push(newcomer);
+  }
   settleCat(saved.world?.catCell);
   select(
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
@@ -490,14 +538,127 @@ async function start() {
   let lastPet = -Infinity;
   let cursor = 0,
     thoughtAt = 0;
+  function showSocial(pair: Pair) {
+    const { a, b, event } = pair;
+    const text =
+      a.route.length || b.route.length
+        ? "Buluşuyorlar…"
+        : socials[event.kind].verb + " · " + Math.ceil(event.remaining) + " sn";
+    if (socialStatus.textContent !== text) socialStatus.textContent = text;
+  }
+  function startSocial(a: Person, b: Person, kind: Social) {
+    if (
+      building ||
+      a === b ||
+      a.pair ||
+      b.pair ||
+      !people.includes(a) ||
+      !people.includes(b)
+    )
+      return false;
+    const from = a.route[0] ?? a.record.cell,
+      to = b.route[0] ?? b.record.cell;
+    const space = grid.clone();
+    for (const other of people) {
+      if (other === a) continue;
+      for (const cell of [
+        other.record.cell,
+        other.route[0],
+        other === b ? undefined : other.route.at(-1),
+      ])
+        if (cell) space.setWalkableAt(...cell, false);
+    }
+    const path = meetingPath(space, from, to, pathCtx());
+    if (!path) return false;
+    clearPending(a);
+    clearPending(b);
+    a.route = a.route.length ? path : path.slice(1);
+    b.route = b.route.slice(0, 1);
+    const bubble = socialBubble(kind);
+    scene.add(bubble);
+    a.pair = b.pair = { a, b, event: encounter(kind), bubble };
+    if (selected === a || selected === b) {
+      choosing = undefined;
+      actions.hidden = true;
+      target.visible = false;
+      status.textContent = "";
+    }
+    refreshUi();
+    dirty = true;
+    return true;
+  }
+  function endSocial(pair: Pair, completed = false) {
+    scene.remove(pair.bubble);
+    for (const p of [pair.a, pair.b]) {
+      p.tag.sprite.position.y = 2.66;
+      p.pair = undefined;
+      p.route = p.route.slice(0, 1);
+      p.hold = activeMs + (completed ? 6000 : 15000);
+      resetPose(p.rig);
+    }
+    if (completed) {
+      if (selected === pair.a || selected === pair.b) {
+        status.textContent = "✓ " + socials[pair.event.kind].label;
+        update(selected.record.needs);
+      }
+      saveSoon();
+    }
+    refreshUi();
+    dirty = true;
+  }
+  function tickSocial(pair: Pair, dt: number) {
+    const { a, b, event } = pair;
+    if (a.route.length || b.route.length) return;
+    if (
+      !canCross(
+        a.record.cell,
+        b.record.cell,
+        worldState.lotW,
+        worldState.lotD,
+        worldState.structure,
+      )
+    ) {
+      endSocial(pair);
+      return;
+    }
+    if (advanceSocial(event, a.record, b.record, dt)) {
+      endSocial(pair, true);
+      return;
+    }
+    animatePair(a, b, event, pair.bubble, camera);
+    if (selected?.pair === pair) showSocial(pair);
+    dirty = true;
+  }
   function think(now: number) {
     if (now - thoughtAt < 1500) return;
     thoughtAt = now;
     for (let n = 0; n < people.length; n++) {
       const person = people[(cursor + n) % people.length];
-      if (person.route.length || person.pending || now < person.hold) continue;
+      if (
+        person.pair ||
+        person.route.length ||
+        person.pending ||
+        now < person.hold ||
+        (person === selected && choosing)
+      )
+        continue;
       cursor = (cursor + n + 1) % people.length;
       const night = isNight(clock);
+      if (!night) {
+        for (const other of people) {
+          if (
+            other === person ||
+            other.pair ||
+            other.pending ||
+            other.route.length ||
+            now < other.hold ||
+            (other === selected && choosing)
+          )
+            continue;
+          const kind = preferredSocial(person.record, other.record);
+          if (kind && startSocial(person, other, kind)) return;
+        }
+      }
       const started = tryActions(
         items,
         (item, a) =>
@@ -543,6 +704,7 @@ async function start() {
   }
 
   function clearPending(person: Person) {
+    if (person.pair) endSocial(person.pair);
     const item = person.pending?.item;
     person.pending = undefined;
     release(person);
@@ -683,6 +845,7 @@ async function start() {
     const from = person.route[0] || person.record.cell;
     const path = pathTo(reservedFor(person), from, goal, pathCtx());
     if (!path.length) return false;
+    if (person.pair) endSocial(person.pair);
     person.route = person.route.length ? path : path.slice(1);
     dirty = true;
     if (person !== selected) return true;
@@ -704,7 +867,7 @@ async function start() {
     const person = selected;
     if (!person) return;
     const goal = pick(event);
-    // Karaktere ya da isim etiketine dokunmak onu seçer.
+    // İsim etiketi kontrolü değiştirir, karakterin gövdesi sosyal menüyü açar.
     const hit = ray
       .intersectObjects(
         people.map((p) => p.rig.actor),
@@ -713,7 +876,13 @@ async function start() {
       .find((entry) => isVisible(entry.object));
     const owner = hit && personOf(hit.object);
     if (owner) {
-      if (owner !== person) select(owner);
+      if (owner !== person && hit?.object === owner.tag.sprite) select(owner);
+      else if (people.length > 1)
+        openSocial(
+          person,
+          people.filter((p) => p !== person),
+          owner === person ? undefined : owner,
+        );
       return;
     }
     const hits = ray.intersectObjects(
@@ -1219,7 +1388,7 @@ async function start() {
         speed,
         paused,
         building,
-        hidden: document.hidden,
+        hidden: document.hidden || socialPanel.open,
         calendarStart: worldState.calendarStart,
       },
       people,
@@ -1237,6 +1406,9 @@ async function start() {
         walk(person, tick.movementDt);
         if (!person.route.length) interact(person, tick.dt);
       }
+      // One shared clock per pair, after both walks have advanced.
+      for (const person of people)
+        if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
       cat.update(tick.movementDt, grid, pathCtx(), people);
       // Cap idle animation cost on mobile while keeping walking smooth.
       if (cat.cell && (cat.walking || now - lastCatFrame >= 100)) {
