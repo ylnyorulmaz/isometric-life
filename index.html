@@ -612,6 +612,79 @@
         }
       }
   #save-warning:not(:empty){position:fixed;z-index:30;bottom:140px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#8e3226;color:white;border-radius:12px;padding:10px 14px;pointer-events:none}
+
+      :root{--safe: max(10px,env(safe-area-inset-bottom))}
+      body{overflow:hidden}
+      #menu-button,#decorate-toggle,nav,#view-tools{bottom:var(--safe)}
+      #menu-button{left:12px}
+      #decorate-toggle{right:12px;height:42px;padding:0 14px}
+      #menu{bottom:calc(var(--safe) + 50px);left:12px;max-height:72dvh;overflow:auto}
+      #menu #shuffle{transform:none;white-space:normal}
+      nav,#view-tools{left:50%;transform:translateX(-50%)}
+      #view-tools{position:fixed;display:flex;gap:5px;z-index:2;bottom:calc(var(--safe) + 49px)}
+      #view-tools button{position:static;border-radius:13px;background:#fffaf0;color:#214d41;font-size:13px;padding:8px 14px;border:1px solid #214d4122;min-height:38px}
+      #view-tools button[aria-pressed=true]{background:#bd5534;color:white}
+      #walls::before{content:"Duvar · ";white-space:pre}
+      #task{bottom:calc(var(--safe) + 96px)}
+      #build{bottom:calc(var(--safe) + 51px);width:min(720px,calc(100vw - 16px));max-width:none;padding:9px;gap:6px;max-height:40dvh;overflow:auto}
+      #build-tools,#build-context [data-pane],#build-actions{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;flex-shrink:0;gap:5px}
+      #build-context{display:flex;min-width:0;flex-shrink:0}
+      #build-context [data-pane]{flex-shrink:1}
+      #build button{position:static;flex-shrink:0;white-space:nowrap;min-height:37px;font-size:13px;padding:7px 10px;box-shadow:none;border-radius:11px}
+      #build button:disabled{opacity:.45}
+      #build-actions{justify-content:flex-start}
+      #build-done{margin-left:auto}
+      #build-status{padding:0 4px}
+      body.editing :is(#follow,#needs,#menu-button,#decorate-toggle,#task,aside){display:none!important}
+      body.editing #view-tools{left:12px;bottom:var(--safe);transform:none}
+      body.editing nav{left:auto;right:12px;transform:none}
+      @media(max-width:740px){
+        #menu-button{left:8px}
+        #decorate-toggle{right:8px}
+        nav{bottom:calc(var(--safe) + 48px)}
+        #view-tools{bottom:var(--safe);left:calc(50% - 22px)}
+        #view-tools button{font-size:12px;gap:2px;padding:7px 10px}
+        #task{bottom:calc(var(--safe) + 98px)}
+        body.editing nav{bottom:var(--safe);right:8px}
+        #build button{font-size:12px;padding:6px 9px}
+        #needs{top:148px}
+        #build-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+        #build-tools button{padding:5px 3px;min-height:34px}
+        #build-status{display:none}
+        #build-context [data-pane]{scrollbar-width:none}
+        #build-context{gap:4px}
+      }
+      @media(max-width:380px){
+        #walls::before{content:""}
+        #view-tools button{padding:7px 9px}
+        #build-tools{grid-template-columns:repeat(4,1fr)}
+        nav button{width:37px;height:38px}
+        #decorate-toggle{padding:0 10px}
+        #decorate-toggle svg{display:none}
+      }
+      @media(max-height:699px) and (max-width:740px){
+        #needs{top:125px}
+        aside #hint,aside svg{display:none}
+      }
+      @media(max-height:519px){
+        aside{left:6px;top:6px;padding:7px}
+        aside :is(b,svg,#hint,#day){display:none}
+        #needs{top:6px;right:6px;left:auto;width:min(320px,52vw)}
+        #needs[open]{width:min(330px,95vw)}
+        #build{left:auto;right:6px;top:6px;bottom:auto;transform:none;width:246px;max-height:calc(100dvh - 12px);overflow:auto}
+        #build-tools,#build-context [data-pane],#build-actions{display:flex;flex-wrap:wrap;overflow:visible}
+        #build-context{display:block}
+        #build-status{display:none}
+        #build button{padding:5px 7px;min-height:33px;font-size:12px}
+        body.editing nav{left:10px;right:auto;bottom:var(--safe);transform:none}
+        body.editing #view-tools{top:8px;bottom:auto}
+        #task{bottom:calc(var(--safe) + 95px)}
+      }
+      @media(min-width:741px){
+        body:not(.editing) #view-tools{bottom:var(--safe);left:70px;transform:none}
+        #task{bottom:calc(var(--safe) + 52px)}
+      }
+      @media(min-width:741px) and (max-width:830px){body:not(.editing) #view-tools{bottom:calc(var(--safe) + 49px);left:10px}}
     </style>
   </head>
   <body>
@@ -648,6 +721,14 @@
       <b>Menü</b>
       <button id="new-character">Yeni karakter</button>
       <button id="decorate-menu" aria-pressed="false">İnşaat modu</button>
+    <button id="shuffle" disabled>
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"
+        /></svg
+      >Yeni Mobilya Düzeni
+    </button>
+
       <button id="delete-character">Karakteri sil</button>
       <button id="new-game">Yeni oyun</button>
       <small id="menu-note"></small>
@@ -723,18 +804,15 @@
       </div>
       <div id="build-actions">
         <button type="button" id="build-undo">Geri al</button>
+        <button type="button" id="build-redo" title="Ctrl+Y">Yinele</button>
         <button type="button" id="build-rotate">Döndür ↻</button>
         <button type="button" id="build-done">Bitti</button>
       </div>
     </div>
-    <button id="shuffle" disabled>
-      <svg viewBox="0 0 24 24">
-        <path
-          d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"
-        /></svg
-      >Yeni Mobilya Düzeni
-    </button>
-
+    <div id="view-tools">
+      <button id="walls" title="Duvarlar · Kesit / Alçak / Tam">Kesit</button>
+      <button id="follow" aria-pressed="false" title="Seçili karakteri takip et">Takip</button>
+    </div>
     <nav aria-label="Kamera">
       <button id="ccw" aria-label="Sola döndür (Q)">↶</button>
       <button id="out" aria-label="Uzaklaştır">−</button>

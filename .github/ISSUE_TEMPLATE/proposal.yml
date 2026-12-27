@@ -1,0 +1,18 @@
+name: Furniture or feature
+description: Suggest an item, interaction or gameplay improvement
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should the player be able to do?
+      description: For items, include footprint, actions and effects.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How would you test it?
+  - type: textarea
+    id: assets
+    attributes:
+      label: Asset creator, source and usage rights if applicable

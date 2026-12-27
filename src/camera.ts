@@ -8,14 +8,27 @@ const finite = (value: unknown): value is number =>
 export function controls(
   renderer: THREE.WebGLRenderer,
   camera: THREE.OrthographicCamera,
-  walls: { left: THREE.Group; right: THREE.Group },
   tap: (e: PointerEvent) => void,
   hide: () => void,
+  drawingWall = () => false,
 ) {
   const canvas = renderer.domElement;
   const center = new THREE.Vector3(8, 1.65, 8);
   let lotCx = 8;
   let lotCz = 8;
+  let following = false,
+    editing = false;
+  const tracking = document.querySelector<HTMLButtonElement>("#follow");
+  function follow(on: boolean) {
+    following = on && !editing;
+    tracking?.setAttribute("aria-pressed", String(following));
+    if (following) {
+      ox = oy = 0;
+      zoom = Math.max(zoom, 1.65);
+    } else center.set(lotCx, 1.65, lotCz);
+    update();
+  }
+  if (tracking) tracking.onclick = () => follow(!following);
   let zoom = 1,
     quarter = 0,
     scale = 1,
@@ -44,26 +57,36 @@ export function controls(
       ox /= radius;
       oy /= radius;
     }
-    camera.left = (-w / 2 - ox) / unit;
+    camera.left = (-w / 2 - ox + (editing && h < 520 ? 129 : 0)) / unit;
     camera.right = camera.left + w / unit;
     camera.top = (midY + oy) / unit;
     camera.bottom = camera.top - h / unit;
     const x = [1, 1, -1, -1][quarter],
       z = [1, -1, -1, 1][quarter];
-    camera.position.set(lotCx + 24 * x, 1.65 + 24, lotCz + 24 * z);
+    camera.position.set(center.x + 24 * x, 1.65 + 24, center.z + 24 * z);
     camera.lookAt(center);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    walls.left.visible = x > 0;
-    walls.right.visible = z > 0;
   }
   function resize() {
     const w = innerWidth,
       h = innerHeight;
-    const bottom = w <= 650 ? 126 : 76;
-    const top = w <= 740 && h >= 580 ? 212 : 94;
+    const bottom = editing ? (h < 520 ? 65 : 225) : w <= 740 ? 116 : 78;
+    const top = editing
+      ? 16
+      : w <= 740 && h >= 580
+        ? h < 700
+          ? 173
+          : 288
+        : h < 520
+          ? 65
+          : 108;
     midY = (h + top - bottom) / 2;
-    const next = Math.min(w / 24.5, Math.max(h * 0.4, h - top - bottom) / 16.5);
+    const next = Math.min(
+      Math.max(100, w - (editing && h < 520 ? 258 : 0)) /
+        ((lotCx + lotCz) * 1.415 + 1.8),
+      Math.max(h * 0.35, h - top - bottom) / ((lotCx + lotCz) * 0.817 + 3.5),
+    );
     ox *= next / scale;
     oy *= next / scale;
     scale = next;
@@ -76,11 +99,13 @@ export function controls(
     const next = clamp(zoom * factor, 0.75, 4);
     ox = to.x - innerWidth / 2 - ((from.x - innerWidth / 2 - ox) * next) / zoom;
     oy = to.y - midY - ((from.y - midY - oy) * next) / zoom;
+    if (following) ox = oy = 0;
     zoom = next;
     update();
   }
   function command(id: string) {
     if (id === "reset") {
+      follow(false);
       ox = oy = quarter = 0;
       zoom = 1;
     } else if (id === "cw" || id === "ccw")
@@ -142,7 +167,7 @@ export function controls(
       : { mid: a, span: 1 };
   }
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || pointers.size >= 2) return;
+    if (e.button !== 0 || pointers.size >= 2 || drawingWall()) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, point(e));
     origin = point(e);
@@ -152,6 +177,14 @@ export function controls(
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;
     if (!dragged && dist(point(e), origin) < 6) return;
+    if (following && pointers.size === 1) {
+      const projected = new THREE.Vector3(lotCx, 1.65, lotCz).project(camera);
+      const deltaX = (projected.x * innerWidth) / 2,
+        deltaY = ((1 - projected.y) * innerHeight) / 2 - midY;
+      follow(false);
+      ox = deltaX;
+      oy = deltaY;
+    }
     dragged = true;
     const prev = gesture();
     pointers.set(e.pointerId, point(e));
@@ -172,17 +205,28 @@ export function controls(
   function setParcelCenter(lotW: number, lotD: number) {
     lotCx = lotW / 2;
     lotCz = lotD / 2;
-    center.set(lotCx, 1.65, lotCz);
+    if (!following) center.set(lotCx, 1.65, lotCz);
     const span = Math.max(lotW, lotD);
     const unit = scale * zoom;
     const pan = Math.min(10 * unit, 4 + span * 0.45 * unit);
     ox = clamp(ox, -pan, pan);
     oy = clamp(oy, -pan * 0.6, pan * 0.6);
-    update();
+    resize();
   }
 
   return {
     setParcelCenter,
+    setEditing(active: boolean) {
+      editing = active;
+      if (active) follow(false);
+      resize();
+    },
+    track(x: number, z: number) {
+      if (following && (x !== center.x || z !== center.z)) {
+        center.set(x, 1.65, z);
+        update();
+      }
+    },
     state: (): CameraState => ({ zoom, quarter, ox, oy }),
     // Kayıttan gelen kamera değerlerini güvenli aralığa indirger.
     restore(saved: Partial<CameraState> | undefined) {

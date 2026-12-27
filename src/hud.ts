@@ -3,7 +3,7 @@ export function needsPanel(choose: (key: Need) => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#needs")!;
   const header = panel.querySelector("summary")!;
   const container = panel.querySelector("div")!;
-  panel.open = innerHeight >= 580;
+  panel.open = innerHeight >= 700;
   const rows = keys.map((key) => {
     const button = document.createElement("button");
     button.type = "button";

@@ -1,4 +1,6 @@
-import { apply, decay, effect, initialNeeds } from "./needs";
+import { stepSimulation, stepAction, stepMovement } from "./simulation";
+import { createView } from "./render";
+import { effect, initialNeeds } from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
 import {
@@ -36,25 +38,11 @@ import {
   edgePreviewForTool,
 } from "./buildsession";
 import { pickEdge, type Edge } from "./edges";
-import { createUndo } from "./undo";
-import {
-  calendarOnGameDay,
-  formatCalendarUi,
-  seasonDecayModifiers,
-  seasonForIsoDate,
-} from "./season";
+import { history, snapshot } from "./undo";
+import { timeControls } from "./timeControls";
 import { openStore } from "./store";
 import { priority, tryActions } from "./ai";
-import {
-  activeRate,
-  advance,
-  formatClock,
-  isNight,
-  MINUTES_PER_DAY,
-  sanitizeClock,
-  sanitizeSpeed,
-  type Speed,
-} from "./time";
+import { isNight, sanitizeClock, sanitizeSpeed, type Speed } from "./time";
 import {
   freeCell,
   MAX_CHARACTERS,
@@ -97,19 +85,9 @@ async function start() {
   let activeMs = 0,
     last = performance.now();
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  } catch {
-    hint.textContent = "Bu sahne için WebGL desteği gerekiyor.";
-    return;
-  }
-  document.body.append(renderer.domElement);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+  const view = createView(hint);
+  if (!view) return;
+  const { scene, camera, renderer, target, hover, marker, render } = view;
   const worldState = sanitizeWorld(saved.world, CATALOG);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
@@ -127,36 +105,53 @@ async function start() {
   function rebuildGrid() {
     return gridFor(worldState.lotW, worldState.lotD, items);
   }
-  let undo = createUndo();
-  function rememberStructure() {
-    const edges = new Set(worldState.structure.edges);
-    const openings = worldState.structure.openings.map((o) => ({ ...o }));
-    undo.push(() => {
-      worldState.structure.edges = edges;
-      worldState.structure.openings = openings;
-      refreshWorld();
-      walls.sync();
-      saveSoon();
-    });
+  const edits = history();
+  const back = document.querySelector<HTMLButtonElement>("#build-undo")!;
+  const forward = document.querySelector<HTMLButtonElement>("#build-redo")!;
+  let loadingEdit = false;
+  function capture() {
+    syncInstances();
+    return snapshot(
+      worldState,
+      items,
+      people.map((p) => p.record.cell),
+    );
   }
+  function syncButtons() {
+    back.disabled = !edits.canUndo;
+    forward.disabled = !edits.canRedo;
+  }
+  function travel(delta: -1 | 1) {
+    if (!building || loadingEdit) return;
+    const state = edits.step(delta);
+    if (!state) return;
+    Object.assign(worldState, state.world);
+    for (const item of items) removeItem(scene, item);
+    items.splice(0, items.length, ...state.models);
+    for (const item of items) {
+      scene.add(item.model);
+      place(item);
+    }
+    people.forEach((person, i) => {
+      const [x, z] = state.cells[i];
+      person.record.cell = [x, z];
+      person.route = [];
+      person.rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
+    });
+    buildItem = undefined;
+    ghost.visible = false;
+    refreshWorld();
+    syncParcelCamera();
+    syncButtons();
+    buildUi.refresh();
+    void flush();
+    notice(delta < 0 ? "Geri alındı." : "Yinelendi.", 900);
+  }
+  forward.onclick = () => travel(1);
   let grid = rebuildGrid();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
-  function ring(color: number, inner = 0.32, outer = 0.46) {
-    const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(inner, outer, 40),
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.visible = false;
-    scene.add(mesh);
-    return mesh;
-  }
-  const target = ring(0x00ad58),
-    hover = ring(0xffffff),
-    marker = ring(0x214d41, 0.43, 0.53);
-
   function place(item: Item) {
     item.model.rotation.y = (item.rot * Math.PI) / 2;
     item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
@@ -212,7 +207,7 @@ async function start() {
     return { cell, edge };
   }
   let wallStroke: Edge | undefined;
-  let skipWallTap = false;
+
   canvas.onpointermove = (e) => {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
@@ -311,7 +306,7 @@ async function start() {
     });
   };
   async function flush() {
-    if (resetting || !selected) return;
+    if (resetting || !selected || loadingEdit) return;
     if (saving) {
       again = true;
       return;
@@ -336,132 +331,62 @@ async function start() {
     }
   }
   function saveSoon() {
+    if (building) {
+      edits.commit(capture());
+      syncButtons();
+      dirty = true;
+    }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void flush(), 400);
   }
 
   function handleTap(event: PointerEvent) {
-    if (building) void buildTap(event);
-    else tap(event);
+    if (loadingEdit) return;
+    if (building) {
+      loadingEdit = true;
+      void buildTap(event)
+        .catch(() => notice("İşlem tamamlanamadı."))
+        .finally(() => (loadingEdit = false));
+    } else tap(event);
   }
   let buildTap: (event: PointerEvent) => Promise<void> = async () => {};
-  const cam = controls(renderer, camera, walls, handleTap, invalidate);
+  const cam = controls(
+    renderer,
+    camera,
+    handleTap,
+    invalidate,
+    () => building && buildTool === "wall",
+  );
+  const modeButton = document.querySelector<HTMLButtonElement>("#walls")!;
+  const modes = ["cut", "down", "up"] as const;
+  let modeIndex = 0;
+  modeButton.onclick = () => {
+    modeIndex = (modeIndex + 1) % 3;
+    modeButton.textContent = ["Kesit", "Alçak", "Tam"][modeIndex];
+    dirty = true;
+  };
   function syncParcelCamera() {
     cam.setParcelCenter(worldState.lotW, worldState.lotD);
   }
-  function seasonModifiers() {
-    const gameDay = Math.floor(clock / MINUTES_PER_DAY);
-    const iso = calendarOnGameDay(worldState.calendarStart, gameDay);
-    return seasonDecayModifiers(seasonForIsoDate(iso));
-  }
-
   let timer: number;
   function notice(message: string, ms = 1700) {
     clearTimeout(timer);
     hint.textContent = message;
     timer = setTimeout(() => (hint.textContent = instruction), ms);
   }
-  // Oyun içi saat, takvim ve hız denetimleri.
-  const clockText = document.querySelector<HTMLElement>("#clock")!,
-    dayText = document.querySelector<HTMLElement>("#day")!,
-    pace = document.querySelector<HTMLElement>("#pace")!;
-  const speedButtons = [
-    ...document.querySelectorAll<HTMLButtonElement>("#speed button"),
-  ];
   let sleeping = false;
-  function syncSpeed() {
-    for (const button of speedButtons) {
-      const value = button.dataset.speed;
-      const active =
-        value === "pause" ? paused : !paused && Number(value) === speed;
-      button.setAttribute("aria-pressed", String(active));
-    }
-    pace.textContent = building
-      ? "inşaat — zaman durdu"
-      : paused
-        ? "duraklatıldı"
-        : sleeping
-          ? "uyurken zaman hızlandı"
-          : "";
-    dirty = true;
-  }
-  function setSpeed(next: Speed) {
-    last = performance.now();
-    speed = next;
-    paused = false;
-    syncSpeed();
-    saveSoon();
-  }
-  function togglePause() {
-    last = performance.now();
-    paused = !paused;
-    saveSoon();
-    syncSpeed();
-  }
-  for (const button of speedButtons)
-    button.onclick = () => {
-      const value = button.dataset.speed;
-      if (value === "pause") togglePause();
-      else setSpeed(Number(value) as Speed);
-      button.blur();
-    };
-  window.addEventListener("keydown", (e) => {
-    const target = e.target as HTMLElement | null;
-    const typing =
-      target?.isContentEditable ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "") ||
-      !!document.querySelector("dialog[open]");
-    if (
-      building &&
-      (e.ctrlKey || e.metaKey) &&
-      !e.shiftKey &&
-      e.key.toLowerCase() === "z" &&
-      !typing
-    ) {
-      e.preventDefault();
-      if (undo.pop()) notice("Geri alındı.", 900);
-      else notice("Geri alınacak adım yok.", 900);
-      return;
-    }
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (typing) return;
-    if (e.key === " ") {
-      e.preventDefault();
-      togglePause();
-    } else if (e.key === "1" || e.key === "2" || e.key === "3")
-      setSpeed(Number(e.key) as Speed);
-    else if (e.key.toLowerCase() === "d") setBuilding(!building);
+  const { syncSpeed, showClock } = timeControls({
+    state: () => ({ clock, speed, paused, building, sleeping }),
+    worldState,
+    travel,
+    setBuilding,
+    change: (next, stop) => {
+      last = performance.now();
+      speed = next;
+      paused = stop;
+      saveSoon();
+    },
   });
-  let shownClock = "";
-  let shownDay = "";
-  function showClock() {
-    const { time } = formatClock(clock);
-    const ui = formatCalendarUi(
-      clock,
-      worldState.calendarStart,
-      time,
-      worldState.timeZone,
-    );
-    if (ui.clockLine !== shownClock) {
-      shownClock = ui.clockLine;
-      clockText.textContent = ui.clockLine;
-    }
-    if (ui.dayLine !== shownDay) {
-      shownDay = ui.dayLine;
-      dayText.textContent = ui.dayLine;
-    }
-  }
-  function paintSky(night: number) {
-    const mix = (day: number, dark: number) =>
-      Math.round(day + (dark - day) * night);
-    document.body.style.background =
-      "radial-gradient(ellipse at 50% 40%, rgb(" +
-      [mix(255, 26), mix(249, 34), mix(234, 56)].join(",") +
-      "), rgb(" +
-      [mix(235, 15), mix(223, 21), mix(206, 36)].join(",") +
-      "))";
-  }
-
   function spawn(record: CharacterRecord): Person {
     const rig = character(scene, record.look);
     const [x, z] = record.cell;
@@ -599,13 +524,6 @@ async function start() {
     walls.sync();
     syncInstances();
   }
-  async function reloadFurnitureFromState() {
-    for (const item of items.splice(0)) removeItem(scene, item);
-    items.push(...(await loadItems(scene, CATALOG, worldState.instances)));
-    for (const item of items) place(item);
-    buildItem = undefined;
-    refreshWorld();
-  }
   function repositionPeople() {
     const taken: Cell[] = [];
     for (const person of people) {
@@ -618,9 +536,9 @@ async function start() {
       if (!cell) continue;
       taken.push(cell);
       person.record.cell = cell;
-      person.route = [cell];
+      person.route = [];
       clearPending(person);
-      person.rig.actor.position.set(cell[0] + 0.5, 0, cell[1] + 0.5);
+      person.rig.actor.position.set(cell[0] + 0.5, 0.05, cell[1] + 0.5);
     }
     dirty = true;
   }
@@ -807,8 +725,7 @@ async function start() {
     catalog: CATALOG,
     world: worldState,
     items,
-    undo,
-    rememberStructure,
+
     getTool: () => buildTool,
     getPlaceId: () => placeId,
     getPlaceRot: () => placeRot,
@@ -817,10 +734,6 @@ async function start() {
     getBuildItem: () => buildItem,
     setBuildItem: (item: Item | undefined) => {
       buildItem = item;
-    },
-    getSkipWallTap: () => skipWallTap,
-    setSkipWallTap: (v: boolean) => {
-      skipWallTap = v;
     },
     pick,
     pickDetail,
@@ -894,10 +807,10 @@ async function start() {
   function interact(person: Person, dt: number) {
     const pending = person.pending;
     if (!pending) return;
-    pending.remaining -= dt;
+
     const action = pending.item.data.interactions[pending.index];
     const mine = person === selected;
-    if (pending.remaining > 0) {
+    if (!stepAction(person.record.needs, action, pending, dt)) {
       const value = action.duration - pending.remaining;
       if (mine) {
         progress.hidden = false;
@@ -916,7 +829,7 @@ async function start() {
       if (mine && status.textContent !== text) status.textContent = text;
       return;
     }
-    apply(person.record.needs, action);
+
     clearPending(person);
     if (mine) {
       update(person.record.needs);
@@ -927,6 +840,7 @@ async function start() {
 
   // Arada en az bir hücre bırakarak geçitleri açık tut.
   shuffle.onclick = () => {
+    menu.close();
     const protectedCells = people.flatMap((p) =>
       [p.record.cell, p.route[0]].filter((cell): cell is Cell => !!cell),
     );
@@ -979,21 +893,11 @@ async function start() {
         else person.route = path.slice(1);
         return;
       }
-      const dx = x + 0.5 - actor.position.x,
-        dz = z + 0.5 - actor.position.z;
-      const distance = Math.hypot(dx, dz),
-        step = Math.min(distance, dt * 4);
-      const angle = Math.atan2(dx, dz) - actor.rotation.y;
-      actor.rotation.y +=
-        Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-19 * dt));
-      if (step >= distance) {
-        actor.position.set(x + 0.5, 0.05, z + 0.5);
-        person.record.cell = route.shift()!;
-      } else {
-        actor.position.x += (step * dx) / distance;
-        actor.position.z += (step * dz) / distance;
-      }
-      person.phase += step * 4.2;
+      const move = stepMovement(actor.position, actor.rotation.y, [x, z], dt);
+      actor.position.set(move.x, 0.05, move.z);
+      actor.rotation.y = move.heading;
+      if (move.arrived) person.record.cell = route.shift()!;
+      person.phase += move.step * 4.2;
       dirty = true;
     }
     const swing = person.route.length ? Math.sin(person.phase) * 0.55 : 0;
@@ -1055,7 +959,15 @@ async function start() {
   }
   let buildUi!: ReturnType<typeof openBuild>;
   function setBuilding(active: boolean) {
+    if (loadingEdit) return;
     building = active;
+    document.body.classList.toggle("editing", active);
+    cam.setEditing(active);
+    if (active) {
+      edits.begin(capture());
+      syncButtons();
+      menu.close();
+    }
     last = performance.now();
     if (!active) {
       buildItem = undefined;
@@ -1098,6 +1010,9 @@ async function start() {
     tool: () => buildTool,
     setTool: (tool) => {
       buildTool = tool;
+      buildItem = undefined;
+      dirty = true;
+      invalidate();
       buildUi.refresh();
     },
     catalog: () => CATALOG,
@@ -1130,7 +1045,6 @@ async function start() {
     expandLot: () => {
       if (!expandLot(worldState)) return notice("Maksimum parsel boyutu.");
       syncParcelCamera();
-      walls.sync();
       refreshWorld();
       saveSoon();
       notice("Parsel genişletildi.");
@@ -1147,20 +1061,35 @@ async function start() {
         ))
       )
         return;
-      undo = createUndo();
-      Object.assign(worldState, newParcel(id, CATALOG));
-      await reloadFurnitureFromState();
+
+      if (loadingEdit || !building) return;
+      loadingEdit = true;
+      try {
+        const next = newParcel(id, CATALOG);
+        const incoming = await loadItems(
+          new THREE.Scene(),
+          CATALOG,
+          next.instances,
+        );
+        Object.assign(worldState, next);
+        for (const item of items) removeItem(scene, item);
+        items.splice(0, items.length, ...incoming);
+        for (const item of items) scene.add(item.model);
+        buildItem = undefined;
+      } catch {
+        notice("Parsel yüklenemedi.");
+        return;
+      } finally {
+        loadingEdit = false;
+      }
       syncParcelCamera();
-      walls.sync();
+      refreshWorld();
       repositionPeople();
       saveSoon();
       buildUi.refresh();
       notice("Parsel güncellendi.");
     },
-    undo: () => {
-      if (undo.pop()) notice("Geri alındı.", 900);
-      else notice("Geri alınacak adım yok.", 900);
-    },
+    undo: () => travel(-1),
   });
   document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick = () => {
     if (building && buildTool === "place" && !buildItem) {
@@ -1188,17 +1117,7 @@ async function start() {
   setInterval(() => {
     if (!document.hidden) void flush();
   }, 3000);
-  let elapsed = 0,
-    skyClock = -1,
-    skyAt = 0;
-  const isSleeping = (person: Person) => {
-    const pending = person.pending;
-    return (
-      !!pending &&
-      !person.route.length &&
-      pending.item.data.interactions[pending.index].animation === "sleep"
-    );
-  };
+  let elapsed = 0;
   function frame(now: number) {
     if (document.hidden) {
       last = now;
@@ -1206,24 +1125,30 @@ async function start() {
       return;
     }
     const seconds = Math.max(0, (now - last) / 1000);
-    const dt = Math.min(0.05, seconds);
-    // Duraklatılmışsa hiçbir şey ilerlemez; uyurken yalnızca saat hızlanır.
-    const rate = activeRate(speed, paused, building, document.hidden);
+    const tick = stepSimulation(
+      {
+        seconds,
+        clock,
+        speed,
+        paused,
+        building,
+        hidden: document.hidden,
+        calendarStart: worldState.calendarStart,
+      },
+      people,
+    );
     elapsed += seconds;
-    const napping = rate > 0 && people.length > 0 && people.every(isSleeping);
-    if (napping !== sleeping) {
-      sleeping = napping;
+    clock = tick.clock;
+    if (sleeping !== tick.sleeping) {
+      sleeping = tick.sleeping;
       syncSpeed();
     }
-    const mods = seasonModifiers();
-    if (rate > 0) {
+    if (tick.dt) {
       activeMs += seconds * 1000;
-      clock = advance(clock, seconds, rate, sleeping);
       think(activeMs);
       for (const person of people) {
-        decay(person.record.needs, seconds * rate, mods);
-        walk(person, dt * rate);
-        if (!person.route.length) interact(person, seconds * rate);
+        walk(person, tick.movementDt);
+        if (!person.route.length) interact(person, tick.dt);
       }
     }
     if (elapsed >= 0.2 && selected) {
@@ -1231,30 +1156,29 @@ async function start() {
       elapsed = 0;
     }
     showClock();
-    // Işık yalnızca birkaç oyun dakikası ilerleyince yenilenir; boşta duran
-    // sahnede kendiliğinden kare çizimi tetiklemez.
-    if (Math.abs(clock - skyClock) >= 5 && now - skyAt > 120) {
-      skyClock = clock;
-      skyAt = now;
-      paintSky(walls.update(clock));
-      dirty = true;
-    }
     last = now;
-    if (dirty || (rate > 0 && people.some((person) => person.route.length))) {
-      const person = selected;
-      if (person) {
-        marker.position.set(
-          person.rig.actor.position.x,
-          0.06,
-          person.rig.actor.position.z,
-        );
-        target.scale.setScalar(
-          person.route.length ? 0.94 + 0.07 * Math.sin(now * 0.006) : 1,
-        );
-      }
-      renderer.render(scene, camera);
-      dirty = false;
-    }
+    const position = selected?.rig.actor.position;
+    if (position) cam.track(position.x, position.z);
+    for (const p of people)
+      p.tag.sprite.visible = !(
+        building &&
+        buildTool === "roof" &&
+        worldState.roof !== "none"
+      );
+    render({
+      now,
+      clock,
+      walls,
+      dirty: dirty || (!!tick.dt && people.some((p) => p.route.length)),
+      position,
+      walking: !!selected?.route.length,
+      mode: modes[modeIndex],
+      quarter: cam.state().quarter,
+      preview: building && buildTool === "roof",
+      x: building || !position ? worldState.lotW / 2 : position.x,
+      z: building || !position ? worldState.lotD / 2 : position.z,
+    });
+    dirty = false;
     requestAnimationFrame(frame);
   }
   // Yeni arayüz parçaları yalnızca güncel paket çalışınca görünür.

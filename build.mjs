@@ -1,11 +1,20 @@
+import Ajv from "ajv";
 import { builders } from "./src/models.ts";
 import { build } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { layout } from "./src/catalog.ts";
+const ajv = new Ajv({ allErrors: true });
+const validate = ajv.compile(
+  JSON.parse(readFileSync("schemas/item.schema.json", "utf8")),
+);
 const catalog = readdirSync("items")
   .filter((f) => f.endsWith(".json"))
   .sort()
-  .map((f) => JSON.parse(readFileSync("items/" + f, "utf8")));
+  .map((f) => {
+    const data = JSON.parse(readFileSync("items/" + f, "utf8"));
+    if (!validate(data)) throw Error(f + " " + ajv.errorsText(validate.errors));
+    return data;
+  });
 layout(catalog);
 const assets = {};
 for (const { model } of catalog) {

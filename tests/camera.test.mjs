@@ -6,7 +6,10 @@ test("pointer anchoring, gesture suppression, rotation and reset", () => {
   const handlers = {};
   const register = (name, fn) => (handlers[name] = fn);
   globalThis.window = { addEventListener: register };
-  globalThis.document = { querySelectorAll: () => [], querySelector: () => null };
+  globalThis.document = {
+    querySelectorAll: () => [],
+    querySelector: () => null,
+  };
   Object.assign(globalThis, {
     innerWidth: 900,
     innerHeight: 700,
@@ -15,11 +18,15 @@ test("pointer anchoring, gesture suppression, rotation and reset", () => {
   const canvas = { setPointerCapture() {}, addEventListener: register };
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   let taps = 0;
-  const walls = { left: {}, right: {} };
-  controls(
+  const follow = {
+    setAttribute(k, v) {
+      this[k] = v;
+    },
+  };
+  document.querySelector = (id) => (id === "#follow" ? follow : null);
+  const cam = controls(
     { domElement: canvas, setPixelRatio() {}, setSize() {} },
     camera,
-    walls,
     () => taps++,
     () => {},
   );
@@ -52,9 +59,18 @@ test("pointer anchoring, gesture suppression, rotation and reset", () => {
   assert.equal(taps, 1);
   assert.ok(project().distanceTo(before) > 0.01);
   key("e");
-  assert.equal(walls.right.visible, false);
+  assert.equal(cam.state().quarter, 1);
   key("Home");
   assert.ok(project().distanceTo(before) < 1e-8);
   for (let i = 0; i < 4; i++) key("q");
+  follow.onclick();
+  cam.track(5, 6);
+  assert.ok(Math.abs(project().x) < 1e-8);
+  assert.equal(follow["aria-pressed"], "true");
+  canvas.onpointerdown(p(1, 10));
+  handlers.pointermove(p(1, 50));
+  canvas.onpointerup(p(1, 50));
+  assert.equal(follow["aria-pressed"], "false");
+  key("Home");
   assert.ok(project().distanceTo(before) < 1e-8);
 });

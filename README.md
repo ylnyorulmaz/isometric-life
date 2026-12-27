@@ -12,7 +12,11 @@ An isometric, single-player room prototype built with TypeScript, Three.js, Path
 | Zoom | Wheel, pinch, + or − |
 | Rotate 90° | Q / E or arrow buttons |
 | Reset | Home or house button |
-| Shuffle | Yeni Mobilya Düzeni |
+| Shuffle | Menü → Yeni Mobilya Düzeni |
+| Walls | Kesit (camera cutaway), Alçak (down), Tam (up) |
+| Roof preview | İnşaat → Çatı. Leaving this tool hides the roof. |
+| Follow selected character | Takip. Drag or reset to stop. |
+| Undo and redo | Geri al and Yinele, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl+Y. Last 40 changes in the current build session. |
 | Build mode | İnşaat button or Menu → İnşaat modu (D): walls, windows, doors, floors, paint, roof, fence, parcels, place/move/delete furniture |
 | Menu | ☰ button, bottom left |
 
@@ -42,3 +46,8 @@ Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run build`. Refresh in
 - src/main.ts coordinates input, walking, interactions and rendering.
 
 Bundled dependencies are listed in THIRD_PARTY_NOTICES.txt.
+## Community
+
+[Architecture](ARCHITECTURE.md) · [Art direction](ART_DIRECTION.md) · [Item schema](schemas/item.schema.json) · [Good first issues](GOOD_FIRST_ISSUES.md)
+
+Project code is licensed under [MIT](LICENSE). [Visual assets have separate terms](ASSETS.md). See [third-party notices](THIRD_PARTY_NOTICES.txt).

@@ -14,6 +14,7 @@
   "devDependencies": {
     "@types/pathfinding": "^0.1.0",
     "@types/three": "^0.160.0",
+    "ajv": "^8.21.0",
     "esbuild": "^0.25.12",
     "typescript": "5.9"
   }
