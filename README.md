@@ -32,6 +32,20 @@ Tarçın, the orange tabby, joins existing and new households automatically. Tap
 
 The room holds up to six characters. Use Menü → Yeni karakter to pick a name, hair style, hair colour, skin tone and outfit; the new character appears in the room as soon as you save. Every character has its own needs and looks after them: an idle character walks to the furniture that restores its most urgent need, and goes to sleep at night when it is tired. Only one character uses a piece of furniture at a time. Click a character or its name tag to command it; a command interrupts what it was doing, and it waits fifteen seconds before acting on its own again. Menü → Karakteri sil removes the selected character, and Menü → Yeni oyun wipes everything and starts over with a single default character.
 
+## Personality
+
+Open **Menü → Yeni karakter → Kişilik** to choose a preset, roll a random profile or set five integer sliders from 0 to 10. Save requires exactly 25 points. **Menü → Kişiliği düzenle** edits the selected resident. Cancel discards the draft. Legacy or invalid profiles default to 5 on each axis.
+
+| Axis | Behavior from 0 to 10 |
+| --- | --- |
+| Neatness | Starts considering hygiene actions below 40 to 70 satisfaction |
+| Outgoing | Social decay ranges from 60% to 140% of the seasonal rate. Outgoing residents favor calls. |
+| Activity | Walking speed ranges from 3.2 to 4.8 tiles per simulation second |
+| Playfulness | Fun decay ranges from 70% to 130%. Serious residents favor reading. |
+| Kindness | Influences call and plant care priorities and social gains from calls. At 7 or higher an idle resident may pet Tarçın on an adjacent accessible tile. |
+
+Edit [profiles.json](src/profiles.json) to add a preset. Simulation uses the saved scores, so changing a preset leaves existing households intact.
+
 ## Development
 
 Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run build`. Refresh index.html. The committed bundle keeps the site compatible with static hosting under a subpath.

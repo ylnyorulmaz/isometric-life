@@ -2,6 +2,7 @@
 export type MenuActions = {
   status: () => { count: number; max: number; persistent: boolean };
   create: () => void;
+  edit: () => void;
   remove: () => void;
   reset: () => void;
 };
@@ -10,7 +11,8 @@ export function openMenu(actions: MenuActions) {
   const button = document.querySelector<HTMLButtonElement>("#menu-button")!;
   const panel = document.querySelector<HTMLElement>("#menu")!;
   const create = document.querySelector<HTMLButtonElement>("#new-character")!;
-  const remove = document.querySelector<HTMLButtonElement>("#delete-character")!;
+  const remove =
+    document.querySelector<HTMLButtonElement>("#delete-character")!;
   const reset = document.querySelector<HTMLButtonElement>("#new-game")!;
   const note = document.querySelector<HTMLElement>("#menu-note")!;
   const dialog = document.querySelector<HTMLDialogElement>("#confirm")!;
@@ -34,7 +36,12 @@ export function openMenu(actions: MenuActions) {
       (persistent ? "kayıt açık" : "kayıt kapalı, bu oturumla sınırlı");
   }
 
-  function ask(heading: string, body: string, label: string, action: () => void) {
+  function ask(
+    heading: string,
+    body: string,
+    label: string,
+    action: () => void,
+  ) {
     title.textContent = heading;
     text.textContent = body;
     yes.textContent = label;
@@ -50,6 +57,11 @@ export function openMenu(actions: MenuActions) {
     show(false);
     actions.create();
   };
+  document.querySelector<HTMLButtonElement>("#edit-personality")!.onclick =
+    () => {
+      show(false);
+      actions.edit();
+    };
   remove.onclick = () => {
     show(false);
     ask(

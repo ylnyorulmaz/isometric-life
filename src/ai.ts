@@ -1,4 +1,5 @@
 // Küçük otonomi: boşta duran karakter, en acil ihtiyacını gideren eylemi seçer.
+import { preference, type Personality } from "./personality.ts";
 import type { Action } from "./catalog.ts";
 import { effect, keys, type Needs } from "./needs.ts";
 
@@ -6,12 +7,14 @@ import { effect, keys, type Needs } from "./needs.ts";
 export const ACT_BELOW = 55;
 
 // Eylemin puanı: giderdiği ihtiyacın açığı çarpı kazancı. 0 ise acil ihtiyaç yok.
-export function urgency(action: Action, needs: Needs) {
+export function urgency(action: Action, needs: Needs, p?: Personality) {
   let best = 0;
   for (const key of keys) {
     const gain = effect(action, key);
     if (gain <= 0) continue;
-    const value = gain * Math.max(0, ACT_BELOW - needs[key]);
+    const threshold =
+      key === "hygiene" && p ? ACT_BELOW + 3 * (p.neat - 5) : ACT_BELOW;
+    const value = gain * Math.max(0, threshold - needs[key]);
     if (value > best) best = value;
   }
   return best;
@@ -34,8 +37,13 @@ export function tryActions<T extends { data: { interactions: Action[] } }>(
     .sort((a, b) => b.score - a.score)
     .some((o) => attempt(o.item, o.index));
 }
-export function priority(action: Action, needs: Needs, night: boolean) {
-  const score = urgency(action, needs);
+export function priority(
+  action: Action,
+  needs: Needs,
+  night: boolean,
+  p?: Personality,
+) {
+  const score = urgency(action, needs, p) * (p ? preference(action, p) : 1);
   if (action.animation !== "sleep") return score;
   return needs.energy < ACT_BELOW ? score * (night ? 3 : 1) : 0;
 }
