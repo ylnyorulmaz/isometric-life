@@ -1,12 +1,15 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { box, group } from "./shapes";
-import { builders } from "./models";
+import { builders, type Parts } from "./models";
 import { layout, type Definition } from "./catalog";
 export type { Cell, Rect } from "./catalog";
 declare const CATALOG: Definition[];
 declare const ASSETS: Record<string, string>;
-export type Item = ReturnType<typeof layout>[number] & { model: THREE.Group };
+export type Item = ReturnType<typeof layout>[number] & {
+  model: THREE.Group;
+  parts: Parts;
+};
 
 export async function furnish(scene: THREE.Scene): Promise<Item[]> {
   return Promise.all(
@@ -14,6 +17,7 @@ export async function furnish(scene: THREE.Scene): Promise<Item[]> {
       const { data, x, z, w, d } = entry;
       const model = group(scene, x + w / 2, 0, z + d / 2);
       const key = data.model ?? "box";
+      let parts: Parts = {};
       if (key.endsWith(".glb")) {
         const { scene: mesh } = await new GLTFLoader().loadAsync(ASSETS[key]);
         const bounds = new THREE.Box3().setFromObject(mesh);
@@ -40,8 +44,8 @@ export async function furnish(scene: THREE.Scene): Promise<Item[]> {
           1.1,
           d * 0.94,
         );
-      } else builders[key as keyof typeof builders](model);
-      return { ...entry, model };
+      } else parts = builders[key as keyof typeof builders](model);
+      return { ...entry, model, parts };
     }),
   );
 }

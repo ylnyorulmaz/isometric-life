@@ -1,4 +1,6 @@
 // All meters measure satisfaction. Positive hunger means a fuller stomach.
+// perMinute is the loss per minute of a full meter (100). The loss shrinks in
+// proportion to the meter, so needs fall fast when full and slowly when low.
 export const meters = {
   hunger: { label: "Tokluk", initial: 64, perMinute: 12 },
   energy: { label: "Enerji", initial: 82, perMinute: 7 },
@@ -7,6 +9,8 @@ export const meters = {
   social: { label: "Sosyallik", initial: 46, perMinute: 5 },
   bladder: { label: "Tuvalet", initial: 84, perMinute: 11 },
 };
+// Tek seferde en fazla 24 saatlik düşüş uygulanır.
+export const MAX_AWAY_SECONDS = 24 * 60 * 60;
 export type Need = keyof typeof meters;
 export const keys = Object.keys(meters) as Need[];
 export type Needs = Record<Need, number>;
@@ -15,8 +19,10 @@ export const initialNeeds = () =>
   Object.fromEntries(keys.map((k) => [k, meters[k].initial])) as Needs;
 export function decay(state: Needs, seconds: number) {
   if (!Number.isFinite(seconds) || seconds <= 0) return;
+  // Çarpımsal düşüş: adım sayısından bağımsız olarak aynı sonucu verir.
+  const elapsed = Math.min(seconds, MAX_AWAY_SECONDS);
   for (const k of keys)
-    state[k] = Math.max(0, state[k] - (meters[k].perMinute * seconds) / 60);
+    state[k] *= Math.exp((-meters[k].perMinute * elapsed) / 6000);
 }
 export function effect(a: Effects, k: Need) {
   return a[k] ?? (k === "fun" ? a.happiness : 0) ?? 0;

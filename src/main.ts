@@ -1,4 +1,10 @@
-import { initialNeeds, apply, decay, effect } from "./needs";
+import {
+  apply,
+  decay,
+  effect,
+  initialNeeds,
+  MAX_AWAY_SECONDS,
+} from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
 import { gridFor, pathTo, shuffleLayout } from "./navigation";
@@ -8,11 +14,60 @@ import { character } from "./actor";
 import { furnish, type Item, type Cell } from "./items";
 import { N } from "./catalog";
 import { controls } from "./camera";
+import { defaultLook, normalizeLook, type Look } from "./look";
+import { nameTag } from "./labels";
+import { openMenu } from "./menu";
+import { openCreator } from "./creator";
+import { openStore } from "./store";
+import {
+  advance,
+  formatClock,
+  sanitizeClock,
+  sanitizeSpeed,
+  type Speed,
+} from "./time";
+import {
+  awaySeconds,
+  freeCell,
+  MAX_CHARACTERS,
+  restoreLayout,
+  sanitizeName,
+  sanitizeRecord,
+  type CharacterRecord,
+  type WorldRecord,
+} from "./state";
+
 const hint = document.querySelector<HTMLElement>("#hint")!,
   shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
 const status = document.querySelector<HTMLElement>("#status")!;
+const who = document.querySelector<HTMLElement>("#who")!;
 const instruction = "Zemine tıkla · Sürükleyerek kaydır";
+
+function describe(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return minutes + " dakika";
+  const rest = minutes % 60;
+  return (
+    Math.floor(minutes / 60) + " saat" + (rest ? " " + rest + " dakika" : "")
+  );
+}
+
+type Person = {
+  record: CharacterRecord;
+  rig: ReturnType<typeof character>;
+  tag: ReturnType<typeof nameTag>;
+  route: Cell[];
+  pending?: { item: Item; index: number; remaining: number };
+  phase: number;
+};
+
 async function start() {
+  const store = await openStore();
+  const saved = await store.load();
+  let clock = sanitizeClock(saved.world?.clock);
+  let speed: Speed = sanitizeSpeed(saved.world?.speed);
+  let paused = false;
+
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
   let renderer: THREE.WebGLRenderer;
@@ -28,14 +83,15 @@ async function start() {
 
   const walls = room(scene, N);
   const items = await furnish(scene);
-  const rig = character(scene);
-  const { actor, body, legs, arms } = rig;
+  restoreLayout(items, saved.world?.layout);
+  for (const item of items) place(item);
+  let grid = gridFor(items);
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
-  function ring(color: number) {
+  function ring(color: number, inner = 0.32, outer = 0.46) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.46, 40),
+      new THREE.RingGeometry(inner, outer, 40),
       new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
     );
     mesh.rotation.x = -Math.PI / 2;
@@ -44,17 +100,15 @@ async function start() {
     return mesh;
   }
   const target = ring(0x00ad58),
-    hover = ring(0xffffff);
-  let grid = gridFor(items),
-    route: Cell[] = [],
-    cell: Cell = [0, 0],
-    phase = 0,
-    timer: number;
-  function notice(message: string) {
-    clearTimeout(timer);
-    hint.textContent = message;
-    timer = setTimeout(() => (hint.textContent = instruction), 1700);
+    hover = ring(0xffffff),
+    marker = ring(0x214d41, 0.43, 0.53);
+
+  function place(item: Item) {
+    item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
   }
+
+  let dirty = true;
+  const canvas = renderer.domElement;
   function pick(event: { clientX: number; clientY: number }): Cell | undefined {
     ray.setFromCamera(
       new THREE.Vector2(
@@ -68,8 +122,6 @@ async function start() {
       z = Math.floor(point.z);
     if (grid.isInside(x, z)) return [x, z];
   }
-  let dirty = true;
-  const canvas = renderer.domElement;
   canvas.onpointermove = (e) => {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
@@ -84,29 +136,270 @@ async function start() {
   canvas.onpointerleave = invalidate;
 
   // Furniture actions use the closest reachable free edge of the footprint.
-  let pending: { item: Item; index: number; remaining: number } | undefined;
   const actions = document.querySelector<HTMLElement>("#actions")!;
   const progress = document.querySelector<HTMLProgressElement>("#progress")!;
   const cancel = document.querySelector<HTMLButtonElement>("#cancel")!;
-  function clearAction() {
-    pending = undefined;
-    resetPose(rig);
+  let choosing: Item | undefined;
+  const people: Person[] = [];
+  let selected: Person | undefined;
+
+  // Kayıt: ihtiyaçlar sürekli değiştiği için kısa aralıklarla yazılır.
+  let saving = false,
+    again = false,
+    resetting = false,
+    hiddenAt = 0,
+    saveTimer: number;
+  const world = (): WorldRecord => ({
+    key: "world",
+    layout: Object.fromEntries(
+      items.map((item) => [item.data.id, [item.x, item.z] as Cell]),
+    ),
+    camera: cam.state(),
+    selected: selected?.record.id ?? 0,
+    savedAt: document.hidden && hiddenAt ? hiddenAt : Date.now(),
+    clock,
+    speed,
+  });
+  async function flush() {
+    if (resetting || !selected) return;
+    if (saving) {
+      again = true;
+      return;
+    }
+    saving = true;
+    try {
+      await store.save(
+        world(),
+        people.map((person) => person.record),
+      );
+    } catch (error) {
+      console.warn("Kayıt yazılamadı.", error);
+    } finally {
+      saving = false;
+      if (again) {
+        again = false;
+        void flush();
+      }
+    }
+  }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void flush(), 400);
+  }
+
+  const cam = controls(renderer, camera, walls, tap, invalidate);
+  cam.restore(saved.world?.camera);
+
+  let timer: number;
+  function notice(message: string, ms = 1700) {
+    clearTimeout(timer);
+    hint.textContent = message;
+    timer = setTimeout(() => (hint.textContent = instruction), ms);
+  }
+  // Uzakta geçen süre 24 saati aşarsa yalnızca 24 saatlik düşüş uygulanır.
+  function awayNotice(seconds: number) {
+    if (seconds < 60) return;
+    notice(
+      seconds >= MAX_AWAY_SECONDS
+        ? "24 saatten uzun uzaktaydın; ihtiyaçlar 24 saatlik düşüş kadar azaldı."
+        : describe(seconds) + " uzaktaydın; ihtiyaçlar bu süre kadar azaldı.",
+      4500,
+    );
+  }
+
+  // Oyun içi saat, takvim ve hız denetimleri.
+  const clockText = document.querySelector<HTMLElement>("#clock")!,
+    dayText = document.querySelector<HTMLElement>("#day")!,
+    pace = document.querySelector<HTMLElement>("#pace")!;
+  const speedButtons = [
+    ...document.querySelectorAll<HTMLButtonElement>("#speed button"),
+  ];
+  let sleeping = false;
+  function syncSpeed() {
+    for (const button of speedButtons) {
+      const value = button.dataset.speed;
+      const active =
+        value === "pause" ? paused : !paused && Number(value) === speed;
+      button.setAttribute("aria-pressed", String(active));
+    }
+    pace.textContent = paused
+      ? "duraklatıldı"
+      : sleeping
+        ? "uyurken zaman hızlandı"
+        : "";
     dirty = true;
-    actions.hidden = progress.hidden = cancel.hidden = true;
+  }
+  function setSpeed(next: Speed) {
+    speed = next;
+    paused = false;
+    syncSpeed();
+    saveSoon();
+  }
+  function togglePause() {
+    paused = !paused;
+    syncSpeed();
+  }
+  for (const button of speedButtons)
+    button.onclick = () => {
+      const value = button.dataset.speed;
+      if (value === "pause") togglePause();
+      else setSpeed(Number(value) as Speed);
+      button.blur();
+    };
+  window.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Yazı alanları ve açık diyaloglar kısayolları yutmasın.
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "") ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    if (e.key === " ") {
+      e.preventDefault();
+      togglePause();
+    } else if (e.key === "1" || e.key === "2" || e.key === "3")
+      setSpeed(Number(e.key) as Speed);
+  });
+  let shownClock = "";
+  function showClock() {
+    const { time, day, weekday } = formatClock(clock);
+    const text = weekday + " · " + time;
+    if (text === shownClock) return;
+    shownClock = text;
+    clockText.textContent = text;
+    dayText.textContent = "Gün " + day;
+  }
+  function paintSky(night: number) {
+    const mix = (day: number, dark: number) =>
+      Math.round(day + (dark - day) * night);
+    document.body.style.background =
+      "radial-gradient(ellipse at 50% 40%, rgb(" +
+      [mix(255, 26), mix(249, 34), mix(234, 56)].join(",") +
+      "), rgb(" +
+      [mix(235, 15), mix(223, 21), mix(206, 36)].join(",") +
+      "))";
+  }
+
+  function spawn(record: CharacterRecord): Person {
+    const rig = character(scene, record.look);
+    const [x, z] = record.cell;
+    rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
+    const tag = nameTag(record.name);
+    rig.actor.add(tag.sprite);
+    return { record, rig, tag, route: [], phase: 0 };
+  }
+  function refreshUi() {
+    const person = selected;
+    cancel.hidden = !(
+      choosing ||
+      person?.pending ||
+      person?.route.length
+    );
+    progress.hidden = !person?.pending || person.route.length > 0;
+  }
+  function select(person: Person) {
+    if (selected === person) return;
+    selected = person;
+    for (const p of people) p.tag.update(p.record.name, p === person);
+    who.textContent = person.record.name;
+    choosing = undefined;
+    actions.hidden = true;
     status.textContent = "";
+    marker.visible = true;
+    refreshUi();
+    dirty = true;
+    saveSoon();
+  }
+
+  const taken: Cell[] = [];
+  const records = saved.characters.length
+    ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
+    : [
+        {
+          name: "Sakin",
+          look: defaultLook,
+          needs: initialNeeds(),
+          cell: [0, 0] as Cell,
+          createdAt: Date.now(),
+        },
+      ];
+  for (const record of records) {
+    const [x, z] = record.cell;
+    const free =
+      grid.isWalkableAt(x, z) &&
+      !taken.some(([a, b]) => a === x && b === z);
+    record.cell = free
+      ? record.cell
+      : (freeCell((a, b) => grid.isWalkableAt(a, b), taken) ?? [0, 0]);
+    taken.push(record.cell);
+    people.push(spawn(record));
+  }
+  // Kapalıyken geçen süre ihtiyaçları düşürür; en fazla 24 saat sayılır.
+  const away = awaySeconds(saved.world?.savedAt);
+  for (const person of people) decay(person.record.needs, away);
+  select(people.find((p) => p.record.id === saved.world?.selected) ?? people[0]);
+
+  // Diğer karakterlerin durduğu ve gittiği kareler planlamada kapalıdır.
+  function reservedFor(person: Person) {
+    const reserved = grid.clone();
+    for (const other of people) {
+      if (other === person) continue;
+      for (const cell of [other.record.cell, other.route.at(-1)])
+        if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
+    }
+    return reserved;
+  }
+  const occupied = (person: Person, [x, z]: Cell) =>
+    people.some(
+      (other) =>
+        other !== person &&
+        [other.record.cell, other.route.at(-1)].some(
+          (cell) => cell && cell[0] === x && cell[1] === z,
+        ),
+    );
+
+  function clearPending(person: Person) {
+    const item = person.pending?.item;
+    person.pending = undefined;
+    resetPose(person.rig, item);
+    dirty = true;
+    if (person !== selected) return;
+    status.textContent = "";
+    refreshUi();
+  }
+  function halt(person: Person, message: string) {
+    person.route = [];
+    clearPending(person);
+    if (person !== selected) return;
+    target.visible = false;
+    notice(message);
   }
   function stop() {
-    clearAction();
-    route = route.slice(0, 1);
+    const person = selected;
+    if (!person) return;
+    clearPending(person);
+    person.route = person.route.slice(0, 1);
+    choosing = undefined;
+    actions.hidden = true;
     target.visible = false;
+    refreshUi();
     notice("İptal edildi.");
   }
   cancel.onclick = stop;
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !cancel.hidden) stop();
+    if (
+      e.key === "Escape" &&
+      !cancel.hidden &&
+      !document.querySelector("dialog[open]")
+    )
+      stop();
   });
-  const needs = initialNeeds();
+
   const update = needsPanel((key) => {
+    const person = selected;
+    if (!person) return;
     const options = items.flatMap((item) =>
       item.data.interactions.map((action, index) => ({
         item,
@@ -118,20 +411,45 @@ async function start() {
     if (!best || best.gain <= 0) return notice("Uygun eşya yok.");
     useItem(best.item, best.index);
   });
-  update(needs);
-  function move(goal: Cell) {
-    const from = route[0] || cell;
-    const path = pathTo(grid, from, goal);
+  update(selected!.record.needs);
+
+  function move(person: Person, goal: Cell) {
+    const from = person.route[0] || person.record.cell;
+    const path = pathTo(reservedFor(person), from, goal);
     if (!path.length) return false;
-    route = route.length ? path : path.slice(1);
-    target.position.set(goal[0] + 0.5, 0.065, goal[1] + 0.5);
+    person.route = person.route.length ? path : path.slice(1);
     dirty = true;
+    if (person !== selected) return true;
+    target.position.set(goal[0] + 0.5, 0.065, goal[1] + 0.5);
     target.visible = true;
     hover.visible = false;
     return true;
   }
+  const isVisible = (object: THREE.Object3D) => {
+    for (let node: THREE.Object3D | null = object; node; node = node.parent)
+      if (!node.visible) return false;
+    return true;
+  };
+  function personOf(object: THREE.Object3D) {
+    for (let node: THREE.Object3D | null = object; node; node = node.parent)
+      for (const person of people) if (person.rig.actor === node) return person;
+  }
   function tap(event: PointerEvent) {
+    const person = selected;
+    if (!person) return;
     const goal = pick(event);
+    // Karaktere ya da isim etiketine dokunmak onu seçer.
+    const hit = ray
+      .intersectObjects(
+        people.map((p) => p.rig.actor),
+        true,
+      )
+      .find((entry) => isVisible(entry.object));
+    const owner = hit && personOf(hit.object);
+    if (owner) {
+      if (owner !== person) select(owner);
+      return;
+    }
     const hits = ray.intersectObjects(
       items.map((i) => i.model),
       true,
@@ -150,16 +468,21 @@ async function start() {
         ));
     if (!item) {
       if (!goal) return;
-      if (!move(goal)) return notice("Bu kareye yol yok.");
-      clearAction();
+      if (!grid.isWalkableAt(...goal) || occupied(person, goal))
+        return notice("Bu kareye yol yok.");
+      if (!move(person, goal)) return notice("Bu kareye yol yok.");
+      clearPending(person);
+      choosing = undefined;
+      actions.hidden = true;
       return;
     }
     if (item.data.interactions.length <= 1) return useItem(item, 0);
-    clearAction();
-    route = route.slice(0, 1);
+    clearPending(person);
+    person.route = person.route.slice(0, 1);
     target.visible = false;
+    choosing = item;
     actions.replaceChildren();
-    actions.hidden = cancel.hidden = false;
+    actions.hidden = false;
     status.textContent = item.data.name;
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
@@ -167,84 +490,125 @@ async function start() {
       choice.onclick = () => useItem(item, index);
       actions.append(choice);
     });
+    refreshUi();
   }
   function useItem(item: Item, index: number) {
+    const person = selected;
+    if (!person) return;
     if (!item.data.interactions.length) return notice(item.data.name);
     const { x, z, w, d } = item;
     const edges: Cell[] = [];
     for (let a = x; a < x + w; a++) edges.push([a, z - 1], [a, z + d]);
     for (let b = z; b < z + d; b++) edges.push([x - 1, b], [x + w, b]);
-    const [cx, cz] = route[0] || cell;
+    const [cx, cz] = person.route[0] || person.record.cell;
     // Prefer the appliance front, keeping the other edges as fallbacks.
     const dist = ([a, b]: Cell) => {
-      const front = item.data.model === "fridge" ? a === x + w : b === z + d;
-      return Math.hypot(a - cx, b - cz) + (front ? 0 : 2 * N);
+      const fridge = item.data.model === "fridge";
+      const front = fridge ? a === x + w : b === z + d;
+      // Buzdolabı kapağı menteşe tarafına açılır; karakter onun karşısında durur.
+      const hinge = fridge && b === z;
+      return (
+        Math.hypot(a - cx, b - cz) + (front ? 0 : 2 * N) + (hinge ? N : 0)
+      );
     };
     if (
       !edges
         .sort((a, b) => dist(a) - dist(b))
-        .some((p) => grid.isWalkableAt(...p) && move(p))
+        .some(
+          (p) =>
+            grid.isWalkableAt(...p) && !occupied(person, p) && move(person, p),
+        )
     )
       return notice("Yol yok.");
     const action = item.data.interactions[index];
-    clearAction();
-    cancel.hidden = false;
+    clearPending(person);
+    choosing = undefined;
+    actions.hidden = true;
     progress.max = action.duration;
     progress.value = 0;
-    pending = { item, index, remaining: action.duration };
+    person.pending = { item, index, remaining: action.duration };
     status.textContent =
-      item.data.name + " · " + action.action + (route.length ? " …" : "");
+      item.data.name + " · " + action.action + (person.route.length ? " …" : "");
+    refreshUi();
   }
-  function interact(dt: number) {
-    if (!pending || route.length) return;
+  function interact(person: Person, dt: number) {
+    const pending = person.pending;
+    if (!pending) return;
     pending.remaining -= dt;
+    const action = pending.item.data.interactions[pending.index];
+    const mine = person === selected;
     if (pending.remaining > 0) {
-      const action = pending.item.data.interactions[pending.index];
-      progress.hidden = false;
-      target.visible = false;
-      progress.value = action.duration - pending.remaining;
-      pose(
-        rig,
-        pending.item,
-        action.animation,
-        progress.value,
-        pending.remaining,
-      );
+      const value = action.duration - pending.remaining;
+      if (mine) {
+        progress.hidden = false;
+        target.visible = false;
+        progress.value = value;
+      }
+      pose(person.rig, pending.item, action.animation, value, pending.remaining);
       dirty = true;
       const text =
-        pending.item.data.interactions[pending.index].action +
-        " · " +
-        Math.ceil(pending.remaining) +
-        " sn";
-      if (status.textContent !== text) status.textContent = text;
+        action.action + " · " + Math.ceil(pending.remaining) + " sn";
+      if (mine && status.textContent !== text) status.textContent = text;
       return;
     }
-    const action = pending.item.data.interactions[pending.index];
-    apply(needs, action);
-    update(needs);
-    clearAction();
-    status.textContent = "✓ " + action.action;
+    apply(person.record.needs, action);
+    clearPending(person);
+    if (mine) {
+      update(person.record.needs);
+      status.textContent = "✓ " + action.action;
+    }
+    saveSoon();
   }
-  controls(renderer, camera, walls, tap, invalidate);
+
   // Arada en az bir hücre bırakarak geçitleri açık tut.
   shuffle.onclick = () => {
-    const next = shuffleLayout(items, [cell, route[0]].filter(Boolean));
+    const protectedCells = people.flatMap((p) =>
+      [p.record.cell, p.route[0]].filter((cell): cell is Cell => !!cell),
+    );
+    const next = shuffleLayout(items, protectedCells);
     if (!next) return notice("Yeni düzen için tekrar dene.");
     next.forEach((p, i) => {
       Object.assign(items[i], p);
-      items[i].model.position.set(p.x + p.w / 2, 0, p.z + p.d / 2);
+      place(items[i]);
     });
     grid = gridFor(items);
-    clearAction();
-    route = route.slice(0, 1);
+    for (const person of people) {
+      clearPending(person);
+      person.route = person.route.slice(0, 1);
+    }
+    choosing = undefined;
+    actions.hidden = true;
     dirty = true;
     target.visible = hover.visible = false;
+    refreshUi();
+    saveSoon();
     notice("Mobilyalar taşındı.");
   };
-  function walk(dt: number) {
+  function walk(person: Person, dt: number) {
+    const { actor, body, legs, arms } = person.rig;
+    const route = person.route;
     if (route.length) {
-      const [x, z] = route[0],
-        dx = x + 0.5 - actor.position.x,
+      const [x, z] = route[0];
+      // Kare kapanırsa ya da başka biri durursa yeniden planla.
+      if (
+        !grid.isWalkableAt(x, z) ||
+        people.some(
+          (other) =>
+            other !== person &&
+            other.record.cell[0] === x &&
+            other.record.cell[1] === z,
+        )
+      ) {
+        const path = pathTo(
+          reservedFor(person),
+          person.record.cell,
+          route[route.length - 1],
+        );
+        if (!path.length) halt(person, "Yol kapandı.");
+        else person.route = path.slice(1);
+        return;
+      }
+      const dx = x + 0.5 - actor.position.x,
         dz = z + 0.5 - actor.position.z;
       const distance = Math.hypot(dx, dz),
         step = Math.min(distance, dt * 4);
@@ -253,27 +617,115 @@ async function start() {
         Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-19 * dt));
       if (step >= distance) {
         actor.position.set(x + 0.5, 0.05, z + 0.5);
-        cell = route.shift()!;
+        person.record.cell = route.shift()!;
       } else {
         actor.position.x += (step * dx) / distance;
         actor.position.z += (step * dz) / distance;
       }
-      phase += step * 4.2;
+      person.phase += step * 4.2;
+      dirty = true;
     }
-    const swing = route.length ? Math.sin(phase) * 0.55 : 0;
+    const swing = person.route.length ? Math.sin(person.phase) * 0.55 : 0;
     legs[0].rotation.x = arms[1].rotation.x = swing;
     legs[1].rotation.x = arms[0].rotation.x = -swing;
     body.position.y = Math.abs(swing) * 0.11;
   }
+
+  function createPerson(name: string, look: Look) {
+    const reserved = people.flatMap((p) =>
+      [p.record.cell, p.route.at(-1)].filter((cell): cell is Cell => !!cell),
+    );
+    const cell =
+      people.length < MAX_CHARACTERS
+        ? freeCell((a, b) => grid.isWalkableAt(a, b), reserved)
+        : undefined;
+    if (!cell) return notice("Oda dolu.");
+    const record: CharacterRecord = {
+      name: sanitizeName(name, "Sakin " + (people.length + 1)),
+      look: normalizeLook(look),
+      needs: initialNeeds(),
+      cell,
+      createdAt: Date.now(),
+    };
+    const person = spawn(record);
+    people.push(person);
+    select(person);
+    void flush();
+    notice(record.name + " odaya katıldı.");
+  }
+  function removeSelected() {
+    const person = selected;
+    if (!person || people.length <= 1) return;
+    scene.remove(person.rig.actor);
+    person.tag.dispose();
+    people.splice(people.indexOf(person), 1);
+    selected = undefined;
+    select(people[0]);
+    void flush();
+    notice(person.record.name + " silindi.");
+  }
+  async function newGame() {
+    resetting = true;
+    clearTimeout(saveTimer);
+    try {
+      await store.clear();
+    } catch (error) {
+      console.error(error);
+      resetting = false;
+      return notice("Sıfırlanamadı.");
+    }
+    location.reload();
+  }
+  openMenu({
+    status: () => ({
+      count: people.length,
+      max: MAX_CHARACTERS,
+      persistent: store.persistent,
+    }),
+    create: () => creator.open(),
+    remove: removeSelected,
+    reset: () => void newGame(),
+  });
+  const creator = openCreator({
+    suggestName: () => "Sakin " + (people.length + 1),
+    save: createPerson,
+  });
+
   hint.textContent = instruction;
   shuffle.disabled = false;
+  awayNotice(away);
   let last = performance.now();
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      void flush();
+      return;
+    }
+    // Sekme arka plandayken geçen süre de aynı kurala tabidir.
+    const seconds = awaySeconds(hiddenAt);
+    hiddenAt = 0;
     last = performance.now();
+    for (const person of people) decay(person.record.needs, seconds);
+    if (selected) update(selected.record.needs);
+    dirty = true;
+    awayNotice(seconds);
   });
-  let elapsed = 0;
+  window.addEventListener("pagehide", () => void flush());
+  setInterval(() => {
+    if (!document.hidden) void flush();
+  }, 3000);
+  let elapsed = 0,
+    skyClock = -1,
+    skyAt = 0;
+  const isSleeping = (person: Person) => {
+    const pending = person.pending;
+    return (
+      !!pending &&
+      !person.route.length &&
+      pending.item.data.interactions[pending.index].animation === "sleep"
+    );
+  };
   function frame(now: number) {
-    const moving = route.length > 0;
     if (document.hidden) {
       last = now;
       requestAnimationFrame(frame);
@@ -281,24 +733,52 @@ async function start() {
     }
     const seconds = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.05, seconds);
+    // Duraklatılmışsa hiçbir şey ilerlemez; uyurken yalnızca saat hızlanır.
+    const rate = paused ? 0 : speed;
     elapsed += seconds;
-    decay(needs, seconds);
-    walk(dt);
-    if (!moving) interact(seconds);
-    if (elapsed >= 0.2) {
-      update(needs);
+    const napping = rate > 0 && people.some(isSleeping);
+    if (napping !== sleeping) {
+      sleeping = napping;
+      syncSpeed();
+    }
+    clock = advance(clock, seconds, rate, sleeping);
+    if (rate > 0)
+      for (const person of people) {
+        decay(person.record.needs, seconds * rate);
+        walk(person, dt * rate);
+        if (!person.route.length) interact(person, seconds * rate);
+      }
+    if (elapsed >= 0.2 && selected) {
+      update(selected.record.needs);
       elapsed = 0;
     }
+    showClock();
+    if (clock !== skyClock && now - skyAt > 120) {
+      skyClock = clock;
+      skyAt = now;
+      paintSky(walls.update(clock));
+      dirty = true;
+    }
     last = now;
-    if (moving || dirty) {
-      target.scale.setScalar(
-        route.length ? 0.94 + 0.07 * Math.sin(now * 0.006) : 1,
-      );
+    if (dirty || (rate > 0 && people.some((person) => person.route.length))) {
+      const person = selected;
+      if (person) {
+        marker.position.set(
+          person.rig.actor.position.x,
+          0.06,
+          person.rig.actor.position.z,
+        );
+        target.scale.setScalar(
+          person.route.length ? 0.94 + 0.07 * Math.sin(now * 0.006) : 1,
+        );
+      }
       renderer.render(scene, camera);
       dirty = false;
     }
     requestAnimationFrame(frame);
   }
+  syncSpeed();
+  showClock();
   frame(last);
 }
 start().catch((error) => {

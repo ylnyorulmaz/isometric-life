@@ -1,45 +1,83 @@
+import * as THREE from "three";
 import type { character } from "./actor.ts";
 import type { Animation, Rect } from "./catalog.ts";
+import type { Parts } from "./models.ts";
 type Rig = ReturnType<typeof character>;
+type Item = Rect & { data: { model?: string }; parts?: Parts };
+
+const EAR = new THREE.Vector3(0.42, 1.6, 0.08);
+const point = new THREE.Vector3(),
+  temp = new THREE.Vector3();
+const smooth = (value: number) => {
+  const c = Math.min(1, Math.max(0, value));
+  return c * c * (3 - 2 * c);
+};
+
+// Parçayı ilk görüldüğü konuma, dönüşe ve görünürlüğe geri koyar.
+function rest(part: THREE.Object3D) {
+  const saved = (part.userData.rest ??= {
+    position: part.position.clone(),
+    rotation: part.rotation.clone(),
+    visible: part.visible,
+  });
+  part.position.copy(saved.position);
+  part.rotation.copy(saved.rotation);
+  part.visible = saved.visible;
+}
 
 // Keep the pathfinder on the free approach cell. Only the visual rig moves
 // onto a seat, so interrupts always leave the actor on a walkable square.
-export function resetPose({
-  body,
-  legs,
-  arms,
-  knees,
-  elbows,
-  props,
-  eyes,
-}: Rig) {
+export function resetPose(rig: Rig, item?: Item) {
+  const { body, legs, arms, knees, elbows, props, eyes } = rig;
   for (const eye of eyes) eye.scale.y = 0.061;
   body.position.set(0, 0, 0);
   body.rotation.set(0, 0, 0);
   for (const joint of [...legs, ...arms, ...knees, ...elbows])
     joint.rotation.set(0, 0, 0);
-  for (const prop of Object.values(props)) prop.visible = false;
+  for (const prop of Object.values(props)) {
+    rest(prop);
+    prop.visible = false;
+  }
+  for (const part of Object.values(item?.parts ?? {})) if (part) rest(part);
 }
+
 export function pose(
   rig: Rig,
-  item: Rect & { data: { model?: string } },
+  item: Item,
   animation: Animation | undefined,
   t: number,
   left: number,
 ) {
   const { actor, body, legs, arms, knees, elbows, props } = rig;
-  resetPose(rig);
+  resetPose(rig, item);
   const blend = Math.min(1, t / 0.55, left / 0.55);
   const f = blend * blend * (3 - 2 * blend);
   const beat = Math.sin(t * 5);
   const dx = item.x + item.w / 2 - actor.position.x,
     dz = item.z + item.d / 2 - actor.position.z;
   const yaw = actor.rotation.y;
+  const distance = Math.hypot(dx, dz) || 1;
   let angle = Math.atan2(dx, dz),
     x = 0,
     y = 0,
     z = 0;
+
+  // Eşyadan bir parça alınıyorsa: önce uzan, sonra elde tut, bitince geri bırak.
+  const part =
+    animation === "call"
+      ? item.parts?.handset
+      : animation === "read"
+        ? (item.parts?.book ?? item.parts?.magazine)
+        : animation === "eat"
+          ? item.parts?.food
+          : undefined;
+  const grabbing = !!part;
+  const reach = smooth(t / 0.4) * smooth(left / 0.4);
+  const hold = smooth((t - 0.4) / 0.45) * smooth(left / 0.4);
+  const out = grabbing ? reach * (1 - hold) : 0,
+    inHand = grabbing ? hold : 1;
   const show = f > 0.7;
+
   if (animation === "sit" || animation === "sleep") {
     const sleep = animation === "sleep";
     angle = sleep ? Math.PI / 2 : 0;
@@ -64,19 +102,21 @@ export function pose(
       1.11 + 0.39 * bite,
       0.52 - 0.04 * bite,
     );
-    arms[1].rotation.x = -(0.91 + 0.48 * bite) * f;
-    elbows[1].rotation.x = -(1.12 + 0.39 * bite) * f;
-    arms[1].rotation.y = -0.27 * f;
+    arms[1].rotation.x = -(1.35 * out + (0.91 + 0.48 * bite) * inHand) * f;
+    elbows[1].rotation.x = -(0.2 * out + (1.12 + 0.39 * bite) * inHand) * f;
+    arms[1].rotation.y = -0.27 * inHand * f;
   } else if (animation === "call") {
     props.handset.visible = show;
-    arms[1].rotation.x = -1.46 * f;
-    elbows[1].rotation.x = -2.04 * f;
-    arms[0].rotation.x = -(0.5 + 0.4 * beat) * f;
+    arms[1].rotation.x = -(1.3 * out + 1.46 * inHand) * f;
+    elbows[1].rotation.x = -(0.25 * out + 2.04 * inHand) * f;
+    arms[0].rotation.x = -(0.5 + 0.4 * beat) * f * inHand;
   } else if (animation === "read") {
     props.book.visible = show;
     props.book.position.y = 1.15 + 0.032 * beat;
-    for (const arm of arms) arm.rotation.x = -0.92 * f;
-    for (const elbow of elbows) elbow.rotation.x = -1.18 * f;
+    arms[0].rotation.x = -0.92 * f * inHand;
+    elbows[0].rotation.x = -1.18 * f * inHand;
+    arms[1].rotation.x = -(1.35 * out + 0.92 * inHand) * f;
+    elbows[1].rotation.x = -(0.2 * out + 1.18 * inHand) * f;
   } else if (animation === "water" || animation === "wash") {
     const plant = animation === "water";
     props.can.visible = plant && show;
@@ -95,6 +135,13 @@ export function pose(
       arm.rotation.y = (plant ? 0 : i ? -0.45 : 0.45) * f;
     }
   } else arms[1].rotation.x = -(1 + 0.25 * beat) * f;
+
+  // Uzanırken gövde eşyaya doğru hafifçe yaklaşır.
+  if (grabbing) {
+    const lean = 0.32 * out;
+    x += (dx / distance) * lean;
+    z += (dz / distance) * lean;
+  }
   // World offsets must be transformed back into the walking parent's frame.
   body.position.set(
     f * (x * Math.cos(yaw) - z * Math.sin(yaw)),
@@ -104,4 +151,28 @@ export function pose(
   const turn = angle - yaw;
   body.rotation.order = "YXZ";
   body.rotation.y = f * Math.atan2(Math.sin(turn), Math.cos(turn));
+  if (!grabbing) return;
+
+  // Eldeki nesne eşyadaki parçadan başlar ve kullanım bitince geri döner.
+  actor.updateWorldMatrix(true, true);
+  const start = body.worldToLocal(part!.getWorldPosition(point));
+  const taken = hold > 0.02;
+  if (animation === "call") {
+    props.handset.visible = taken;
+    props.handset.position.lerpVectors(start, EAR, hold);
+    props.handset.rotation.z = ((1 - hold) * Math.PI) / 2;
+    part!.visible = hold < 0.5;
+  } else if (animation === "read") {
+    props.book.visible = taken;
+    temp.copy(props.book.position);
+    props.book.position.lerpVectors(start, temp, hold);
+    part!.visible = hold < 0.5;
+  } else {
+    // Yemek buzdolabında kalır; eldeki porsiyon oradan çıkar.
+    props.snack.visible = taken;
+    temp.copy(props.snack.position);
+    props.snack.position.lerpVectors(start, temp, hold);
+    const door = item.parts?.door;
+    if (door) door.rotation.y = 1.08 * smooth(t / 0.5) * smooth(left / 0.5);
+  }
 }

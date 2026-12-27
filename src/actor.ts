@@ -1,11 +1,22 @@
 import * as THREE from "three";
-import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
-export function character(scene: THREE.Scene) {
+import { ball, box, group, cream, dark } from "./shapes.ts";
+import {
+  colorOf,
+  defaultLook,
+  hairColors,
+  outfitOf,
+  skinTones,
+  type Look,
+} from "./look.ts";
+
+export function character(scene: THREE.Scene, look: Look = defaultLook) {
   // Karakterin ayak noktası (0,0) hücresinin merkezidir.
   const actor = group(scene, 0.5, 0.05, 0.5),
     body = group(actor);
   actor.rotation.y = Math.PI / 4;
-  const skin = 0xffb481,
+  const skin = colorOf(skinTones, look.skin),
+    hair = colorOf(hairColors, look.hairColor),
+    outfit = outfitOf(look.outfit),
     legs: THREE.Group[] = [],
     knees: THREE.Group[] = [],
     elbows: THREE.Group[] = [],
@@ -19,16 +30,17 @@ export function character(scene: THREE.Scene) {
       elbow = group(arm, 0, -0.31, 0);
     knees.push(knee);
     elbows.push(elbow);
-    box(leg, 0x304363, 0, -0.15, 0, 0.23, 0.39, 0.28);
-    box(knee, 0x304363, 0, -0.09, 0, 0.23, 0.33, 0.28);
+    box(leg, outfit.legs, 0, -0.15, 0, 0.23, 0.39, 0.28);
+    box(knee, outfit.legs, 0, -0.09, 0, 0.23, 0.33, 0.28);
     box(knee, cream, 0, -0.23, 0.055, 0.25, 0.17, 0.41);
     ball(elbow, skin, 0, -0.12, 0, 0.107, 0.23, 0.11);
-    box(arm, 0xffa622, 0, -0.095, 0, 0.2, 0.34, 0.35);
+    box(arm, outfit.sleeve, 0, -0.095, 0, 0.2, 0.34, 0.35);
   }
-  box(body, 0xffac21, 0, 0.99, 0, 0.56, 0.67, 0.44);
+  box(body, outfit.top, 0, 0.99, 0, 0.56, 0.67, 0.44);
   ball(body, skin, 0, 1.65, 0, 0.398, 0.407, 0.385);
-  ball(body, dark, 0, 1.855, -0.07, 0.431, 0.331, 0.42);
-  ball(body, dark, 0, 2.15, -0.135, 0.23, 0.23, 0.23);
+  ball(body, hair, 0, 1.855, -0.07, 0.431, 0.331, 0.42);
+  if (look.hair === "topuz") ball(body, hair, 0, 2.15, -0.135, 0.23, 0.23, 0.23);
+  if (look.hair === "uzun") ball(body, hair, 0, 1.66, -0.19, 0.44, 0.56, 0.3);
   const eyes = [-1, 1].map((s) =>
     ball(body, dark, s * 0.144, 1.64, 0.357, 0.036, 0.061, 0.033),
   );
