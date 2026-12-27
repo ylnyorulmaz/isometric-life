@@ -19,9 +19,11 @@ import { nameTag } from "./labels";
 import { openMenu } from "./menu";
 import { openCreator } from "./creator";
 import { openStore } from "./store";
+import { urgency } from "./ai";
 import {
   advance,
   formatClock,
+  isNight,
   sanitizeClock,
   sanitizeSpeed,
   type Speed,
@@ -59,6 +61,8 @@ type Person = {
   route: Cell[];
   pending?: { item: Item; index: number; remaining: number };
   phase: number;
+  // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
+  hold: number;
 };
 
 async function start() {
@@ -288,7 +292,7 @@ async function start() {
     rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
     const tag = nameTag(record.name);
     rig.actor.add(tag.sprite);
-    return { record, rig, tag, route: [], phase: 0 };
+    return { record, rig, tag, route: [], phase: 0, hold: 0 };
   }
   function refreshUi() {
     const person = selected;
@@ -302,6 +306,7 @@ async function start() {
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
+    person.hold = performance.now() + 10000;
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
     choosing = undefined;
@@ -360,9 +365,56 @@ async function start() {
         ),
     );
 
+  // Her eşyayı aynı anda tek karakter kullanır.
+  const owner = new WeakMap<Item, Person>();
+  function release(person: Person) {
+    for (let i = 0; i < items.length; i++)
+      if (owner.get(items[i]) === person) owner.delete(items[i]);
+  }
+  const found = { item: undefined as Item | undefined, index: 0 };
+  // Karakterin en acil ihtiyacını gideren, boş ve kullanılabilir eylem.
+  function bestFor(person: Person) {
+    const needs = person.record.needs;
+    const night = isNight(clock);
+    let best = 0;
+    found.item = undefined;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i],
+        held = owner.get(item);
+      if (held && held !== person) continue;
+      const list = item.data.interactions;
+      for (let j = 0; j < list.length; j++) {
+        let value = urgency(list[j], needs);
+        if (night && list[j].animation === "sleep") value = value * 3 + 1;
+        if (value > best) {
+          best = value;
+          found.item = item;
+          found.index = j;
+        }
+      }
+    }
+    return found.item;
+  }
+  // Kademeli karar: saniyede en fazla bir boşta duran karakter harekete geçer.
+  let cursor = 0,
+    thoughtAt = 0;
+  function think(now: number) {
+    if (now - thoughtAt < 1500) return;
+    thoughtAt = now;
+    for (let n = 0; n < people.length; n++) {
+      const person = people[(cursor + n) % people.length];
+      if (person.route.length || person.pending || now < person.hold) continue;
+      cursor = (cursor + n + 1) % people.length;
+      const item = bestFor(person);
+      if (item && !useItem(person, item, found.index)) person.hold = now + 5000;
+      return;
+    }
+  }
+
   function clearPending(person: Person) {
     const item = person.pending?.item;
     person.pending = undefined;
+    release(person);
     resetPose(person.rig, item);
     dirty = true;
     if (person !== selected) return;
@@ -381,6 +433,7 @@ async function start() {
     if (!person) return;
     clearPending(person);
     person.route = person.route.slice(0, 1);
+    person.hold = performance.now() + 15000;
     choosing = undefined;
     actions.hidden = true;
     target.visible = false;
@@ -409,7 +462,8 @@ async function start() {
     );
     const best = options.sort((a, b) => b.gain - a.gain)[0];
     if (!best || best.gain <= 0) return notice("Uygun eşya yok.");
-    useItem(best.item, best.index);
+    person.hold = performance.now() + 15000;
+    useItem(person, best.item, best.index, true);
   });
   update(selected!.record.needs);
 
@@ -470,13 +524,16 @@ async function start() {
       if (!goal) return;
       if (!grid.isWalkableAt(...goal) || occupied(person, goal))
         return notice("Bu kareye yol yok.");
+      person.hold = performance.now() + 15000;
       if (!move(person, goal)) return notice("Bu kareye yol yok.");
       clearPending(person);
       choosing = undefined;
       actions.hidden = true;
       return;
     }
-    if (item.data.interactions.length <= 1) return useItem(item, 0);
+    person.hold = performance.now() + 15000;
+    if (item.data.interactions.length <= 1)
+      return useItem(person, item, 0, true);
     clearPending(person);
     person.route = person.route.slice(0, 1);
     target.visible = false;
@@ -487,15 +544,25 @@ async function start() {
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
       choice.textContent = action.action + " · " + action.duration + " sn";
-      choice.onclick = () => useItem(item, index);
+      choice.onclick = () => useItem(person, item, index, true);
       actions.append(choice);
     });
     refreshUi();
   }
-  function useItem(item: Item, index: number) {
-    const person = selected;
-    if (!person) return;
-    if (!item.data.interactions.length) return notice(item.data.name);
+  // `forced` oyuncu emridir: başka bir karakterin rezervasyonunu bozar.
+  // Otonom istekler dolu eşyayı kullanmaz ve başarısız olursa false döner.
+  function useItem(person: Person, item: Item, index: number, forced = false) {
+    const mine = person === selected;
+    const held = owner.get(item);
+    if (held && held !== person) {
+      if (!forced) return false;
+      clearPending(held);
+      held.route = held.route.slice(0, 1);
+    }
+    if (!item.data.interactions.length) {
+      if (mine) notice(item.data.name);
+      return false;
+    }
     const { x, z, w, d } = item;
     const edges: Cell[] = [];
     for (let a = x; a < x + w; a++) edges.push([a, z - 1], [a, z + d]);
@@ -518,18 +585,23 @@ async function start() {
           (p) =>
             grid.isWalkableAt(...p) && !occupied(person, p) && move(person, p),
         )
-    )
-      return notice("Yol yok.");
+    ) {
+      if (mine) notice("Yol yok.");
+      return false;
+    }
     const action = item.data.interactions[index];
     clearPending(person);
+    owner.set(item, person);
+    person.pending = { item, index, remaining: action.duration };
+    if (!mine) return true;
     choosing = undefined;
     actions.hidden = true;
     progress.max = action.duration;
     progress.value = 0;
-    person.pending = { item, index, remaining: action.duration };
     status.textContent =
       item.data.name + " · " + action.action + (person.route.length ? " …" : "");
     refreshUi();
+    return true;
   }
   function interact(person: Person, dt: number) {
     const pending = person.pending;
@@ -656,6 +728,7 @@ async function start() {
   function removeSelected() {
     const person = selected;
     if (!person || people.length <= 1) return;
+    clearPending(person);
     scene.remove(person.rig.actor);
     person.tag.dispose();
     people.splice(people.indexOf(person), 1);
@@ -742,18 +815,22 @@ async function start() {
       syncSpeed();
     }
     clock = advance(clock, seconds, rate, sleeping);
-    if (rate > 0)
+    if (rate > 0) {
+      think(now);
       for (const person of people) {
         decay(person.record.needs, seconds * rate);
         walk(person, dt * rate);
         if (!person.route.length) interact(person, seconds * rate);
       }
+    }
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
       elapsed = 0;
     }
     showClock();
-    if (clock !== skyClock && now - skyAt > 120) {
+    // Işık yalnızca birkaç oyun dakikası ilerleyince yenilenir; boşta duran
+    // sahnede kendiliğinden kare çizimi tetiklemez.
+    if (Math.abs(clock - skyClock) >= 5 && now - skyAt > 120) {
       skyClock = clock;
       skyAt = now;
       paintSky(walls.update(clock));

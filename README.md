@@ -23,7 +23,7 @@ Progress is stored in the browser with IndexedDB through Dexie.js, so a reload c
 
 ## Characters
 
-The room holds up to six characters. Use Menü → Yeni karakter to pick a name, hair style, hair colour, skin tone and outfit; the new character appears in the room as soon as you save. Every character has its own needs. Click a character or its name tag to control it; the others wait where they are while their needs keep decreasing. Menü → Karakteri sil removes the selected character, and Menü → Yeni oyun wipes everything and starts over with a single default character.
+The room holds up to six characters. Use Menü → Yeni karakter to pick a name, hair style, hair colour, skin tone and outfit; the new character appears in the room as soon as you save. Every character has its own needs and looks after them: an idle character walks to the furniture that restores its most urgent need, and goes to sleep at night when it is tired. Only one character uses a piece of furniture at a time. Click a character or its name tag to command it; a command interrupts what it was doing, and it waits fifteen seconds before acting on its own again. Menü → Karakteri sil removes the selected character, and Menü → Yeni oyun wipes everything and starts over with a single default character.
 
 ## Development
 
