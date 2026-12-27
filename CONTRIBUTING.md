@@ -29,3 +29,9 @@ The optional `animation` field on an interaction accepts `sit`, `sleep`, `read`,
 1. With Node.js 24 run `npm ci`, `npm test`, then `npm run build`. Invalid IDs, footprints, effects or missing models fail the build.
 2. Open index.html. Verify the item from all four views, walk around it, use it, then shuffle the room.
 3. Include the source and regenerated avlu.js in the PR. Never hand-edit the bundle. If you only have the GitHub web editor, submit the JSON in a draft PR and flag that the maintainer needs to rebuild before merging.
+
+## Before opening a pull request
+
+Start with [starter tasks](GOOD_FIRST_ISSUES.md), [architecture](ARCHITECTURE.md) and [art direction](ART_DIRECTION.md). The [item schema](schemas/item.schema.json) powers JSON suggestions in VS Code and is enforced during the build. To associate it manually, add `"$schema": "../schemas/item.schema.json"` inside your item.
+
+Submit code under the [MIT license](LICENSE). Document separate rights for [visual assets](ASSETS.md). Describe how you tested the change and whether it affects existing saves.

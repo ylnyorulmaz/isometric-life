@@ -6,13 +6,8 @@ import { isPerimeterEdge, pickEdge } from "./edges.ts";
 import { addItem, removeItem, type Cell, type Item } from "./items.ts";
 import { anchorAt, fits } from "./placement.ts";
 import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure.ts";
-import type { UndoStack } from "./undo.ts";
-import {
-  footprint,
-  setFloor,
-  setWallColor,
-  type WorldState,
-} from "./world.ts";
+
+import { footprint, setFloor, setWallColor, type WorldState } from "./world.ts";
 
 export type BuildPickDetail = { cell: Cell; edge: Edge };
 
@@ -21,8 +16,7 @@ export type BuildSessionDeps = {
   catalog: Definition[];
   world: WorldState;
   items: Item[];
-  undo: UndoStack;
-  rememberStructure: () => void;
+
   getTool: () => BuildTool;
   getPlaceId: () => string;
   getPlaceRot: () => 0 | 1;
@@ -30,12 +24,16 @@ export type BuildSessionDeps = {
   getWallPaint: () => string;
   getBuildItem: () => Item | undefined;
   setBuildItem: (item: Item | undefined) => void;
-  getSkipWallTap: () => boolean;
-  setSkipWallTap: (v: boolean) => void;
+
   pick: (e: { clientX: number; clientY: number }) => Cell | undefined;
-  pickDetail: (e: { clientX: number; clientY: number }) => BuildPickDetail | undefined;
+  pickDetail: (e: {
+    clientX: number;
+    clientY: number;
+  }) => BuildPickDetail | undefined;
   findItem: (e: PointerEvent) => Item | undefined;
-  layoutRects: (except?: Item) => { x: number; z: number; w: number; d: number }[];
+  layoutRects: (
+    except?: Item,
+  ) => { x: number; z: number; w: number; d: number }[];
   fitOpts: () => object;
   moveDecor: (item: Item, x: number, z: number) => boolean;
   refreshWorld: () => void;
@@ -54,12 +52,17 @@ export function attachWallStroke(
     setWallStroke: (e: Edge | undefined) => void;
   },
 ) {
+  canvas.addEventListener("pointercancel", () => deps.setWallStroke(undefined));
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (!deps.isBuilding() || deps.getTool() !== "wall" || e.button !== 0) return;
+      if (!deps.isBuilding() || deps.getTool() !== "wall" || e.button !== 0)
+        return;
       const detail = deps.pickDetail(e);
-      if (detail) deps.setWallStroke(detail.edge);
+      if (detail && e.isPrimary) {
+        canvas.setPointerCapture(e.pointerId);
+        deps.setWallStroke(detail.edge);
+      }
     },
     true,
   );
@@ -67,12 +70,27 @@ export function attachWallStroke(
     "pointerup",
     (e) => {
       if (!deps.isBuilding() || deps.getTool() !== "wall") return;
+      if (!e.isPrimary) return;
       const start = deps.getWallStroke();
       if (start === undefined) return;
       const detail = deps.pickDetail(e);
       deps.setWallStroke(undefined);
-      if (!detail || detail.edge === start) return;
-      deps.rememberStructure();
+      if (!detail) return;
+      if (detail.edge === start) {
+        if (
+          toggleEdge(
+            deps.world.structure,
+            start,
+            deps.world.lotW,
+            deps.world.lotD,
+          )
+        ) {
+          deps.refreshWorld();
+          deps.saveSoon();
+        }
+        return;
+      }
+
       paintRun(
         deps.world.structure,
         start,
@@ -83,7 +101,6 @@ export function attachWallStroke(
       );
       deps.refreshWorld();
       deps.saveSoon();
-      deps.setSkipWallTap(true);
     },
     true,
   );
@@ -93,7 +110,7 @@ export function createBuildTap(deps: BuildSessionDeps) {
   return async function buildTap(event: PointerEvent) {
     const goal = deps.pick(event);
     const item = deps.findItem(event);
-  const buildTool = deps.getTool();
+    const buildTool = deps.getTool();
     if (buildTool === "erase" && item) {
       removeItem(deps.scene, item);
       deps.items.splice(deps.items.indexOf(item), 1);
@@ -143,29 +160,9 @@ export function createBuildTap(deps: BuildSessionDeps) {
     if (!detail) return;
     const { cell, edge } = detail;
     if (buildTool === "wall") {
-      if (deps.getSkipWallTap()) {
-        deps.setSkipWallTap(false);
-        return;
-      }
-      deps.rememberStructure();
-      if (
-        !toggleEdge(
-          deps.world.structure,
-          edge,
-          deps.world.lotW,
-          deps.world.lotD,
-        )
-      ) {
-        deps.notice("Duvar değiştirilemedi.");
-        return;
-      }
-      deps.refreshWorld();
-      deps.wallsSync();
-      deps.saveSoon();
       return;
     }
     if (buildTool === "window") {
-      deps.rememberStructure();
       if (
         !setOpeningOnEdge(
           deps.world.structure,
@@ -184,7 +181,6 @@ export function createBuildTap(deps: BuildSessionDeps) {
       return;
     }
     if (buildTool === "door") {
-      deps.rememberStructure();
       if (
         !setOpeningOnEdge(
           deps.world.structure,
@@ -213,7 +209,7 @@ export function createBuildTap(deps: BuildSessionDeps) {
         deps.notice("Önce duvar olmalı.");
         return;
       }
-      deps.rememberStructure();
+
       setWallColor(deps.world, edge, deps.getWallPaint());
       deps.wallsSync();
       deps.saveSoon();
@@ -227,8 +223,7 @@ export function edgePreviewForTool(
   lotW: number,
   lotD: number,
 ) {
-  if (tool === "wall")
-    return !isPerimeterEdge(edge, lotW, lotD);
+  if (tool === "wall") return !isPerimeterEdge(edge, lotW, lotD);
   if (tool === "window" || tool === "door" || tool === "paint")
     return isPerimeterEdge(edge, lotW, lotD);
   return false;

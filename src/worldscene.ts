@@ -1,6 +1,7 @@
+import { wallScale, type WallMode } from "./visibility.ts";
 import * as THREE from "three";
 import { MAX_LOT } from "./catalog.ts";
-import { box, group } from "./shapes";
+import { box, group, shape } from "./shapes.ts";
 import { daylight } from "./time.ts";
 import type { WorldState } from "./world.ts";
 import { floorSwatches, swatchColor, wallSwatches } from "./materials.ts";
@@ -48,12 +49,17 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   lines.material.opacity = 0.26;
   scene.add(lines);
 
-  const left = group(scene);
-  const right = group(scene);
-  left.visible = right.visible = false;
-
+  const gable = new THREE.ShapeGeometry(
+    new THREE.Shape([
+      new THREE.Vector2(-1, 0),
+      new THREE.Vector2(1, 0),
+      new THREE.Vector2(0, 1),
+    ]),
+  );
   const buildRoot = group(scene);
   const roofRoot = group(scene);
+  roofRoot.name = "roof";
+  buildRoot.name = "structure";
   const fenceRoot = group(scene);
   const edgeGhost = group(scene);
   edgeGhost.visible = false;
@@ -74,6 +80,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   function resizeGridHelper() {
     scene.remove(lines);
     lines.geometry.dispose();
+    lines.material.dispose();
     lines = new THREE.GridHelper(
       Math.max(world.lotW, world.lotD),
       Math.max(world.lotW, world.lotD),
@@ -120,49 +127,71 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
         tiles.setColorAt(i, new THREE.Color(color));
       }
     tiles.count = need;
+    tiles.computeBoundingSphere();
     tiles.instanceMatrix.needsUpdate = true;
     if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     resizeGridHelper();
   }
 
+  let mode: WallMode = "cut",
+    quarter = 0,
+    focusX = cx,
+    focusZ = cz;
+  roofRoot.visible = false;
+  function setView(
+    next: WallMode,
+    q: number,
+    preview: boolean,
+    x: number,
+    z: number,
+  ) {
+    mode = next;
+    quarter = q;
+    focusX = x;
+    focusZ = z;
+    roofRoot.visible = preview;
+    for (const part of buildRoot.children) {
+      const vertical = part.userData.vertical;
+      const offset = vertical ? part.position.x - x : part.position.z - z;
+      part.scale.y = wallScale(
+        preview ? "up" : mode,
+        vertical ? "v" : "h",
+        offset,
+        q,
+      );
+    }
+  }
   function edgeMesh(edge: Edge) {
     const p = parseEdge(edge);
     if (!p) return;
-    const opening = openingAt(world.structure.openings, edge);
-    const colorId = world.wallColors[edge];
-    const perimeter = isPerimeterEdge(edge, world.lotW, world.lotD);
+    const vertical = p.kind === "v",
+      opening = openingAt(world.structure.openings, edge);
+    const wall = group(
+      buildRoot,
+      p.x + (vertical ? 1 : 0.5),
+      0,
+      p.z + (vertical ? 0.5 : 1),
+    );
+    wall.userData.vertical = vertical;
+    if (vertical) wall.rotation.y = Math.PI / 2;
     const color = swatchColor(
       wallSwatches,
-      colorId,
-      perimeter ? 0xb6cfb7 : 0xd7e2da,
+      world.wallColors[edge],
+      isPerimeterEdge(edge, world.lotW, world.lotD) ? 0x99bdaa : 0xd7e2da,
     );
-    if (opening?.kind === "window") {
-      if (p.kind === "h") {
-        const z = p.z + 0.5;
-        box(buildRoot, color, p.x + 0.5, 1.1, z, 0.98, 2.2, 0.1);
-        box(buildRoot, 0x9fdced, p.x + 0.5, 1.35, z, 0.65, 1.05, 0.06);
-      } else {
-        const x = p.x + 0.5;
-        box(buildRoot, color, x, 1.1, p.z + 0.5, 0.1, 2.2, 0.98);
-        box(buildRoot, 0x9fdced, x, 1.35, p.z + 0.5, 0.06, 1.05, 0.65);
-      }
-      return;
-    }
     if (opening?.kind === "door") {
-      if (p.kind === "h")
-        box(buildRoot, 0x8a5a3c, p.x + 0.5, 1.05, p.z + 0.5, 0.8, 2.05, 0.1);
-      else box(buildRoot, 0x8a5a3c, p.x + 0.5, 1.05, p.z + 0.5, 0.1, 2.05, 0.8);
-      return;
-    }
-    if (p.kind === "h") {
-      const z = p.z + 0.5;
-      box(buildRoot, color, p.x + 0.5, 1.1, z, 0.98, 2.2, 0.1);
-    } else {
-      const x = p.x + 0.5;
-      box(buildRoot, color, x, 1.1, p.z + 0.5, 0.1, 2.2, 0.98);
-    }
+      box(wall, 0x915736, 0, 1.06, 0, 0.91, 2.12, 0.12);
+      box(wall, 0xe6b365, 0.29, 1, 0, 0.12, 0.12, 0.2);
+    } else if (opening?.kind === "window") {
+      box(wall, color, 0, 0.41, 0, 1, 0.82, 0.14);
+      box(wall, color, 0, 2.04, 0, 1, 0.32, 0.14);
+      box(wall, 0x9fdced, 0, 1.35, 0, 1, 1.06, 0.06);
+      for (const x of [-0.47, 0, 0.47])
+        box(wall, 0xffefd2, x, 1.35, 0, 0.06, 1.1, 0.14);
+      box(wall, 0xffefd2, 0, 0.82, 0, 1, 0.08, 0.25);
+    } else box(wall, color, 0, 1.1, 0, 1, 2.2, 0.14);
+    box(wall, 0xffefd2, 0, 2.2, 0, 1, 0.08, 0.17);
   }
-
   function rebuildStructure() {
     buildRoot.clear();
     for (const edge of world.structure.edges) {
@@ -180,13 +209,44 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   function rebuildRoof() {
     roofRoot.clear();
     if (world.roof === "none") return;
-    const y = 2.45;
     if (world.roof === "flat") {
-      box(roofRoot, 0x8a5f52, cx, y, cz, world.lotW * 0.92, 0.16, world.lotD * 0.92);
+      box(
+        roofRoot,
+        0x8a5f52,
+        cx,
+        2.35,
+        cz,
+        world.lotW + 0.4,
+        0.2,
+        world.lotD + 0.4,
+      );
       return;
     }
-    box(roofRoot, 0x9a6b5d, cx, y + 0.55, cz, world.lotW * 0.9, 0.1, world.lotD * 0.55);
-    box(roofRoot, 0x9a6b5d, cx, y + 0.55, cz, world.lotW * 0.55, 0.1, world.lotD * 0.9);
+    const run = cz + 0.27,
+      rise = run * 0.32;
+    for (const side of [-1, 1]) {
+      shape(
+        roofRoot,
+        gable,
+        0x99bdaa,
+        cx + side * cx,
+        2.2,
+        cz,
+        run,
+        rise + 0.15,
+        1,
+      ).rotation.y = (side * Math.PI) / 2;
+      box(
+        roofRoot,
+        0xa15e46,
+        cx,
+        2.35 + rise / 2,
+        cz + (side * run) / 2,
+        world.lotW + 0.6,
+        0.19,
+        Math.hypot(run, rise) + 0.08,
+      ).rotation.x = side * Math.atan2(rise, run);
+    }
   }
 
   function rebuildFence() {
@@ -195,11 +255,29 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     const h = 0.75;
     for (let x = 0; x < world.lotW; x++) {
       box(fenceRoot, 0x9a7355, x + 0.5, h / 2, -0.15, 0.08, h, 0.08);
-      box(fenceRoot, 0x9a7355, x + 0.5, h / 2, world.lotD - 0.85, 0.08, h, 0.08);
+      box(
+        fenceRoot,
+        0x9a7355,
+        x + 0.5,
+        h / 2,
+        world.lotD + 0.15,
+        0.08,
+        h,
+        0.08,
+      );
     }
     for (let z = 0; z < world.lotD; z++) {
       box(fenceRoot, 0x9a7355, -0.15, h / 2, z + 0.5, 0.08, h, 0.08);
-      box(fenceRoot, 0x9a7355, world.lotW - 0.85, h / 2, z + 0.5, 0.08, h, 0.08);
+      box(
+        fenceRoot,
+        0x9a7355,
+        world.lotW + 0.15,
+        h / 2,
+        z + 0.5,
+        0.08,
+        h,
+        0.08,
+      );
     }
   }
 
@@ -207,6 +285,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   rebuildStructure();
   rebuildRoof();
   rebuildFence();
+  setView(mode, quarter, false, cx, cz);
 
   function sync() {
     cx = world.lotW / 2;
@@ -216,6 +295,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     rebuildStructure();
     rebuildRoof();
     rebuildFence();
+    setView(mode, quarter, roofRoot.visible, focusX, focusZ);
   }
 
   function showEdgePreview(edge: Edge | undefined, ok: boolean) {
@@ -227,8 +307,8 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     const p = parseEdge(edge)!;
     const color = ok ? 0x00ad58 : 0xb4482f;
     if (p.kind === "h")
-      box(edgeGhost, color, p.x + 0.5, 0.05, p.z + 0.5, 1.02, 0.02, 0.1);
-    else box(edgeGhost, color, p.x + 0.5, 0.05, p.z + 0.5, 0.1, 0.02, 1.02);
+      box(edgeGhost, color, p.x + 0.5, 0.05, p.z + 1, 1.02, 0.02, 0.1);
+    else box(edgeGhost, color, p.x + 1, 0.05, p.z + 0.5, 0.1, 0.02, 1.02);
     edgeGhost.visible = true;
   }
 
@@ -252,5 +332,5 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     return night;
   }
 
-  return { left, right, update, sync, center: { x: cx, z: cz }, showEdgePreview };
+  return { setView, update, sync, center: { x: cx, z: cz }, showEdgePreview };
 }
