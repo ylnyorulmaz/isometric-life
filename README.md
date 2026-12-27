@@ -13,6 +13,7 @@ An isometric, single-player room prototype built with TypeScript, Three.js, Path
 | Rotate 90° | Q / E or arrow buttons |
 | Reset | Home or house button |
 | Shuffle | Yeni Mobilya Düzeni |
+| Decoration | Dekorasyon button or Menu → Dekorasyon modu (D) |
 | Menu | ☰ button, bottom left |
 
 The actor walks to furniture before applying a timed effect. Tap the sofa to choose Otur (sit) or Uyu (sleep). Use İptal, Escape or a new destination to cancel. Effects apply only at completion. Tap a need to use the item with the largest matching gain. Furniture takes part in the action: the fridge door swings open, and the phone handset or a book leaves the furniture while the character uses it and returns afterwards. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay while the game is open, and for up to 24 hours while it is closed. Each meter loses a share of its current value: the listed per-minute rate applies at 100 and shrinks in proportion as the meter empties, so needs fall fast when full and slowly when low. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Prices are metadata for a future shop.

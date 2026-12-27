@@ -1,5 +1,6 @@
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
 import { N, type Cell, type Rect } from "./catalog.ts";
+import { fits } from "./placement.ts";
 import {
   initialNeeds,
   keys,
@@ -99,15 +100,9 @@ export function restoreLayout(items: Placement[], saved: unknown): boolean {
     const cell = record[item.data.id];
     if (!isCell(cell)) return false;
     const [x, z] = cell;
-    const fits =
-      x + item.w <= N &&
-      z + item.d <= N &&
-      (x > 0 || z > 0) &&
-      !placed.some(
-        (o) => x < o.x + o.w && x + item.w > o.x && z < o.z + o.d && z + item.d > o.z,
-      );
-    if (!fits) return false;
-    placed.push({ x, z, w: item.w, d: item.d });
+    const rect = { x, z, w: item.w, d: item.d };
+    if (!fits(rect, placed)) return false;
+    placed.push(rect);
   }
   for (const [index, item] of items.entries()) Object.assign(item, placed[index]);
   return true;

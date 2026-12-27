@@ -18,6 +18,8 @@ import { defaultLook, normalizeLook, type Look } from "./look";
 import { nameTag } from "./labels";
 import { openMenu } from "./menu";
 import { openCreator } from "./creator";
+import { openDecoration } from "./decoration";
+import { anchorAt, fits, rotated } from "./placement";
 import { openStore } from "./store";
 import { urgency } from "./ai";
 import {
@@ -44,6 +46,7 @@ const hint = document.querySelector<HTMLElement>("#hint")!,
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
 const instruction = "Zemine tıkla · Sürükleyerek kaydır";
+const decorateHint = "Mobilyaya tıkla · Yere taşı · D ile mod";
 
 function describe(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60));
@@ -111,6 +114,23 @@ async function start() {
     item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
   }
 
+  let decorating = false;
+  let decorateItem: Item | undefined;
+  const ghost = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: 0x00ad58,
+      transparent: true,
+      opacity: 0.38,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  ghost.rotation.x = -Math.PI / 2;
+  ghost.visible = false;
+  scene.add(ghost);
+  const pickMaterial = ghost.material as THREE.MeshBasicMaterial;
+
   let dirty = true;
   const canvas = renderer.domElement;
   function pick(event: { clientX: number; clientY: number }): Cell | undefined {
@@ -130,11 +150,29 @@ async function start() {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
     const c = pick(e);
+    if (decorating && decorateItem && c) {
+      hover.visible = false;
+      const preview = anchorAt(decorateItem, c);
+      const ok = fits(preview, layoutRects(decorateItem), {
+        blocked: characterBlocks(),
+      });
+      ghost.scale.set(decorateItem.w, decorateItem.d, 1);
+      ghost.position.set(
+        preview.x + decorateItem.w / 2,
+        0.045,
+        preview.z + decorateItem.d / 2,
+      );
+      pickMaterial.color.setHex(ok ? 0x00ad58 : 0xb4482f);
+      ghost.visible = true;
+      return;
+    }
+    ghost.visible = false;
     hover.visible = !!c && grid.isWalkableAt(...c) && e.pointerType === "mouse";
     if (c && hover.visible) hover.position.set(c[0] + 0.5, 0.055, c[1] + 0.5);
   };
   const invalidate = () => {
     hover.visible = false;
+    ghost.visible = false;
     dirty = true;
   };
   canvas.onpointerleave = invalidate;
@@ -191,7 +229,11 @@ async function start() {
     saveTimer = setTimeout(() => void flush(), 400);
   }
 
-  const cam = controls(renderer, camera, walls, tap, invalidate);
+  function handleTap(event: PointerEvent) {
+    if (decorating) decorationTap(event);
+    else tap(event);
+  }
+  const cam = controls(renderer, camera, walls, handleTap, invalidate);
   cam.restore(saved.world?.camera);
 
   let timer: number;
@@ -265,6 +307,7 @@ async function start() {
       togglePause();
     } else if (e.key === "1" || e.key === "2" || e.key === "3")
       setSpeed(Number(e.key) as Speed);
+    else if (e.key.toLowerCase() === "d") setDecorating(!decorating);
   });
   let shownClock = "";
   function showClock() {
@@ -421,6 +464,57 @@ async function start() {
     status.textContent = "";
     refreshUi();
   }
+  function layoutRects(except?: Item) {
+    return items
+      .filter((item) => item !== except)
+      .map(({ x, z, w, d }) => ({ x, z, w, d }));
+  }
+  function characterBlocks() {
+    const blocks: { x: number; z: number; w: number; d: number }[] = [];
+    for (const person of people) {
+      for (const cell of [person.record.cell, person.route[0]]) {
+        if (!cell) continue;
+        blocks.push({ x: cell[0], z: cell[1], w: 1, d: 1 });
+      }
+    }
+    return blocks;
+  }
+  function applyLayout(
+    item: Item,
+    rect: { x: number; z: number; w: number; d: number },
+  ) {
+    Object.assign(item, rect);
+    place(item);
+    grid = gridFor(items);
+    for (const person of people) {
+      if (person.pending?.item === item) clearPending(person);
+      person.route = person.route.slice(0, 1);
+    }
+    choosing = undefined;
+    actions.hidden = true;
+    dirty = true;
+    saveSoon();
+  }
+  function moveDecor(item: Item, x: number, z: number) {
+    const rect = { x, z, w: item.w, d: item.d };
+    if (!fits(rect, layoutRects(item), { blocked: characterBlocks() })) {
+      notice("Buraya yerleştirilemez.");
+      return false;
+    }
+    applyLayout(item, rect);
+    notice(item.data.name + " taşındı.", 1200);
+    return true;
+  }
+  function rotateDecor(item: Item) {
+    const rect = rotated(item);
+    if (!fits(rect, layoutRects(item), { blocked: characterBlocks() })) {
+      notice("Döndürülemez; yer yok.");
+      return false;
+    }
+    applyLayout(item, rect);
+    notice(item.data.name + " döndürüldü.", 1200);
+    return true;
+  }
   function halt(person: Person, message: string) {
     person.route = [];
     clearPending(person);
@@ -548,6 +642,27 @@ async function start() {
       actions.append(choice);
     });
     refreshUi();
+  }
+  function decorationTap(event: PointerEvent) {
+    const hits = ray.intersectObjects(
+      items.map((i) => i.model),
+      true,
+    );
+    let node: THREE.Object3D | null = hits[0]?.object;
+    while (node && node.parent !== scene) node = node.parent;
+    const item = items.find((i) => i.model === node);
+    if (item) {
+      decorateItem = item;
+      decorationUi.refresh();
+      dirty = true;
+      notice(item.data.name + " seçildi.", 1100);
+      return;
+    }
+    const goal = pick(event);
+    if (!decorateItem || !goal) return;
+    const preview = anchorAt(decorateItem, goal);
+    moveDecor(decorateItem, preview.x, preview.z);
+    decorationUi.refresh();
   }
   // `forced` oyuncu emridir: başka bir karakterin rezervasyonunu bozar.
   // Otonom istekler dolu eşyayı kullanmaz ve başarısız olursa false döner.
@@ -749,7 +864,29 @@ async function start() {
     }
     location.reload();
   }
-  openMenu({
+  let decorationUi!: ReturnType<typeof openDecoration>;
+  function setDecorating(active: boolean) {
+    decorating = active;
+    if (!active) {
+      decorateItem = undefined;
+      ghost.visible = false;
+      hint.textContent = instruction;
+    } else {
+      choosing = undefined;
+      actions.hidden = true;
+      target.visible = false;
+      for (const person of people) {
+        clearPending(person);
+        person.route = person.route.slice(0, 1);
+      }
+      hint.textContent = decorateHint;
+    }
+    shuffle.disabled = active;
+    refreshUi();
+    decorationUi.refresh();
+    dirty = true;
+  }
+  const menu = openMenu({
     status: () => ({
       count: people.length,
       max: MAX_CHARACTERS,
@@ -758,6 +895,21 @@ async function start() {
     create: () => creator.open(),
     remove: removeSelected,
     reset: () => void newGame(),
+  });
+  decorationUi = openDecoration({
+    items: () => items,
+    selected: () => decorateItem,
+    select: (item) => {
+      decorateItem = item;
+      dirty = true;
+    },
+    move: moveDecor,
+    rotate: rotateDecor,
+    isActive: () => decorating,
+    setActive: (active) => {
+      if (active) menu.close();
+      setDecorating(active);
+    },
   });
   const creator = openCreator({
     suggestName: () => "Sakin " + (people.length + 1),
@@ -815,7 +967,7 @@ async function start() {
       syncSpeed();
     }
     clock = advance(clock, seconds, rate, sleeping);
-    if (rate > 0) {
+    if (rate > 0 && !decorating) {
       think(now);
       for (const person of people) {
         decay(person.record.needs, seconds * rate);
@@ -856,6 +1008,7 @@ async function start() {
   }
   // Yeni arayüz parçaları yalnızca güncel paket çalışınca görünür.
   document.querySelector<HTMLElement>("#menu-button")!.hidden = false;
+  document.querySelector<HTMLElement>("#decorate-toggle")!.hidden = false;
   document.querySelector<HTMLElement>("#time")!.hidden = false;
   syncSpeed();
   showClock();
