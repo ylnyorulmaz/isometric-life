@@ -2,8 +2,7 @@ import { layout, type Cell, type Definition } from "./catalog.ts";
 import { cellKey, type WorldRecord } from "./state.ts";
 import {
   growLot,
-  parseOpenings,
-  parseWalls,
+  parseStructure,
   structureForLot,
   type StructureState,
 } from "./structure.ts";
@@ -121,10 +120,7 @@ export function sanitizeWorld(
   const preset = parcels.find((p) => p.id === parcelId) ?? parcels[0];
   const lotW = clampLot(saved?.lotW, preset.lotW);
   const lotD = clampLot(saved?.lotD, preset.lotD);
-  const structure: StructureState = {
-    walls: parseWalls(saved?.walls, lotW, lotD),
-    openings: parseOpenings(saved?.openings, lotW, lotD),
-  };
+  const structure = parseStructure(saved?.walls, saved?.openings, lotW, lotD);
   const floors =
     saved?.floors && typeof saved.floors === "object"
       ? (saved.floors as Record<string, string>)
@@ -189,7 +185,7 @@ export function serializeWorld(
     ...base,
     lotW: world.lotW,
     lotD: world.lotD,
-    walls: [...world.structure.walls],
+    walls: [...world.structure.edges],
     openings: world.structure.openings,
     floors: world.floors,
     wallColors: world.wallColors,
@@ -207,6 +203,6 @@ export function setFloor(world: WorldState, cell: Cell, material: string) {
   world.floors[cellKey(cell)] = material;
 }
 
-export function setWallColor(world: WorldState, cell: Cell, material: string) {
-  world.wallColors[cellKey(cell)] = material;
+export function setWallColor(world: WorldState, edge: string, material: string) {
+  world.wallColors[edge] = material;
 }

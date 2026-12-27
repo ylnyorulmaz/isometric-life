@@ -34,6 +34,7 @@ export type BuildHost = {
   toggleFence: () => void;
   expandLot: () => void;
   applyParcel: (id: string) => void;
+  undo: () => void;
 };
 
 const tools: { id: BuildTool; label: string }[] = [
@@ -51,9 +52,9 @@ const tools: { id: BuildTool; label: string }[] = [
 ];
 
 const hints: Record<BuildTool, string> = {
-  wall: "İç duvar eklemek için kareye tıkla (dış kenar silinmez).",
-  window: "Dış duvar karesine pencere.",
-  door: "Dış duvar karesine kapı.",
+  wall: "Kare kenarına tıkla veya sürükle · Alt ile sil.",
+  window: "Dış duvar kenarına pencere.",
+  door: "Dış duvar kenarına kapı.",
   floor: "Zemin kaplaması seç, kareye boya.",
   paint: "Duvar rengi seç, duvara boya.",
   place: "Eşya seç, zemine yerleştir.",
@@ -79,6 +80,7 @@ export function openBuild(host: BuildHost) {
   const roofHost = document.querySelector<HTMLElement>("#build-roofs")!;
   const expand = document.querySelector<HTMLButtonElement>("#build-expand")!;
   const fence = document.querySelector<HTMLButtonElement>("#build-fence")!;
+  const undoBtn = document.querySelector<HTMLButtonElement>("#build-undo")!;
 
   const toolButtons = tools.map((tool) => {
     const button = document.createElement("button");
@@ -224,6 +226,7 @@ export function openBuild(host: BuildHost) {
   };
   expand.onclick = () => host.expandLot();
   fence.onclick = () => host.toggleFence();
+  undoBtn.onclick = () => host.undo();
 
   return { refresh, close: () => (host.setActive(false), refresh()) };
 }

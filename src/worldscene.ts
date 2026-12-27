@@ -1,15 +1,15 @@
 import * as THREE from "three";
+import { MAX_LOT } from "./catalog.ts";
 import { box, group } from "./shapes";
 import { daylight } from "./time.ts";
 import type { WorldState } from "./world.ts";
-import { floorSwatches, roofStyles, swatchColor, wallSwatches } from "./materials.ts";
-import { isPerimeter, openingAt } from "./structure.ts";
-
-const LAMP = 46;
+import { floorSwatches, swatchColor, wallSwatches } from "./materials.ts";
+import { openingAt } from "./structure.ts";
+import { isPerimeterEdge, parseEdge, type Edge } from "./edges.ts";
 
 export function worldScene(scene: THREE.Scene, world: WorldState) {
-  const cx = world.lotW / 2;
-  const cz = world.lotD / 2;
+  let cx = world.lotW / 2;
+  let cz = world.lotD / 2;
   const ambient = new THREE.AmbientLight(0xfff6ec, 1.65);
   const light = new THREE.DirectionalLight(0xfff1d9, 2.05);
   light.position.set(cx + 4, 19, cz + 8);
@@ -28,14 +28,16 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   light.shadow.normalBias = 0.018;
   scene.add(ambient, light, light.target);
 
-  const tiles = new THREE.InstancedMesh(
+  let tileCapacity = MAX_LOT * MAX_LOT;
+  let tiles = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 0.08, 1),
     new THREE.MeshStandardMaterial(),
-    world.lotW * world.lotD,
+    tileCapacity,
   );
   tiles.receiveShadow = true;
   scene.add(tiles);
-  const lines = new THREE.GridHelper(
+
+  let lines = new THREE.GridHelper(
     Math.max(world.lotW, world.lotD),
     Math.max(world.lotW, world.lotD),
     0x865330,
@@ -48,12 +50,14 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
 
   const left = group(scene);
   const right = group(scene);
-  left.rotation.y = Math.PI / 2;
   left.visible = right.visible = false;
 
   const buildRoot = group(scene);
   const roofRoot = group(scene);
   const fenceRoot = group(scene);
+  const edgeGhost = group(scene);
+  edgeGhost.visible = false;
+  scene.add(edgeGhost);
 
   const dayAmbient = new THREE.Color(0xfff6ec),
     nightAmbient = new THREE.Color(0x7186c4);
@@ -67,7 +71,41 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     return palette[(x * 7 + z * 3 + x * z) % 4];
   }
 
+  function resizeGridHelper() {
+    scene.remove(lines);
+    lines.geometry.dispose();
+    lines = new THREE.GridHelper(
+      Math.max(world.lotW, world.lotD),
+      Math.max(world.lotW, world.lotD),
+      0x865330,
+      0x865330,
+    );
+    lines.material.transparent = true;
+    lines.material.opacity = 0.26;
+    lines.position.set(cx, 0.045, cz);
+    lines.scale.set(
+      world.lotW / Math.max(world.lotW, world.lotD),
+      1,
+      world.lotD / Math.max(world.lotW, world.lotD),
+    );
+    scene.add(lines);
+  }
+
   function paintFloors() {
+    const need = world.lotW * world.lotD;
+    if (need > tileCapacity) {
+      scene.remove(tiles);
+      tiles.geometry.dispose();
+      (tiles.material as THREE.Material).dispose();
+      tileCapacity = MAX_LOT * MAX_LOT;
+      tiles = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 0.08, 1),
+        new THREE.MeshStandardMaterial(),
+        tileCapacity,
+      );
+      tiles.receiveShadow = true;
+      scene.add(tiles);
+    }
     let i = 0;
     for (let z = 0; z < world.lotD; z++)
       for (let x = 0; x < world.lotW; x++, i++) {
@@ -81,34 +119,61 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
           : defaultFloor(x, z);
         tiles.setColorAt(i, new THREE.Color(color));
       }
-    tiles.count = world.lotW * world.lotD;
+    tiles.count = need;
     tiles.instanceMatrix.needsUpdate = true;
-    tiles.instanceColor && (tiles.instanceColor.needsUpdate = true);
-    lines.scale.set(world.lotW / Math.max(world.lotW, world.lotD), 1, world.lotD / Math.max(world.lotW, world.lotD));
-    lines.position.set(cx, 0.045, cz);
+    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+    resizeGridHelper();
+  }
+
+  function edgeMesh(edge: Edge) {
+    const p = parseEdge(edge);
+    if (!p) return;
+    const opening = openingAt(world.structure.openings, edge);
+    const colorId = world.wallColors[edge];
+    const perimeter = isPerimeterEdge(edge, world.lotW, world.lotD);
+    const color = swatchColor(
+      wallSwatches,
+      colorId,
+      perimeter ? 0xb6cfb7 : 0xd7e2da,
+    );
+    if (opening?.kind === "window") {
+      if (p.kind === "h") {
+        const z = p.z + 0.5;
+        box(buildRoot, color, p.x + 0.5, 1.1, z, 0.98, 2.2, 0.1);
+        box(buildRoot, 0x9fdced, p.x + 0.5, 1.35, z, 0.65, 1.05, 0.06);
+      } else {
+        const x = p.x + 0.5;
+        box(buildRoot, color, x, 1.1, p.z + 0.5, 0.1, 2.2, 0.98);
+        box(buildRoot, 0x9fdced, x, 1.35, p.z + 0.5, 0.06, 1.05, 0.65);
+      }
+      return;
+    }
+    if (opening?.kind === "door") {
+      if (p.kind === "h")
+        box(buildRoot, 0x8a5a3c, p.x + 0.5, 1.05, p.z + 0.5, 0.8, 2.05, 0.1);
+      else box(buildRoot, 0x8a5a3c, p.x + 0.5, 1.05, p.z + 0.5, 0.1, 2.05, 0.8);
+      return;
+    }
+    if (p.kind === "h") {
+      const z = p.z + 0.5;
+      box(buildRoot, color, p.x + 0.5, 1.1, z, 0.98, 2.2, 0.1);
+    } else {
+      const x = p.x + 0.5;
+      box(buildRoot, color, x, 1.1, p.z + 0.5, 0.1, 2.2, 0.98);
+    }
   }
 
   function rebuildStructure() {
     buildRoot.clear();
-    for (const key of world.structure.walls) {
-      const [x, z] = key.split(",").map(Number);
-      const opening = openingAt(world.structure.openings, x, z);
-      const colorId = world.wallColors[key];
-      const color = swatchColor(
-        wallSwatches,
-        colorId,
-        isPerimeter(x, z, world.lotW, world.lotD) ? 0xb6cfb7 : 0xd7e2da,
-      );
-      if (opening?.kind === "window") {
-        box(buildRoot, color, x + 0.5, 1.1, z + 0.5, 0.92, 2.2, 0.18);
-        box(buildRoot, 0x9fdced, x + 0.5, 1.35, z + 0.5, 0.62, 1.1, 0.08);
-        continue;
-      }
-      box(buildRoot, color, x + 0.5, 1.1, z + 0.5, 0.94, 2.2, 0.94);
+    for (const edge of world.structure.edges) {
+      const parsed = parseEdge(edge);
+      if (!parsed) continue;
+      const opening = openingAt(world.structure.openings, edge);
+      if (opening?.kind === "door") continue;
+      edgeMesh(edge);
     }
     for (const opening of world.structure.openings) {
-      if (opening.kind !== "door") continue;
-      box(buildRoot, 0x8a5a3c, opening.x + 0.5, 1.05, opening.z + 0.5, 0.72, 2.05, 0.14);
+      if (opening.kind === "door") edgeMesh(opening.edge);
     }
   }
 
@@ -144,10 +209,27 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   rebuildFence();
 
   function sync() {
+    cx = world.lotW / 2;
+    cz = world.lotD / 2;
+    light.target.position.set(cx, 0, cz);
     paintFloors();
     rebuildStructure();
     rebuildRoof();
     rebuildFence();
+  }
+
+  function showEdgePreview(edge: Edge | undefined, ok: boolean) {
+    edgeGhost.clear();
+    if (!edge || !parseEdge(edge)) {
+      edgeGhost.visible = false;
+      return;
+    }
+    const p = parseEdge(edge)!;
+    const color = ok ? 0x00ad58 : 0xb4482f;
+    if (p.kind === "h")
+      box(edgeGhost, color, p.x + 0.5, 0.05, p.z + 0.5, 1.02, 0.02, 0.1);
+    else box(edgeGhost, color, p.x + 0.5, 0.05, p.z + 0.5, 0.1, 0.02, 1.02);
+    edgeGhost.visible = true;
   }
 
   function update(clock: number) {
@@ -170,5 +252,5 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     return night;
   }
 
-  return { left, right, update, sync, center: { x: cx, z: cz } };
+  return { left, right, update, sync, center: { x: cx, z: cz }, showEdgePreview };
 }
