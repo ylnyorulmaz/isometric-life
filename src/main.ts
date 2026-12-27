@@ -22,13 +22,16 @@ import { openBuild, type BuildTool } from "./build";
 import { anchorAt, fits, rotated } from "./placement";
 import {
   expandLot,
+  footprint,
   newParcel,
+  parcels,
   sanitizeWorld,
   serializeWorld,
   setFloor,
   setWallColor,
   type WorldState,
 } from "./world";
+import { confirmDialog } from "./confirm";
 import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure";
 import { isPerimeterEdge, pickEdge, type Edge } from "./edges";
 import { createUndo } from "./undo";
@@ -157,6 +160,7 @@ async function start() {
   let buildTool: BuildTool = "move";
   let buildItem: Item | undefined;
   let placeId = CATALOG[0]?.id ?? "plant";
+  let placeRot: 0 | 1 = 0;
   let floorPaint = "parke";
   let wallPaint = "krem";
   const ghost = new THREE.Mesh(
@@ -213,7 +217,7 @@ async function start() {
       if (buildTool === "place") {
         const def = CATALOG.find((entry) => entry.id === placeId);
         if (!def) return;
-        [w, d] = def.size;
+        [w, d] = footprint(def, placeRot);
       } else if (!buildItem) return;
       else {
         w = buildItem.w;
@@ -622,6 +626,31 @@ async function start() {
     walls.sync();
     syncInstances();
   }
+  async function reloadFurnitureFromState() {
+    for (const item of items.splice(0)) removeItem(scene, item);
+    items.push(...(await loadItems(scene, CATALOG, worldState.instances)));
+    for (const item of items) place(item);
+    buildItem = undefined;
+    refreshWorld();
+  }
+  function repositionPeople() {
+    const taken: Cell[] = [];
+    for (const person of people) {
+      const cell = freeCell(
+        (x, z) => grid.isWalkableAt(x, z),
+        taken,
+        worldState.lotW,
+        worldState.lotD,
+      );
+      if (!cell) continue;
+      taken.push(cell);
+      person.record.cell = cell;
+      person.route = [cell];
+      clearPending(person);
+      person.rig.actor.position.set(cell[0] + 0.5, 0, cell[1] + 0.5);
+    }
+    dirty = true;
+  }
   function applyLayout(
     item: Item,
     rect: { x: number; z: number; w: number; d: number },
@@ -827,7 +856,7 @@ async function start() {
     if (buildTool === "place" && goal) {
       const def = CATALOG.find((entry) => entry.id === placeId);
       if (!def) return;
-      const [w, d] = def.size;
+      const [w, d] = footprint(def, placeRot);
       const preview = anchorAt({ x: 0, z: 0, w, d }, goal);
       if (!fits(preview, layoutRects(), fitOpts())) {
         notice("Buraya yerleştirilemez.");
@@ -840,7 +869,7 @@ async function start() {
         def,
         preview.x,
         preview.z,
-        0,
+        placeRot,
         uid,
       );
       items.push(created);
@@ -1209,11 +1238,23 @@ async function start() {
     },
     applyParcel: async (id) => {
       if (id === worldState.parcelId) return;
-      const next = newParcel(id, CATALOG);
-      Object.assign(worldState, next);
-      syncInstances();
-      await flush();
-      location.reload();
+      const preset = parcels.find((p) => p.id === id);
+      if (
+        !(await confirmDialog(
+          "Parsel değiştir",
+          (preset?.label ?? "Yeni parsel") +
+            " seçilecek. Yapı ve mobilya bu parselin ayarlarına göre yenilenir.",
+          "Değiştir",
+        ))
+      )
+        return;
+      Object.assign(worldState, newParcel(id, CATALOG));
+      await reloadFurnitureFromState();
+      walls.sync();
+      repositionPeople();
+      saveSoon();
+      buildUi.refresh();
+      notice("Parsel güncellendi.");
     },
     undo: () => {
       if (undo.pop()) notice("Geri alındı.", 900);
@@ -1221,6 +1262,11 @@ async function start() {
     },
   });
   document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick = () => {
+    if (building && buildTool === "place" && !buildItem) {
+      placeRot = placeRot ? 0 : 1;
+      dirty = true;
+      return;
+    }
     if (buildItem) rotateDecor(buildItem);
   };
   const creator = openCreator({

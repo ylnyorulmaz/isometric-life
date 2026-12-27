@@ -57,7 +57,7 @@ const hints: Record<BuildTool, string> = {
   door: "Dış duvar kenarına kapı.",
   floor: "Zemin kaplaması seç, kareye boya.",
   paint: "Duvar rengi seç, duvara boya.",
-  place: "Eşya seç, zemine yerleştir.",
+  place: "Eşya seç, döndür ile çevir, zemine yerleştir.",
   move: "Mobilyaya tıkla, yere taşı; döndür ile çevir.",
   erase: "Kaldırmak için mobilyaya tıkla.",
   lot: "Yeni parsel seç veya alanı genişlet.",

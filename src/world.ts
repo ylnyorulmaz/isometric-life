@@ -194,7 +194,7 @@ export function serializeWorld(
     parcelId: world.parcelId,
     instances: world.instances,
     layout: Object.fromEntries(
-      world.instances.map((i) => [i.defId, [i.x, i.z] as Cell]),
+      world.instances.map((i) => [i.uid, [i.x, i.z] as Cell]),
     ),
   };
 }
