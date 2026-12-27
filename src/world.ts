@@ -9,6 +9,11 @@ import {
 import type { RoofStyle } from "./materials.ts";
 
 import { MAX_LOT } from "./catalog.ts";
+import {
+  localTodayIso,
+  resolvedTimeZone,
+  sanitizeCalendarStart,
+} from "./season.ts";
 
 export { MAX_LOT };
 export const MIN_LOT = 10;
@@ -47,6 +52,8 @@ export type WorldState = {
   fence: boolean;
   parcelId: string;
   instances: FurnitureInstance[];
+  calendarStart: string;
+  timeZone: string;
 };
 
 function clampLot(n: unknown, fallback: number) {
@@ -137,6 +144,9 @@ export function sanitizeWorld(
   const instances = preset.empty
     ? []
     : parseInstances(saved?.instances, catalog, layoutRecord);
+  const timeZone = resolvedTimeZone(
+    typeof saved?.timeZone === "string" ? saved.timeZone : undefined,
+  );
   return {
     lotW,
     lotD,
@@ -147,6 +157,8 @@ export function sanitizeWorld(
     fence,
     parcelId,
     instances,
+    calendarStart: sanitizeCalendarStart(saved?.calendarStart, timeZone),
+    timeZone,
   };
 }
 
@@ -163,6 +175,8 @@ export function newParcel(presetId: string, catalog: Definition[]): WorldState {
     fence: true,
     parcelId: preset.id,
     instances: preset.empty ? [] : legacyInstances(catalog, {}),
+    calendarStart: localTodayIso(),
+    timeZone: resolvedTimeZone(),
   };
 }
 
@@ -193,6 +207,8 @@ export function serializeWorld(
     fence: world.fence,
     parcelId: world.parcelId,
     instances: world.instances,
+    calendarStart: world.calendarStart,
+    timeZone: world.timeZone,
     layout: Object.fromEntries(
       world.instances.map((i) => [i.uid, [i.x, i.z] as Cell]),
     ),

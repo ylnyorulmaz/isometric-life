@@ -27,20 +27,29 @@ import {
   parcels,
   sanitizeWorld,
   serializeWorld,
-  setFloor,
-  setWallColor,
   type WorldState,
 } from "./world";
 import { confirmDialog } from "./confirm";
-import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure";
-import { isPerimeterEdge, pickEdge, type Edge } from "./edges";
+import {
+  attachWallStroke,
+  createBuildTap,
+  edgePreviewForTool,
+} from "./buildsession";
+import { pickEdge, type Edge } from "./edges";
 import { createUndo } from "./undo";
+import {
+  calendarOnGameDay,
+  formatCalendarUi,
+  seasonDecayModifiers,
+  seasonForIsoDate,
+} from "./season";
 import { openStore } from "./store";
 import { urgency } from "./ai";
 import {
   advance,
   formatClock,
   isNight,
+  MINUTES_PER_DAY,
   sanitizeClock,
   sanitizeSpeed,
   type Speed,
@@ -248,10 +257,12 @@ async function start() {
       if (detail) {
         hover.visible = false;
         ghost.visible = false;
-        const ok =
-          buildTool === "wall"
-            ? !isPerimeterEdge(detail.edge, worldState.lotW, worldState.lotD)
-            : isPerimeterEdge(detail.edge, worldState.lotW, worldState.lotD);
+        const ok = edgePreviewForTool(
+          buildTool,
+          detail.edge,
+          worldState.lotW,
+          worldState.lotD,
+        );
         walls.showEdgePreview(detail.edge, ok);
         return;
       }
@@ -330,43 +341,19 @@ async function start() {
   }
 
   function handleTap(event: PointerEvent) {
-    if (building) buildTap(event);
+    if (building) void buildTap(event);
     else tap(event);
   }
+  let buildTap: (event: PointerEvent) => Promise<void> = async () => {};
   const cam = controls(renderer, camera, walls, handleTap, invalidate);
-  cam.restore(saved.world?.camera);
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (!building || buildTool !== "wall" || e.button !== 0) return;
-      const detail = pickDetail(e);
-      if (detail) wallStroke = detail.edge;
-    },
-    true,
-  );
-  canvas.addEventListener(
-    "pointerup",
-    (e) => {
-      if (!building || buildTool !== "wall" || wallStroke === undefined) return;
-      const start = wallStroke;
-      const detail = pickDetail(e);
-      wallStroke = undefined;
-      if (!detail || detail.edge === start) return;
-      rememberStructure();
-      paintRun(
-        worldState.structure,
-        start,
-        detail.edge,
-        worldState.lotW,
-        worldState.lotD,
-        !e.altKey,
-      );
-      refreshWorld();
-      saveSoon();
-      skipWallTap = true;
-    },
-    true,
-  );
+  function syncParcelCamera() {
+    cam.setParcelCenter(worldState.lotW, worldState.lotD);
+  }
+  function seasonModifiers() {
+    const gameDay = Math.floor(clock / MINUTES_PER_DAY);
+    const iso = calendarOnGameDay(worldState.calendarStart, gameDay);
+    return seasonDecayModifiers(seasonForIsoDate(iso));
+  }
 
   let timer: number;
   function notice(message: string, ms = 1700) {
@@ -400,11 +387,13 @@ async function start() {
         value === "pause" ? paused : !paused && Number(value) === speed;
       button.setAttribute("aria-pressed", String(active));
     }
-    pace.textContent = paused
-      ? "duraklatıldı"
-      : sleeping
-        ? "uyurken zaman hızlandı"
-        : "";
+    pace.textContent = building
+      ? "inşaat — zaman durdu"
+      : paused
+        ? "duraklatıldı"
+        : sleeping
+          ? "uyurken zaman hızlandı"
+          : "";
     dirty = true;
   }
   function setSpeed(next: Speed) {
@@ -452,13 +441,23 @@ async function start() {
     else if (e.key.toLowerCase() === "d") setBuilding(!building);
   });
   let shownClock = "";
+  let shownDay = "";
   function showClock() {
-    const { time, day, weekday } = formatClock(clock);
-    const text = weekday + " · " + time;
-    if (text === shownClock) return;
-    shownClock = text;
-    clockText.textContent = text;
-    dayText.textContent = "Gün " + day;
+    const { time } = formatClock(clock);
+    const ui = formatCalendarUi(
+      clock,
+      worldState.calendarStart,
+      time,
+      worldState.timeZone,
+    );
+    if (ui.clockLine !== shownClock) {
+      shownClock = ui.clockLine;
+      clockText.textContent = ui.clockLine;
+    }
+    if (ui.dayLine !== shownDay) {
+      shownDay = ui.dayLine;
+      dayText.textContent = ui.dayLine;
+    }
   }
   function paintSky(night: number) {
     const mix = (day: number, dark: number) =>
@@ -528,7 +527,8 @@ async function start() {
   }
   // Kapalıyken geçen süre ihtiyaçları düşürür; en fazla 24 saat sayılır.
   const away = awaySeconds(saved.world?.savedAt);
-  for (const person of people) decay(person.record.needs, away);
+  for (const person of people)
+    decay(person.record.needs, away, seasonModifiers());
   select(people.find((p) => p.record.id === saved.world?.selected) ?? people[0]);
 
   // Diğer karakterlerin durduğu ve gittiği kareler planlamada kapalıdır.
@@ -831,128 +831,50 @@ async function start() {
     while (node && node.parent !== scene) node = node.parent;
     return items.find((i) => i.model === node);
   }
-  async function buildTap(event: PointerEvent) {
-    const goal = pick(event);
-    const item = findItem(event);
-    if (buildTool === "erase" && item) {
-      removeItem(scene, item);
-      items.splice(items.indexOf(item), 1);
-      refreshWorld();
-      saveSoon();
-      notice(item.data.name + " kaldırıldı.");
-      return;
-    }
-    if (buildTool === "move") {
-      if (item) {
-        buildItem = item;
-        notice(item.data.name + " seçildi.", 1100);
-        return;
-      }
-      if (!buildItem || !goal) return;
-      const preview = anchorAt(buildItem, goal);
-      moveDecor(buildItem, preview.x, preview.z);
-      return;
-    }
-    if (buildTool === "place" && goal) {
-      const def = CATALOG.find((entry) => entry.id === placeId);
-      if (!def) return;
-      const [w, d] = footprint(def, placeRot);
-      const preview = anchorAt({ x: 0, z: 0, w, d }, goal);
-      if (!fits(preview, layoutRects(), fitOpts())) {
-        notice("Buraya yerleştirilemez.");
-        return;
-      }
-      const uid = def.id + "-" + Math.random().toString(36).slice(2, 8);
-      const created = await addItem(
-        scene,
-        CATALOG,
-        def,
-        preview.x,
-        preview.z,
-        placeRot,
-        uid,
-      );
-      items.push(created);
-      refreshWorld();
-      saveSoon();
-      notice(def.name + " yerleştirildi.");
-      return;
-    }
-    const detail = pickDetail(event);
-    if (!detail) return;
-    const { cell, edge } = detail;
-    if (buildTool === "wall") {
-      if (skipWallTap) {
-        skipWallTap = false;
-        return;
-      }
-      rememberStructure();
-      if (
-        !toggleEdge(worldState.structure, edge, worldState.lotW, worldState.lotD)
-      ) {
-        notice("Duvar değiştirilemedi.");
-        return;
-      }
-      refreshWorld();
-      walls.sync();
-      saveSoon();
-      return;
-    }
-    if (buildTool === "window") {
-      rememberStructure();
-      if (
-        !setOpeningOnEdge(
-          worldState.structure,
-          edge,
-          "window",
-          worldState.lotW,
-          worldState.lotD,
-        )
-      )
-        notice("Buraya pencere konamaz.");
-      else {
-        refreshWorld();
-        walls.sync();
-        saveSoon();
-      }
-      return;
-    }
-    if (buildTool === "door") {
-      rememberStructure();
-      if (
-        !setOpeningOnEdge(
-          worldState.structure,
-          edge,
-          "door",
-          worldState.lotW,
-          worldState.lotD,
-        )
-      )
-        notice("Buraya kapı konamaz.");
-      else {
-        refreshWorld();
-        walls.sync();
-        saveSoon();
-      }
-      return;
-    }
-    if (buildTool === "floor") {
-      setFloor(worldState, cell, floorPaint);
-      walls.sync();
-      saveSoon();
-      return;
-    }
-    if (buildTool === "paint") {
-      if (!worldState.structure.edges.has(edge)) {
-        notice("Önce duvar olmalı.");
-        return;
-      }
-      rememberStructure();
-      setWallColor(worldState, edge, wallPaint);
-      walls.sync();
-      saveSoon();
-    }
-  }
+  const buildDeps = () => ({
+    scene,
+    catalog: CATALOG,
+    world: worldState,
+    items,
+    undo,
+    rememberStructure,
+    getTool: () => buildTool,
+    getPlaceId: () => placeId,
+    getPlaceRot: () => placeRot,
+    getFloorPaint: () => floorPaint,
+    getWallPaint: () => wallPaint,
+    getBuildItem: () => buildItem,
+    setBuildItem: (item: Item | undefined) => {
+      buildItem = item;
+    },
+    getSkipWallTap: () => skipWallTap,
+    setSkipWallTap: (v: boolean) => {
+      skipWallTap = v;
+    },
+    pick,
+    pickDetail,
+    findItem,
+    layoutRects,
+    fitOpts,
+    moveDecor,
+    refreshWorld,
+    wallsSync: () => walls.sync(),
+    saveSoon,
+    notice,
+    showEdgePreview: walls.showEdgePreview,
+  });
+  buildTap = createBuildTap(buildDeps());
+  attachWallStroke(canvas, {
+    ...buildDeps(),
+    isBuilding: () => building,
+    getTool: () => buildTool,
+    getWallStroke: () => wallStroke,
+    setWallStroke: (e) => {
+      wallStroke = e;
+    },
+  });
+  cam.restore(saved.world?.camera);
+  syncParcelCamera();
   // `forced` oyuncu emridir: başka bir karakterin rezervasyonunu bozar.
   // Otonom istekler dolu eşyayı kullanmaz ve başarısız olursa false döner.
   function useItem(person: Person, item: Item, index: number, forced = false) {
@@ -1177,6 +1099,7 @@ async function start() {
       hint.textContent = buildHint;
     }
     shuffle.disabled = active;
+    syncSpeed();
     refreshUi();
     buildUi.refresh();
     dirty = true;
@@ -1231,6 +1154,7 @@ async function start() {
     },
     expandLot: () => {
       if (!expandLot(worldState)) return notice("Maksimum parsel boyutu.");
+      syncParcelCamera();
       walls.sync();
       refreshWorld();
       saveSoon();
@@ -1250,6 +1174,7 @@ async function start() {
         return;
       Object.assign(worldState, newParcel(id, CATALOG));
       await reloadFurnitureFromState();
+      syncParcelCamera();
       walls.sync();
       repositionPeople();
       saveSoon();
@@ -1288,7 +1213,8 @@ async function start() {
     const seconds = awaySeconds(hiddenAt);
     hiddenAt = 0;
     last = performance.now();
-    for (const person of people) decay(person.record.needs, seconds);
+    for (const person of people)
+      decay(person.record.needs, seconds, seasonModifiers());
     if (selected) update(selected.record.needs);
     dirty = true;
     awayNotice(seconds);
@@ -1324,11 +1250,12 @@ async function start() {
       sleeping = napping;
       syncSpeed();
     }
-    clock = advance(clock, seconds, rate, sleeping);
+    const mods = seasonModifiers();
     if (rate > 0 && !building) {
+      clock = advance(clock, seconds, rate, sleeping);
       think(now);
       for (const person of people) {
-        decay(person.record.needs, seconds * rate);
+        decay(person.record.needs, seconds * rate, mods);
         walk(person, dt * rate);
         if (!person.route.length) interact(person, seconds * rate);
       }

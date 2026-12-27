@@ -52,6 +52,8 @@ export type WorldRecord = {
     z: number;
     rot?: 0 | 1;
   }[];
+  calendarStart?: string;
+  timeZone?: string;
 };
 
 // Son kayıttan bu yana geçen süre. Oyun kapalıyken ihtiyaçlar düşmeye
