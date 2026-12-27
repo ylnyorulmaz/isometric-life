@@ -1,0 +1,63 @@
+import { socials, type Social } from "./social.ts";
+export function socialDialog<T extends { record: { name: string } }>(
+  select: (person: T) => void,
+  start: (a: T, b: T, kind: Social) => boolean,
+) {
+  const dialog = document.querySelector<HTMLDialogElement>("#social")!;
+  const title = document.querySelector<HTMLElement>("#social-title")!;
+  const partner = document.querySelector<HTMLSelectElement>("#partner")!;
+  const choices = document.querySelector<HTMLElement>("#social-choices")!;
+  const switchTo = document.querySelector<HTMLButtonElement>("#switch-person")!;
+  const error = document.querySelector<HTMLElement>("#social-error")!;
+  // A touch on a resident opens the dialog on pointerup. The synthesized
+  // click at the same coordinates must not activate a newly exposed button.
+  let pressedInside = false;
+  dialog.addEventListener(
+    "pointerdown",
+    () => {
+      pressedInside = true;
+    },
+    true,
+  );
+  dialog.addEventListener(
+    "click",
+    (event) => {
+      if (event.detail > 0 && !pressedInside) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      pressedInside = false;
+    },
+    true,
+  );
+  return (person: T, others: T[], initial?: T) => {
+    pressedInside = false;
+    if (!others.length) return;
+    title.textContent = person.record.name + " · Sosyalleş";
+    partner.replaceChildren(
+      ...others.map((p, i) => new Option(p.record.name, String(i))),
+    );
+    partner.selectedIndex = initial ? others.indexOf(initial) : 0;
+    const selected = () => others[partner.selectedIndex];
+    error.textContent = "";
+    partner.onchange = () => (error.textContent = "");
+    switchTo.onclick = () => {
+      dialog.close();
+      select(selected());
+    };
+    choices.replaceChildren();
+    for (const kind of Object.keys(socials) as Social[]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.social = kind;
+      button.textContent = socials[kind].label;
+      button.onclick = () => {
+        if (start(person, selected(), kind)) dialog.close();
+        else
+          error.textContent = "Yanına gidilemiyor veya başka bir etkileşimde.";
+      };
+      choices.append(button);
+    }
+    dialog.showModal();
+  };
+}

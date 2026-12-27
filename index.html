@@ -719,6 +719,16 @@
         #traits label {padding-top:1px}
         #trait-hint {margin-top:4px}
       }
+      #social {width:370px;overflow-wrap:anywhere;padding:18px}
+      #social label {display:block;margin:14px 0 5px;font-weight:600}
+      #partner {width:100%;padding:10px;border-radius:12px;background:#fff;border:1px solid #d6c6a8;color:inherit;font:16px system-ui}
+      #social-choices {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+      #social button {position:static;justify-content:center;padding:12px 9px;box-shadow:none;font-size:14px;border-radius:12px}
+      #social [data-social=argue] {color:#9c3922;background:#f9e6db}
+      #social-close,#switch-person {background:#f1ead9;color:#254539}
+      #social .dialog-actions {justify-content:space-between}
+      #social-error {color:#9c3922}
+      #social-status {padding:0 7px;font-size:13px;font-weight:600}
     </style>
   </head>
   <body>
@@ -753,6 +763,7 @@
     </button>
     <div id="menu" hidden>
       <b>Menü</b>
+      <button id="socialize">Sosyalleş</button>
       <button id="new-character">Yeni karakter</button>
       <button id="edit-personality">Kişiliği düzenle</button>
       <button id="decorate-menu" aria-pressed="false">İnşaat modu</button>
@@ -821,7 +832,21 @@
         <button type="button" id="confirm-yes">Evet</button>
       </div>
     </dialog>
+    <dialog id="social" aria-labelledby="social-title">
+      <form method="dialog">
+        <b id="social-title">Sosyalleş</b>
+        <label for="partner">Kiminle?</label>
+        <select id="partner"></select>
+        <div id="social-choices"></div>
+        <p id="social-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="switch-person">Kontrolü devral</button>
+          <button id="social-close">Vazgeç</button>
+        </div>
+      </form>
+    </dialog>
     <div id="task">
+      <span id="social-status" hidden></span>
       <div id="actions" hidden></div>
       <button id="cancel" hidden>İptal</button>
     </div>
