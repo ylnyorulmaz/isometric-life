@@ -1,5 +1,5 @@
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
-import { N, type Cell, type Rect } from "./catalog.ts";
+import { MAX_LOT, N, type Cell, type Rect } from "./catalog.ts";
 import { fits } from "./placement.ts";
 import {
   initialNeeds,
@@ -36,6 +36,22 @@ export type WorldRecord = {
   savedAt: number;
   clock: number;
   speed: number;
+  lotW?: number;
+  lotD?: number;
+  walls?: string[];
+  openings?: { x: number; z: number; kind: "window" | "door" }[];
+  floors?: Record<string, string>;
+  wallColors?: Record<string, string>;
+  roof?: "none" | "flat" | "gable";
+  fence?: boolean;
+  parcelId?: string;
+  instances?: {
+    uid: string;
+    defId: string;
+    x: number;
+    z: number;
+    rot?: 0 | 1;
+  }[];
 };
 
 // Son kayıttan bu yana geçen süre. Oyun kapalıyken ihtiyaçlar düşmeye
@@ -51,7 +67,7 @@ export type Placement = Rect & { data: { id: string } };
 export const isCell = (value: unknown): value is Cell =>
   Array.isArray(value) &&
   value.length === 2 &&
-  value.every((n) => Number.isInteger(n) && n >= 0 && n < N);
+  value.every((n) => Number.isInteger(n) && n >= 0 && n < MAX_LOT);
 
 export function sanitizeNeeds(value: unknown): Needs {
   const v = (
@@ -114,13 +130,15 @@ export const cellKey = ([x, z]: Cell) => x + "," + z;
 export function freeCell(
   walkable: (x: number, z: number) => boolean,
   taken: Cell[] = [],
+  lotW = N,
+  lotD = N,
 ): Cell | undefined {
   const used = new Set(taken.map(cellKey));
-  const mid = N / 2 - 0.5;
+  const mid = lotW / 2 - 0.5;
   let best: Cell | undefined;
   let bestDistance = Infinity;
-  for (let z = 0; z < N; z++)
-    for (let x = 0; x < N; x++) {
+  for (let z = 0; z < lotD; z++)
+    for (let x = 0; x < lotW; x++) {
       if (!walkable(x, z) || used.has(x + "," + z)) continue;
       const distance = Math.hypot(x - mid, z - mid);
       if (distance < bestDistance) {

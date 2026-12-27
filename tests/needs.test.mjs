@@ -68,7 +68,7 @@ test("all six needs can be restored from reachable furniture", () => {
       .filter((f) => f.endsWith(".json"))
       .map((f) => JSON.parse(readFileSync("items/" + f))),
   );
-  const grid = gridFor(entries);
+  const grid = gridFor(16, 16, entries);
   for (const key of keys) {
     const item = entries.find((o) =>
       o.data.interactions.some((a) => effect(a, key) > 0),

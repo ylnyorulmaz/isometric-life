@@ -7,12 +7,25 @@ export const overlaps = (a: Rect, b: Rect) =>
 export function fits(
   rect: Rect,
   others: Rect[],
-  options: { ignore?: Rect; blocked?: Iterable<Rect> } = {},
+  options: {
+    ignore?: Rect;
+    blocked?: Iterable<Rect>;
+    lotW?: number;
+    lotD?: number;
+    walls?: Set<string>;
+  } = {},
 ) {
   const { x, z, w, d } = rect;
+  const lotW = options.lotW ?? N;
+  const lotD = options.lotD ?? N;
   if (!Number.isInteger(x + z + w + d) || w < 1 || d < 1) return false;
-  if (x < 0 || z < 0 || x + w > N || z + d > N) return false;
+  if (x < 0 || z < 0 || x + w > lotW || z + d > lotD) return false;
   if (x === 0 && z === 0) return false;
+  if (options.walls) {
+    for (let a = x; a < x + w; a++)
+      for (let b = z; b < z + d; b++)
+        if (options.walls.has(a + "," + b)) return false;
+  }
   for (const block of options.blocked ?? []) {
     if (overlaps(rect, block)) return false;
   }
