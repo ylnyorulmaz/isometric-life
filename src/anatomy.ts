@@ -116,6 +116,37 @@ const matte = new THREE.MeshStandardMaterial({
   roughness: 0.86,
 });
 
+// The face stays in one draw call. Relative blend shapes affect only the
+// mouth and eyebrows, so all hair and skin variants use the same expressions.
+function faceTargets(
+  geometry: THREE.BufferGeometry,
+  ranges: { start: number; end: number; name: string }[],
+) {
+  const pos = geometry.getAttribute("position");
+  const frown = new Float32Array(pos.count * 3),
+    speech = new Float32Array(pos.count * 3),
+    brows = new Float32Array(pos.count * 3);
+  for (const { start, end, name } of ranges)
+    for (let i = start; i < end; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i);
+      const j = i * 3 + 1;
+      if (name === "brow") {
+        // Positive values pinch the inner ends downward, negative values lift them.
+        brows[j] = (Math.abs(x) - 0.106) * 0.55 - 0.012;
+      } else if (name === "mouth") {
+        const middle = Math.max(0, 1 - (x / 0.062) ** 2);
+        frown[j] = 0.043 * middle - 0.026;
+        speech[j] = (y + 0.15 + 0.0195 * middle) * 2.3 - 0.006;
+        speech[i * 3 + 2] = 0.009;
+      }
+    }
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [frown, speech, brows].map(
+    (data) => new THREE.BufferAttribute(data, 3),
+  );
+}
+
 // Bake rigid details into one draw per joint. Never combine moving joints or props.
 function batch(part: THREE.Group, owned: THREE.BufferGeometry[]) {
   const meshes = part.children.filter(
@@ -128,6 +159,7 @@ function batch(part: THREE.Group, owned: THREE.BufferGeometry[]) {
   const positions: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
+  const ranges: { start: number; end: number; name: string }[] = [];
   const v = new THREE.Vector3();
   for (const mesh of meshes) {
     mesh.updateMatrix();
@@ -140,6 +172,8 @@ function batch(part: THREE.Group, owned: THREE.BufferGeometry[]) {
       const c = mesh.material.color;
       colors.push(c.r, c.g, c.b);
     }
+    if (mesh.name)
+      ranges.push({ name: mesh.name, start: offset, end: offset + p.count });
     for (let i = 0; i < index.count; i++) indices.push(index.getX(i) + offset);
     part.remove(mesh);
   }
@@ -148,12 +182,16 @@ function batch(part: THREE.Group, owned: THREE.BufferGeometry[]) {
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  if (ranges.length) faceTargets(geo, ranges);
   owned.push(geo);
   const baked = new THREE.Mesh(geo, matte);
   baked.castShadow = baked.receiveShadow = true;
   part.add(baked);
+  return baked;
 }
 export const HIP = 0.92;
+export const THIGH_LENGTH = 0.447,
+  SHIN_LENGTH = 0.377;
 export const phoneAnchor = new THREE.Vector3(0.348, 1.784, 0.057);
 export function anatomy(body: THREE.Group, look: Look) {
   const skin = colorOf(skinTones, look.skin),
@@ -161,6 +199,7 @@ export function anatomy(body: THREE.Group, look: Look) {
     outfit = outfitOf(look.outfit);
   const legs: THREE.Group[] = [],
     knees: THREE.Group[] = [],
+    ankles: THREE.Group[] = [],
     arms: THREE.Group[] = [],
     elbows: THREE.Group[] = [];
   const owned: THREE.BufferGeometry[] = [];
@@ -169,6 +208,8 @@ export function anatomy(body: THREE.Group, look: Look) {
   const height =
     look.height === "kisa" ? 0.93 : look.height === "uzun" ? 1.07 : 1;
   body.scale.y = height;
+  const spine = group(body, 0, HIP, 0);
+  const upper = group(spine, 0, -HIP, 0);
   const trim = shade(outfit.top, 0.62);
   const oval = (
     parent: THREE.Group,
@@ -188,7 +229,7 @@ export function anatomy(body: THREE.Group, look: Look) {
     d = w,
   ) => shape(parent, g, c, 0, 0, 0, w, 1, d);
   oval(
-    body,
+    upper,
     outfit.legs,
     0,
     0.927,
@@ -197,16 +238,19 @@ export function anatomy(body: THREE.Group, look: Look) {
     0.135,
     0.169 * width,
   );
-  piece(body, torso, outfit.top, width);
-  piece(body, hem, trim, width);
-  oval(body, skin, 0, 1.598, 0, 0.095, 0.16, 0.09);
-  oval(body, trim, 0, 1.536, 0, 0.158, 0.037, 0.126);
-  oval(body, skin, 0, 1.557, 0, 0.119, 0.03, 0.102);
+  piece(upper, torso, outfit.top, width);
+  piece(upper, hem, trim, width);
+  oval(upper, skin, 0, 1.598, 0, 0.095, 0.16, 0.09);
+  oval(upper, trim, 0, 1.536, 0, 0.158, 0.037, 0.126);
+  oval(upper, skin, 0, 1.557, 0, 0.119, 0.03, 0.102);
   // The waist and sleeve widths vary independently of head and hand size.
   for (const s of [-1, 1]) {
     const leg = group(body, s * 0.126 * width, HIP, 0),
-      knee = group(leg, 0, -0.447, 0);
-    const arm = group(body, s * 0.277 * width, 1.43, 0),
+      knee = group(leg, 0, -THIGH_LENGTH, 0);
+    const ankle = group(knee, 0, -SHIN_LENGTH, 0);
+    const foot = group(ankle, 0, SHIN_LENGTH, 0);
+    ankles.push(ankle);
+    const arm = group(upper, s * 0.277 * width, 1.43, 0),
       elbow = group(arm, 0, -0.349, 0);
     legs.push(leg);
     knees.push(knee);
@@ -214,9 +258,10 @@ export function anatomy(body: THREE.Group, look: Look) {
     elbows.push(elbow);
     piece(leg, thigh, outfit.legs, width);
     piece(knee, calf, outfit.legs, width);
-    piece(knee, shoe, cream);
-    piece(knee, sole, 0xa87551);
-    oval(knee, trim, 0, -0.386, 0.165, 0.084, 0.016, 0.026);
+    piece(foot, shoe, cream);
+    piece(foot, sole, 0xa87551);
+    oval(foot, trim, 0, -0.386, 0.165, 0.084, 0.016, 0.026);
+    batch(foot, owned);
     piece(arm, sleeve, outfit.sleeve, width);
     oval(arm, trim, 0, -0.232, 0, 0.097 * width, 0.024, 0.102 * width);
     oval(arm, skin, 0, -0.277, 0, 0.076 * width, 0.137, 0.079 * width);
@@ -238,7 +283,7 @@ export function anatomy(body: THREE.Group, look: Look) {
     oval(elbow, skin, 0, -0.347, 0.018, 0.063, 0.096, 0.075);
     oval(elbow, skin, -s * 0.044, -0.324, 0.072, 0.031, 0.054, 0.031);
   }
-  const head = group(body, 0, 1.86, 0.01);
+  const head = group(upper, 0, 1.86, 0.01);
   piece(head, face, skin);
   const eyes: THREE.Group[] = [];
   const rose = new THREE.Color(skin)
@@ -263,13 +308,14 @@ export function anatomy(body: THREE.Group, look: Look) {
       0.013,
       0.012,
     );
+    brow.name = "brow";
     brow.rotation.y = 0.36 * s;
     brow.rotation.z = -s * 0.09;
     oval(head, rose, s * 0.16, -0.093, 0.208, 0.044, 0.021, 0.011).rotation.y =
       s * 0.63;
   }
   oval(head, shade(skin, 0.87), 0, -0.079, 0.255, 0.033, 0.033, 0.036);
-  shape(head, smile, 0x813e37, 0, -0.15, 0.243, 1, 1, 1);
+  shape(head, smile, 0x813e37, 0, -0.15, 0.243, 1, 1, 1).name = "mouth";
   // Sculpt a swept hairline, a layered crown and a separate nape.
   ball(head, hair, 0, 0.1, -0.069, 0.311, 0.264, 0.273);
   oval(head, hair, 0, -0.028, -0.143, 0.282, 0.223, 0.167);
@@ -356,17 +402,13 @@ export function anatomy(body: THREE.Group, look: Look) {
       ).rotation.z = -0.72;
     }
   }
-  for (const joint of [
-    body,
-    head,
-    ...eyes,
-    ...legs,
-    ...knees,
-    ...arms,
-    ...elbows,
-  ])
+  const expression = batch(head, owned)!.morphTargetInfluences!;
+  for (const joint of [upper, ...eyes, ...legs, ...knees, ...arms, ...elbows])
     batch(joint, owned);
   return {
+    expression,
+    spine,
+    ankles,
     legs,
     knees,
     arms,

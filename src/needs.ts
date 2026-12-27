@@ -36,10 +36,14 @@ export function apply(state: Needs, a: Effects) {
   for (const k of keys)
     state[k] = Math.min(100, Math.max(0, state[k] + effect(a, k)));
 }
-export function mood(state: Needs) {
+export function moodScore(state: Needs) {
   const lowest = keys.reduce((a, b) => (state[a] <= state[b] ? a : b));
   const mean = keys.reduce((sum, k) => sum + state[k], 0) / keys.length;
   const score = Math.round(0.65 * mean + 0.35 * state[lowest]);
+  return { score, lowest };
+}
+export function mood(state: Needs) {
+  const { score, lowest } = moodScore(state);
   const label =
     state[lowest] <= 10
       ? "Çok kötü"
