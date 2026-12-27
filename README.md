@@ -34,7 +34,7 @@ Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run build`. Refresh in
 
 - src/catalog.ts and items/ define content, validation and initial placement.
 - src/models.ts, src/items.ts and src/shapes.ts create and load objects.
-- src/room.ts, src/actor.ts and src/poses.ts build the room and character; src/look.ts defines the appearance options.
+- src/worldscene.ts, src/actor.ts and src/poses.ts build the lot and character; src/look.ts defines the appearance options.
 - src/navigation.ts handles movement planning and layout changes.
 - src/camera.ts handles camera and pointer gestures.
 - src/store.ts and src/state.ts handle IndexedDB persistence and saved-state validation.

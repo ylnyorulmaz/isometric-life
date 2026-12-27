@@ -20,13 +20,12 @@ test("interior wall edges block movement", () => {
   const ctx = { lotW: 16, lotD: 16, structure };
   assert.ok(!canCross([5, 5], [6, 5], 16, 16, structure));
   assert.ok(canCross([5, 5], [5, 6], 16, 16, structure));
-  const direct = pathTo(grid, [5, 5], [6, 5]);
-  const walled = pathTo(grid, [5, 5], [6, 5], ctx);
-  assert.deepEqual(direct, [
+  assert.ok(!canCross([5, 5], [6, 5], 16, 16, structure));
+  assert.deepEqual(pathTo(grid, [5, 5], [6, 5]), [
     [5, 5],
     [6, 5],
   ]);
-  assert.ok(walled.length > direct.length);
+  assert.ok(pathTo(grid, [5, 5], [6, 5], ctx).length > 2);
 });
 test("shuffle protects both ends of a step", () => {
   const step = [

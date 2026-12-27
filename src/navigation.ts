@@ -30,41 +30,11 @@ function neighbors(cell: Cell, ctx: PathContext): Cell[] {
     [x, z + 1],
     [x, z - 1],
   ];
-  const diagonals: [Cell, Cell, Cell][] = [
-    [
-      [x + 1, z],
-      [x, z + 1],
-      [x + 1, z + 1],
-    ],
-    [
-      [x - 1, z],
-      [x, z + 1],
-      [x - 1, z + 1],
-    ],
-    [
-      [x + 1, z],
-      [x, z - 1],
-      [x + 1, z - 1],
-    ],
-    [
-      [x - 1, z],
-      [x, z - 1],
-      [x - 1, z - 1],
-    ],
-  ];
   const { lotW, lotD } = ctx;
   for (const [nx, nz] of cardinals) {
     if (nx < 0 || nz < 0 || nx >= lotW || nz >= lotD) continue;
     if (!canCross(cell, [nx, nz], lotW, lotD, ctx.structure)) continue;
     next.push([nx, nz]);
-  }
-  for (const [a, b, target] of diagonals) {
-    const [tx, tz] = target;
-    if (tx < 0 || tz < 0 || tx >= lotW || tz >= lotD) continue;
-    if (!canCross(cell, a, lotW, lotD, ctx.structure)) continue;
-    if (!canCross(cell, b, lotW, lotD, ctx.structure)) continue;
-    if (!canCross(a, target, lotW, lotD, ctx.structure)) continue;
-    next.push(target);
   }
   return next;
 }
