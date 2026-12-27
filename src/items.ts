@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { box, group } from "./shapes";
-import { builders, type Parts } from "./models";
-import { layout, type Definition } from "./catalog";
+import { box, group } from "./shapes.ts";
+import { builders, type Parts } from "./models.ts";
+import { layout, type Definition } from "./catalog.ts";
 import type { FurnitureInstance } from "./world.ts";
 import { footprint } from "./world.ts";
-export type { Cell, Rect } from "./catalog";
+export type { Cell, Rect } from "./catalog.ts";
 declare const CATALOG: Definition[];
 declare const ASSETS: Record<string, string>;
 
@@ -32,6 +32,8 @@ async function spawn(
   rot: 0 | 1,
 ): Promise<Item> {
   const model = group(scene, x + w / 2, 0, z + d / 2);
+  const [width, depth] = data.size;
+  model.rotation.y = (rot * Math.PI) / 2;
   const key = data.model ?? "box";
   let parts: Parts = {};
   if (key.endsWith(".glb")) {
@@ -39,7 +41,8 @@ async function spawn(
     const bounds = new THREE.Box3().setFromObject(mesh);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const factor = 0.96 * Math.min(w / size.x, d / size.z, 3.5 / size.y);
+    const factor =
+      0.96 * Math.min(width / size.x, depth / size.z, 3.5 / size.y);
     const pivot = group(model);
     pivot.add(mesh);
     pivot.scale.setScalar(factor);
@@ -56,11 +59,11 @@ async function spawn(
       0,
       0.55,
       0,
-      w * 0.94,
+      width * 0.94,
       1.1,
-      d * 0.94,
+      depth * 0.94,
     );
-  } else parts = builders[key as keyof typeof builders](model);
+  } else parts = builders[key as keyof typeof builders](group(model));
   return { data, x, z, w, d, uid, rot, model, parts };
 }
 
@@ -70,18 +73,8 @@ export async function loadItems(
   instances: FurnitureInstance[],
 ): Promise<Item[]> {
   const defs = new Map(catalog.map((d) => [d.id, d]));
-  const list: FurnitureInstance[] =
-    instances.length > 0
-      ? instances
-      : layout(catalog).map((entry) => ({
-          uid: entry.data.id,
-          defId: entry.data.id,
-          x: entry.x,
-          z: entry.z,
-          rot: 0 as const,
-        }));
   return Promise.all(
-    list.map(async (inst) => {
+    instances.map(async (inst) => {
       const data = defs.get(inst.defId);
       if (!data) throw Error("Unknown item " + inst.defId);
       const [w, d] = footprint(data, inst.rot);
@@ -95,7 +88,17 @@ export function removeItem(scene: THREE.Scene, item: Item) {
 }
 
 export async function furnish(scene: THREE.Scene): Promise<Item[]> {
-  return loadItems(scene, CATALOG, []);
+  return loadItems(
+    scene,
+    CATALOG,
+    layout(CATALOG).map(({ data, x, z }) => ({
+      uid: data.id,
+      defId: data.id,
+      x,
+      z,
+      rot: 0,
+    })),
+  );
 }
 
 export async function addItem(

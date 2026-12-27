@@ -70,3 +70,11 @@ export function daylight(clock: number) {
     night: Math.min(1, Math.max(0, (0.3 - height) / 0.6)),
   };
 }
+export function activeRate(
+  speed: Speed,
+  paused: boolean,
+  building: boolean,
+  hidden: boolean,
+) {
+  return paused || building || hidden ? 0 : speed;
+}

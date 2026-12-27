@@ -3,7 +3,7 @@ import type { character } from "./actor.ts";
 import type { Animation, Rect } from "./catalog.ts";
 import type { Parts } from "./models.ts";
 type Rig = ReturnType<typeof character>;
-type Item = Rect & { data: { model?: string }; parts?: Parts };
+type Item = Rect & { rot?: 0 | 1; data: { model?: string }; parts?: Parts };
 
 const EAR = new THREE.Vector3(0.42, 1.6, 0.08);
 const point = new THREE.Vector3(),
@@ -80,9 +80,11 @@ export function pose(
 
   if (animation === "sit" || animation === "sleep") {
     const sleep = animation === "sleep";
-    angle = sleep ? Math.PI / 2 : 0;
-    x = dx + (sleep ? 1.12 : 0);
-    z = dz + (sleep ? 0.42 : item.data.model === "toilet" ? 0.27 : 0.63);
+    const side = sleep ? 1.12 : 0,
+      front = sleep ? 0.42 : item.data.model === "toilet" ? 0.27 : 0.63;
+    angle = (((sleep ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
+    x = dx + (item.rot ? front : side);
+    z = dz + (item.rot ? -side : front);
     y = sleep ? 1.4 + 0.018 * Math.sin(t * 3) : 0.5;
     if (sleep) {
       for (const eye of rig.eyes) eye.scale.y = 0.061 - 0.05 * f;

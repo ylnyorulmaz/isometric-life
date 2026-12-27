@@ -21,7 +21,11 @@ export type PathContext = {
   structure: StructureState;
 };
 
-function neighbors(cell: Cell, ctx: PathContext): Cell[] {
+function neighbors(
+  cell: Cell,
+  ctx: PathContext,
+  grid: InstanceType<typeof PF.Grid>,
+): Cell[] {
   const [x, z] = cell;
   const next: Cell[] = [];
   const cardinals: Cell[] = [
@@ -33,9 +37,24 @@ function neighbors(cell: Cell, ctx: PathContext): Cell[] {
   const { lotW, lotD } = ctx;
   for (const [nx, nz] of cardinals) {
     if (nx < 0 || nz < 0 || nx >= lotW || nz >= lotD) continue;
-    if (!canCross(cell, [nx, nz], lotW, lotD, ctx.structure)) continue;
+    if (
+      !grid.isWalkableAt(nx, nz) ||
+      !canCross(cell, [nx, nz], lotW, lotD, ctx.structure)
+    )
+      continue;
     next.push([nx, nz]);
   }
+  // A diagonal must be legal along BOTH orthogonal decompositions.
+  for (const dx of [-1, 1])
+    for (const dz of [-1, 1]) {
+      const target: Cell = [x + dx, z + dz];
+      if (!grid.isWalkableAt(...target)) continue;
+      const clear = (mid: Cell) =>
+        grid.isWalkableAt(...mid) &&
+        canCross(cell, mid, lotW, lotD, ctx.structure) &&
+        canCross(mid, target, lotW, lotD, ctx.structure);
+      if (clear([x + dx, z]) && clear([x, z + dz])) next.push(target);
+    }
   return next;
 }
 
@@ -58,7 +77,9 @@ function pathWithEdges(
   const heuristic = (c: Cell) => Math.hypot(c[0] - goal[0], c[1] - goal[1]);
   f.set(key(from), heuristic(from));
   while (open.size) {
-    let current = [...open].sort((a, b) => (f.get(a) ?? 0) - (f.get(b) ?? 0))[0];
+    let current = [...open].sort(
+      (a, b) => (f.get(a) ?? 0) - (f.get(b) ?? 0),
+    )[0];
     if (current === key(goal)) {
       const path: Cell[] = [];
       let cur: string | undefined = current;
@@ -70,9 +91,11 @@ function pathWithEdges(
     }
     open.delete(current);
     const cell = parse(current);
-    for (const n of neighbors(cell, ctx)) {
+    for (const n of neighbors(cell, ctx, grid)) {
       const nk = key(n);
-      const tentative = (g.get(current) ?? Infinity) + 1;
+      const tentative =
+        (g.get(current) ?? Infinity) +
+        (cell[0] !== n[0] && cell[1] !== n[1] ? Math.SQRT2 : 1);
       if (tentative >= (g.get(nk) ?? Infinity)) continue;
       came.set(nk, current);
       g.set(nk, tentative);
@@ -131,3 +154,42 @@ export function shuffleLayout(
 }
 
 export { N };
+
+// Rotate both the model front and the fridge hinge. Never reach through a wall.
+export function approachCells(
+  item: Rect & { rot: 0 | 1; data: { model?: string } },
+  from: Cell,
+  ctx: PathContext,
+) {
+  const { x, z, w, d, rot } = item;
+  const edges: Cell[] = [];
+  function add(outside: Cell, inside: Cell) {
+    if (canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure))
+      edges.push(outside);
+  }
+  for (let a = x; a < x + w; a++) {
+    add([a, z - 1], [a, z]);
+    add([a, z + d], [a, z + d - 1]);
+  }
+  for (let b = z; b < z + d; b++) {
+    add([x - 1, b], [x, b]);
+    add([x + w, b], [x + w - 1, b]);
+  }
+  function rank([a, b]: Cell) {
+    const fridge = item.data.model === "fridge";
+    const front = fridge
+      ? rot
+        ? b === z - 1
+        : a === x + w
+      : rot
+        ? a === x + w
+        : b === z + d;
+    const hinge = fridge && (rot ? a === x : b === z);
+    return (
+      Math.hypot(a - from[0], b - from[1]) +
+      (front ? 0 : 100) +
+      (hinge ? 50 : 0)
+    );
+  }
+  return edges.sort((a, b) => rank(a) - rank(b));
+}
