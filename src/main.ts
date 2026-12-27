@@ -1,3 +1,5 @@
+import { balanced, walkPace, type Personality } from "./personality";
+import { canCross } from "./structure";
 import { houseCat } from "./cat";
 import { gingerCat } from "./catModel";
 import { stepSimulation, stepAction, stepMovement } from "./simulation";
@@ -433,6 +435,7 @@ async function start() {
         {
           name: "Sakin",
           look: defaultLook,
+          personality: balanced(),
           needs: initialNeeds(),
           cell: [0, 0] as Cell,
           createdAt: Date.now(),
@@ -484,6 +487,7 @@ async function start() {
       if (owner.get(items[i]) === person) owner.delete(items[i]);
   }
   // Kademeli karar: saniyede en fazla bir boşta duran karakter harekete geçer.
+  let lastPet = -Infinity;
   let cursor = 0,
     thoughtAt = 0;
   function think(now: number) {
@@ -497,10 +501,43 @@ async function start() {
       const started = tryActions(
         items,
         (item, a) =>
-          owner.has(item) ? 0 : priority(a, person.record.needs, night),
+          owner.has(item)
+            ? 0
+            : priority(
+                a,
+                person.record.needs,
+                night,
+                person.record.personality,
+              ),
         (item, i) => useItem(person, item, i),
       );
-      if (!started) person.hold = now + 1500;
+      if (!started) {
+        person.hold = now + 1500;
+        const { kind } = person.record.personality;
+        if (
+          kind >= 7 &&
+          cat.cell &&
+          !cat.walking &&
+          now - lastPet >= 30000 &&
+          canCross(
+            person.record.cell,
+            cat.cell,
+            worldState.lotW,
+            worldState.lotD,
+            worldState.structure,
+          )
+        ) {
+          const pos = person.rig.actor.position;
+          person.rig.actor.rotation.y = Math.atan2(
+            cat.pose.x - pos.x,
+            cat.pose.z - pos.z,
+          );
+          cat.pet();
+          lastPet = now;
+          dirty = true;
+          notice(person.record.name + " Tarçın’ı sevdi.");
+        }
+      }
       return;
     }
   }
@@ -834,7 +871,15 @@ async function start() {
 
     const action = pending.item.data.interactions[pending.index];
     const mine = person === selected;
-    if (!stepAction(person.record.needs, action, pending, dt)) {
+    if (
+      !stepAction(
+        person.record.needs,
+        action,
+        pending,
+        dt,
+        person.record.personality,
+      )
+    ) {
       const value = action.duration - pending.remaining;
       if (mine) {
         progress.hidden = false;
@@ -917,7 +962,12 @@ async function start() {
         else person.route = path.slice(1);
         return;
       }
-      const move = stepMovement(actor.position, actor.rotation.y, [x, z], dt);
+      const move = stepMovement(
+        actor.position,
+        actor.rotation.y,
+        [x, z],
+        dt * walkPace(person.record.personality),
+      );
       actor.position.set(move.x, 0.05, move.z);
       actor.rotation.y = move.heading;
       if (move.arrived) person.record.cell = route.shift()!;
@@ -930,7 +980,7 @@ async function start() {
     body.position.y = Math.abs(swing) * 0.11;
   }
 
-  function createPerson(name: string, look: Look) {
+  function createPerson(name: string, look: Look, personality: Personality) {
     const reserved = people.flatMap((p) =>
       [p.record.cell, p.route.at(-1)].filter((cell): cell is Cell => !!cell),
     );
@@ -948,6 +998,7 @@ async function start() {
     const record: CharacterRecord = {
       name: sanitizeName(name, "Sakin " + (people.length + 1)),
       look: normalizeLook(look),
+      personality,
       needs: initialNeeds(),
       cell,
       createdAt: Date.now(),
@@ -1024,6 +1075,15 @@ async function start() {
       persistent: store.persistent,
     }),
     create: () => creator.open(),
+    edit: () => {
+      const record = selected?.record;
+      if (record)
+        creator.edit(record.name, record.personality, (p) => {
+          record.personality = p;
+          saveSoon();
+          notice(record.name + " · Kişilik güncellendi");
+        });
+    },
     remove: removeSelected,
     reset: () => void newGame(),
   });

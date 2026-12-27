@@ -1,4 +1,5 @@
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
+import { normalizePersonality, type Personality } from "./personality.ts";
 import { MAX_LOT, N, type Cell, type Rect } from "./catalog.ts";
 import { fits } from "./placement.ts";
 import { initialNeeds, keys, MAX_AWAY_SECONDS, type Needs } from "./needs.ts";
@@ -12,6 +13,7 @@ export type CharacterRecord = {
   name: string;
   look: Look;
   needs: Needs;
+  personality: Personality;
   cell: Cell;
   createdAt: number;
 };
@@ -94,6 +96,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     id: typeof v.id === "number" && Number.isInteger(v.id) ? v.id : undefined,
     name: sanitizeName(v.name, "Sakin " + (index + 1)),
     look: normalizeLook(v.look),
+    personality: normalizePersonality(v.personality),
     needs: sanitizeNeeds(v.needs),
     cell: isCell(v.cell) ? v.cell : [0, 0],
     createdAt:

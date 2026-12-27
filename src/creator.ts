@@ -1,4 +1,6 @@
 // Yeni karakter oluşturucu: canlı önizleme, isim ve görünüm seçenekleri.
+import { personalityEditor } from "./personalityEditor.ts";
+import type { Personality } from "./personality.ts";
 import * as THREE from "three";
 import { character } from "./actor.ts";
 import {
@@ -26,7 +28,11 @@ const initialLook = (): Look => ({
 function createPreview(canvas: HTMLCanvasElement): Preview {
   const width = 220,
     height = 260;
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+  });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(width, height, false);
   const scene = new THREE.Scene();
@@ -66,13 +72,17 @@ function createPreview(canvas: HTMLCanvasElement): Preview {
 
 export function openCreator(options: {
   suggestName: () => string;
-  save: (name: string, look: Look) => void;
+  save: (name: string, look: Look, personality: Personality) => void;
 }) {
   const dialog = document.querySelector<HTMLDialogElement>("#creator")!;
   const form = document.querySelector<HTMLFormElement>("#creator-form")!;
   const input = document.querySelector<HTMLInputElement>("#c-name")!;
   const canvas = document.querySelector<HTMLCanvasElement>("#preview")!;
   const cancel = document.querySelector<HTMLButtonElement>("#creator-cancel")!;
+  const editor = personalityEditor();
+  const title = document.querySelector<HTMLElement>("#creator-title")!;
+  const save = document.querySelector<HTMLButtonElement>("#creator-save")!;
+  let onEdit: ((p: Personality) => void) | undefined;
   let look = initialLook();
   let preview: Preview | undefined;
   try {
@@ -145,13 +155,28 @@ export function openCreator(options: {
 
   form.onsubmit = (event) => {
     event.preventDefault();
+    const p = editor.read();
+    if (!p) return;
     dialog.close();
-    options.save(input.value, look);
+    if (onEdit) onEdit(p);
+    else options.save(input.value, look, p);
   };
   cancel.onclick = () => dialog.close();
 
   return {
+    edit(name: string, p: Personality, commit: (p: Personality) => void) {
+      onEdit = commit;
+      title.textContent = name + " · Kişilik";
+      save.textContent = "Kaydet";
+      editor.begin(p);
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    },
     open() {
+      onEdit = undefined;
+      title.textContent = "Yeni karakter";
+      save.textContent = "Kaydet ve ekle";
+      editor.begin();
       look = initialLook();
       input.value = "";
       input.placeholder = options.suggestName();

@@ -1,3 +1,8 @@
+import {
+  personalDecay,
+  socialEffects,
+  type Personality,
+} from "./personality.ts";
 import { apply, decay, type Needs } from "./needs.ts";
 import { activeRate, advance, MINUTES_PER_DAY, type Speed } from "./time.ts";
 import {
@@ -17,7 +22,7 @@ type Tick = {
   calendarStart: string;
 };
 type Resident = {
-  record: { needs: Needs };
+  record: { needs: Needs; personality?: Personality };
   route: Cell[];
   pending?: { index: number; item: { data: { interactions: Action[] } } };
 };
@@ -41,7 +46,12 @@ export function stepSimulation(t: Tick, people: Resident[]) {
       Math.floor(t.clock / MINUTES_PER_DAY),
     );
     const mods = seasonDecayModifiers(seasonForIsoDate(date));
-    for (const person of people) decay(person.record.needs, dt, mods);
+    for (const person of people)
+      decay(
+        person.record.needs,
+        dt,
+        personalDecay(mods, person.record.personality),
+      );
   }
   return {
     clock: advance(t.clock, seconds, rate, sleeping),
@@ -55,11 +65,12 @@ export function stepAction(
   action: Action,
   pending: { remaining: number },
   dt: number,
+  personality?: Personality,
 ) {
   if (pending.remaining <= 0 || dt <= 0) return false;
   pending.remaining = Math.max(0, pending.remaining - dt);
   if (pending.remaining > 0) return false;
-  apply(needs, action);
+  apply(needs, socialEffects(action, personality));
   return true;
 }
 export function stepMovement(
