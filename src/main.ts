@@ -777,6 +777,9 @@ async function start() {
     }
     requestAnimationFrame(frame);
   }
+  // Yeni arayüz parçaları yalnızca güncel paket çalışınca görünür.
+  document.querySelector<HTMLElement>("#menu-button")!.hidden = false;
+  document.querySelector<HTMLElement>("#time")!.hidden = false;
   syncSpeed();
   showClock();
   frame(last);
