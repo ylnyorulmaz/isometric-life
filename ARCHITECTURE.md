@@ -20,3 +20,9 @@ Only the resulting state is persisted. store.ts uses Dexie and IndexedDB. state.
 build.mjs validates items against [the schema](schemas/item.schema.json), then checks IDs, placement, model names and GLB resources. It embeds the catalog and models in avlu.js. Run `npm ci`, `npm test` and `npm run build`. Commit avlu.js alongside source changes.
 
 Run `node --test tests/simulation.test.mjs` without a browser. The simulation module must remain independent of the DOM and Three.js. Scene tests construct geometry without a GPU. Check actual pointer input, shadows and mobile layout separately in a browser.
+
+## Resident animation
+
+`anatomy.ts` builds the joints and facial morph targets. Each resident has a transient clock and stride phase in `motion.ts`. Advance the phase with actual distance travelled, including partial steps. The two-link leg solver holds the supporting sole level during straight, steady walking. Idle gestures read needs and personality without changing them.
+
+Furniture and social actions take over the rig through `poses.ts` and `socialPose.ts`. Clear joint offsets, expressions and props in `resetPose` when an action ends or is interrupted. Keep navigation coordinates and animation offsets separate.

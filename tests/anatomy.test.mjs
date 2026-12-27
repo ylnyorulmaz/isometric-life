@@ -42,7 +42,16 @@ test("all 27 silhouette combinations are grounded, seat consistently and use bou
           assert.notEqual(m.geometry.type, "BoxGeometry");
           bounds.expandByObject(m, true);
         });
-        assert.ok(count <= 12, "static details should stay batched");
+        // The two independent ankle joints each own one shoe batch.
+        assert.equal(rig.ankles.length, 2);
+        for (const ankle of rig.ankles) {
+          let draws = 0;
+          ankle.traverseVisible((child) => {
+            if (child.isMesh) draws++;
+          });
+          assert.equal(draws, 1);
+        }
+        assert.ok(count <= 14, "static details should stay batched");
         assert.ok(bounds.min.y >= 0 && bounds.min.y < 0.05);
         assert.ok(bounds.max.y > 1.99 && bounds.max.y < 2.66);
         assert.ok(bounds.max.x - bounds.min.x < 1);

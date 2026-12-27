@@ -1,3 +1,4 @@
+import { motionState, locomotion } from "./motion";
 import { socialBubble } from "./socialBubble";
 import {
   advanceSocial,
@@ -85,7 +86,7 @@ type Person = {
   route: Cell[];
   pending?: { item: Item; index: number; remaining: number };
   pair?: Pair;
-  phase: number;
+  motion: ReturnType<typeof motionState>;
   // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
   hold: number;
 };
@@ -426,7 +427,14 @@ async function start() {
     rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
     const tag = nameTag(record.name);
     rig.actor.add(tag.sprite);
-    return { record, rig, tag, route: [], phase: 0, hold: 0 };
+    return {
+      record,
+      rig,
+      tag,
+      route: [],
+      motion: motionState(people.length + 1),
+      hold: 0,
+    };
   }
   function refreshUi() {
     const person = selected;
@@ -458,7 +466,7 @@ async function start() {
 
   const cat = houseCat(),
     tabby = gingerCat(scene);
-  let lastCatFrame = 0;
+
   function settleCat(cell: unknown = cat.cell) {
     cat.reset(cell, grid, pathCtx(), people);
     tabby.root.visible = !!cat.cell && !building;
@@ -1107,7 +1115,7 @@ async function start() {
     notice("Mobilyalar taşındı.");
   };
   function walk(person: Person, dt: number) {
-    const { actor, body, legs, arms, knees, elbows } = person.rig;
+    const { actor } = person.rig;
     const route = person.route;
     if (route.length) {
       const [x, z] = route[0];
@@ -1129,7 +1137,7 @@ async function start() {
         );
         if (!path.length) halt(person, "Yol kapandı.");
         else person.route = path.slice(1);
-        return;
+        return 0;
       }
       const move = stepMovement(
         actor.position,
@@ -1140,18 +1148,10 @@ async function start() {
       actor.position.set(move.x, 0.05, move.z);
       actor.rotation.y = move.heading;
       if (move.arrived) person.record.cell = route.shift()!;
-      person.phase += move.step * 4.2;
       dirty = true;
+      return move.step;
     }
-    const swing = person.route.length ? Math.sin(person.phase) * 0.55 : 0;
-    for (let i = 0; i < 2; i++) {
-      const stride = i ? -swing : swing;
-      legs[i].rotation.x = stride;
-      knees[i].rotation.x = Math.max(0, stride) * 0.66;
-      arms[i].rotation.x = -stride * 0.73;
-      elbows[i].rotation.x = -Math.abs(stride) * 0.38;
-    }
-    body.position.y = -0.84 * (1 - Math.cos(swing)) * person.rig.height;
+    return 0;
   }
 
   function createPerson(name: string, look: Look, personality: Personality) {
@@ -1379,7 +1379,8 @@ async function start() {
   setInterval(() => {
     if (!document.hidden) void flush();
   }, 3000);
-  let elapsed = 0;
+  let elapsed = 0,
+    lastIdleFrame = 0;
   function frame(now: number) {
     if (document.hidden) {
       last = now;
@@ -1408,8 +1409,31 @@ async function start() {
     if (tick.dt) {
       activeMs += seconds * 1000;
       think(activeMs);
+      // Idle characters share one redraw cadence. Walking and ongoing
+      // interactions still update on every frame.
+      if (now - lastIdleFrame >= 100) {
+        lastIdleFrame = now;
+        dirty = true;
+      }
       for (const person of people) {
-        walk(person, tick.movementDt);
+        const step = walk(person, tick.movementDt);
+        if (
+          person.route.length ||
+          (!person.pending && !person.pair) ||
+          person.pair?.a.route.length ||
+          person.pair?.b.route.length
+        ) {
+          const motion = person.motion;
+          if (motion.weight > 0) dirty = true;
+          locomotion(
+            person.rig,
+            motion,
+            person.record.needs,
+            person.record.personality,
+            step,
+            tick.movementDt,
+          );
+        } else person.motion.weight = 0;
         if (!person.route.length) interact(person, tick.dt);
       }
       // One shared clock per pair, after both walks have advanced.
@@ -1417,10 +1441,7 @@ async function start() {
         if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
       cat.update(tick.movementDt, grid, pathCtx(), people);
       // Cap idle animation cost on mobile while keeping walking smooth.
-      if (cat.cell && (cat.walking || now - lastCatFrame >= 100)) {
-        dirty = true;
-        lastCatFrame = now;
-      }
+      if (cat.walking) dirty = true;
     }
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
