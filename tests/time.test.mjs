@@ -4,6 +4,7 @@ import {
   advance,
   daylight,
   formatClock,
+  isNight,
   MINUTES_PER_DAY,
   sanitizeClock,
   sanitizeSpeed,
@@ -62,6 +63,15 @@ test("the sun rises at six, peaks at one and sets at twenty", () => {
   assert.ok(daylight(7 * 60).sun > 0 && daylight(7 * 60).night > 0);
   assert.ok(daylight(19 * 60).sun > 0 && daylight(19 * 60).night > 0);
   assert.equal(daylight(22 * 60).night, 1);
+});
+
+test("night runs from 22:00 to 06:00", () => {
+  assert.equal(isNight(22 * 60), true);
+  assert.equal(isNight(23 * 60 + 30), true);
+  assert.equal(isNight(3 * 60), true);
+  assert.equal(isNight(6 * 60), false);
+  assert.equal(isNight(13 * 60), false);
+  assert.equal(isNight(21 * 60 + 59), false);
 });
 
 test("damaged saved time falls back to a sane start", () => {

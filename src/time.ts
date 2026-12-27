@@ -17,6 +17,13 @@ export const WEEKDAYS = [
   "Pazar",
 ];
 
+// Gece yatma saatleri: 22:00 ile 06:00 arası.
+export const isNight = (clock: number) => {
+  const hours =
+    (((clock % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY) / 60;
+  return hours >= 22 || hours < 6;
+};
+
 export const sanitizeClock = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
     ? value
