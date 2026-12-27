@@ -58,7 +58,11 @@ export const outfits: Outfit[] = [
   },
 ];
 
+export const heights = { kisa: "Kısa", orta: "Orta", uzun: "Uzun" };
+export const frames = { ince: "İnce", orta: "Orta", genis: "Geniş" };
 export type Look = {
+  height?: keyof typeof heights;
+  frame?: keyof typeof frames;
   hair: HairStyle;
   hairColor: string;
   skin: string;
@@ -83,6 +87,12 @@ export function normalizeLook(value: unknown): Look {
     typeof value === "object" && value !== null ? value : {}
   ) as Record<string, unknown>;
   return {
+    ...(typeof v.height === "string" && Object.hasOwn(heights, v.height)
+      ? { height: v.height as keyof typeof heights }
+      : {}),
+    ...(typeof v.frame === "string" && Object.hasOwn(frames, v.frame)
+      ? { frame: v.frame as keyof typeof frames }
+      : {}),
     hair: isHair(v.hair) ? v.hair : defaultLook.hair,
     hairColor: has(hairColors, v.hairColor)
       ? (v.hairColor as string)

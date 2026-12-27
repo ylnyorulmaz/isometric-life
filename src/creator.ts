@@ -4,6 +4,8 @@ import type { Personality } from "./personality.ts";
 import * as THREE from "three";
 import { character } from "./actor.ts";
 import {
+  heights,
+  frames,
   hairColors,
   hairStyles,
   outfits,
@@ -47,7 +49,7 @@ function createPreview(canvas: HTMLCanvasElement): Preview {
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.01;
   scene.add(floor);
-  const half = 1.55,
+  const half = 1.51,
     camera = new THREE.OrthographicCamera(
       (-half * width) / height,
       (half * width) / height,
@@ -57,14 +59,17 @@ function createPreview(canvas: HTMLCanvasElement): Preview {
       60,
     );
   camera.position.set(4.2, 4.4, 9);
-  camera.lookAt(0, 1.15, 0);
+  camera.lookAt(0, 1.23, 0);
   let rig: ReturnType<typeof character> | undefined;
   return {
     show(look: Look) {
-      if (rig) scene.remove(rig.actor);
+      if (rig) {
+        scene.remove(rig.actor);
+        rig.dispose();
+      }
       rig = character(scene, look);
       rig.actor.position.set(0, 0.05, 0);
-      rig.actor.rotation.y = 0.5;
+      rig.actor.rotation.y = 0.12;
       renderer.render(scene, camera);
     },
   };
@@ -122,6 +127,18 @@ export function openCreator(options: {
   }
 
   const refreshers = [
+    row(
+      "#c-height",
+      Object.entries(heights).map(([id, label]) => ({ id, label })),
+      () => look.height ?? "orta",
+      (id) => (look = { ...look, height: id as Look["height"] }),
+    ),
+    row(
+      "#c-frame",
+      Object.entries(frames).map(([id, label]) => ({ id, label })),
+      () => look.frame ?? "orta",
+      (id) => (look = { ...look, frame: id as Look["frame"] }),
+    ),
     row(
       "#c-hair",
       Object.entries(hairStyles).map(([id, label]) => ({ id, label })),
@@ -182,7 +199,9 @@ export function openCreator(options: {
       input.placeholder = options.suggestName();
       dialog.showModal();
       refresh();
-      input.focus();
+      dialog.scrollTop = 0;
+      form.querySelector<HTMLElement>(".creator-options")!.scrollTop = 0;
+      input.focus({ preventScroll: true });
     },
   };
 }

@@ -55,7 +55,10 @@ test("objects move between the furniture and the character", () => {
   pose(rig, fridge, "eat", 2, 3);
   assert.ok(Math.abs(fridge.parts.door.rotation.y - 1.08) < 1e-9);
   assert.ok(rig.props.snack.visible);
-  assert.ok(world(rig.props.snack).distanceTo(food) > 0.5, "snack left the fridge");
+  assert.ok(
+    world(rig.props.snack).distanceTo(food) > 0.5,
+    "snack left the fridge",
+  );
   assert.ok(fridge.parts.food.visible, "food stays on the shelf");
   resetPose(rig, fridge);
   assert.equal(fridge.parts.door.rotation.y, 0);
@@ -66,18 +69,22 @@ test("objects move between the furniture and the character", () => {
   const cradle = world(phone.parts.handset);
   pose(rig, phone, "call", 0.5, 3);
   assert.ok(phone.parts.handset.visible);
-  assert.ok(world(rig.props.handset).distanceTo(cradle) < 0.5, "handset is lifted");
+  assert.ok(
+    world(rig.props.handset).distanceTo(cradle) < 0.5,
+    "handset is lifted",
+  );
   pose(rig, phone, "call", 2, 3);
   assert.ok(!phone.parts.handset.visible, "handset leaves the phone");
   assert.ok(rig.props.handset.visible);
   assert.ok(world(rig.props.handset).distanceTo(cradle) > 0.5);
   assert.ok(
-    rig.props.handset.position.distanceTo(new Vector3(0.42, 1.6, 0.08)) < 1e-9,
+    rig.props.handset.position.distanceTo(new Vector3(0.348, 1.784, 0.057)) <
+      1e-9,
     "handset rests at the ear",
   );
   resetPose(rig, phone);
   assert.ok(phone.parts.handset.visible);
-  assert.deepEqual(rig.props.handset.position.toArray(), [0.42, 1.6, 0.08]);
+  assert.deepEqual(rig.props.handset.position.toArray(), [0.348, 1.784, 0.057]);
   assert.deepEqual(rig.props.handset.rotation.toArray().slice(0, 3), [0, 0, 0]);
 
   const shelf = put("shelf", 8, 1, 3, 1);
@@ -87,7 +94,10 @@ test("objects move between the furniture and the character", () => {
   assert.ok(rig.props.book.visible);
   resetPose(rig, shelf);
   assert.ok(shelf.parts.book.visible);
-  assert.deepEqual(rig.props.book.rotation.toArray().slice(0, 3), [-0.55, 0, 0]);
+  assert.deepEqual(
+    rig.props.book.rotation.toArray().slice(0, 3),
+    [-0.55, 0, 0],
+  );
 });
 
 test("catalog refuses unknown animations", () => {
