@@ -27,6 +27,7 @@ export type Definition = {
   interactions: Action[];
 };
 export const N = 16;
+export const MAX_LOT = 28;
 const pair = (p: unknown): p is Cell =>
   Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
 const label = (s: unknown) => typeof s === "string" && s.trim().length > 0;

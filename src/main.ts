@@ -8,18 +8,31 @@ import {
 import { needsPanel } from "./hud";
 import * as THREE from "three";
 import { gridFor, pathTo, shuffleLayout } from "./navigation";
-import { room } from "./room";
+import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { character } from "./actor";
-import { furnish, type Item, type Cell } from "./items";
-import { N } from "./catalog";
+import { addItem, loadItems, removeItem, type Item, type Cell } from "./items";
+import { N, type Definition } from "./catalog";
 import { controls } from "./camera";
 import { defaultLook, normalizeLook, type Look } from "./look";
 import { nameTag } from "./labels";
 import { openMenu } from "./menu";
 import { openCreator } from "./creator";
-import { openDecoration } from "./decoration";
+import { openBuild, type BuildTool } from "./build";
 import { anchorAt, fits, rotated } from "./placement";
+import {
+  expandLot,
+  newParcel,
+  sanitizeWorld,
+  serializeWorld,
+  setFloor,
+  setWallColor,
+  type WorldState,
+} from "./world";
+import {
+  setOpening,
+  toggleWall,
+} from "./structure";
 import { openStore } from "./store";
 import { urgency } from "./ai";
 import {
@@ -34,19 +47,20 @@ import {
   awaySeconds,
   freeCell,
   MAX_CHARACTERS,
-  restoreLayout,
   sanitizeName,
   sanitizeRecord,
   type CharacterRecord,
   type WorldRecord,
 } from "./state";
 
+declare const CATALOG: Definition[];
+
 const hint = document.querySelector<HTMLElement>("#hint")!,
   shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
 const instruction = "Zemine tıkla · Sürükleyerek kaydır";
-const decorateHint = "Mobilyaya tıkla · Yere taşı · D ile mod";
+const buildHint = "İnşaat modu: araç seç, zemine/duvara tıkla · D";
 
 function describe(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60));
@@ -88,11 +102,26 @@ async function start() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  const walls = room(scene, N);
-  const items = await furnish(scene);
-  restoreLayout(items, saved.world?.layout);
+  const worldState = sanitizeWorld(saved.world, CATALOG);
+  const walls = worldScene(scene, worldState);
+  const items = await loadItems(scene, CATALOG, worldState.instances);
   for (const item of items) place(item);
-  let grid = gridFor(items);
+  const fitOpts = () => ({
+    lotW: worldState.lotW,
+    lotD: worldState.lotD,
+    walls: worldState.structure.walls,
+    blocked: characterBlocks(),
+  });
+  function rebuildGrid() {
+    return gridFor(
+      worldState.lotW,
+      worldState.lotD,
+      items,
+      worldState.structure.walls,
+      worldState.structure.openings,
+    );
+  }
+  let grid = rebuildGrid();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
@@ -114,8 +143,12 @@ async function start() {
     item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
   }
 
-  let decorating = false;
-  let decorateItem: Item | undefined;
+  let building = false;
+  let buildTool: BuildTool = "move";
+  let buildItem: Item | undefined;
+  let placeId = CATALOG[0]?.id ?? "plant";
+  let floorPaint = "parke";
+  let wallPaint = "krem";
   const ghost = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({
@@ -150,18 +183,27 @@ async function start() {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
     const c = pick(e);
-    if (decorating && decorateItem && c) {
+    if (building && c && (buildTool === "move" || buildTool === "place")) {
+      let w = 1,
+        d = 1;
+      if (buildTool === "place") {
+        const def = CATALOG.find((entry) => entry.id === placeId);
+        if (!def) return;
+        [w, d] = def.size;
+      } else if (!buildItem) return;
+      else {
+        w = buildItem.w;
+        d = buildItem.d;
+      }
       hover.visible = false;
-      const preview = anchorAt(decorateItem, c);
-      const ok = fits(preview, layoutRects(decorateItem), {
-        blocked: characterBlocks(),
-      });
-      ghost.scale.set(decorateItem.w, decorateItem.d, 1);
-      ghost.position.set(
-        preview.x + decorateItem.w / 2,
-        0.045,
-        preview.z + decorateItem.d / 2,
+      const ghostRect = anchorAt({ x: 0, z: 0, w, d }, c);
+      const ok = fits(
+        ghostRect,
+        layoutRects(buildTool === "place" ? undefined : buildItem),
+        fitOpts(),
       );
+      ghost.scale.set(w, d, 1);
+      ghost.position.set(ghostRect.x + w / 2, 0.045, ghostRect.z + d / 2);
       pickMaterial.color.setHex(ok ? 0x00ad58 : 0xb4482f);
       ghost.visible = true;
       return;
@@ -191,17 +233,25 @@ async function start() {
     resetting = false,
     hiddenAt = 0,
     saveTimer: number;
-  const world = (): WorldRecord => ({
-    key: "world",
-    layout: Object.fromEntries(
-      items.map((item) => [item.data.id, [item.x, item.z] as Cell]),
-    ),
-    camera: cam.state(),
-    selected: selected?.record.id ?? 0,
-    savedAt: document.hidden && hiddenAt ? hiddenAt : Date.now(),
-    clock,
-    speed,
-  });
+  function syncInstances() {
+    worldState.instances = items.map((item) => ({
+      uid: item.uid,
+      defId: item.data.id,
+      x: item.x,
+      z: item.z,
+      rot: item.rot,
+    }));
+  }
+  const world = (): WorldRecord => {
+    syncInstances();
+    return serializeWorld(worldState, {
+      camera: cam.state(),
+      selected: selected?.record.id ?? 0,
+      savedAt: document.hidden && hiddenAt ? hiddenAt : Date.now(),
+      clock,
+      speed,
+    });
+  };
   async function flush() {
     if (resetting || !selected) return;
     if (saving) {
@@ -230,7 +280,7 @@ async function start() {
   }
 
   function handleTap(event: PointerEvent) {
-    if (decorating) decorationTap(event);
+    if (building) buildTap(event);
     else tap(event);
   }
   const cam = controls(renderer, camera, walls, handleTap, invalidate);
@@ -307,7 +357,7 @@ async function start() {
       togglePause();
     } else if (e.key === "1" || e.key === "2" || e.key === "3")
       setSpeed(Number(e.key) as Speed);
-    else if (e.key.toLowerCase() === "d") setDecorating(!decorating);
+    else if (e.key.toLowerCase() === "d") setBuilding(!building);
   });
   let shownClock = "";
   function showClock() {
@@ -479,13 +529,18 @@ async function start() {
     }
     return blocks;
   }
+  function refreshWorld() {
+    grid = rebuildGrid();
+    walls.sync();
+    syncInstances();
+  }
   function applyLayout(
     item: Item,
     rect: { x: number; z: number; w: number; d: number },
   ) {
     Object.assign(item, rect);
     place(item);
-    grid = gridFor(items);
+    refreshWorld();
     for (const person of people) {
       if (person.pending?.item === item) clearPending(person);
       person.route = person.route.slice(0, 1);
@@ -497,7 +552,7 @@ async function start() {
   }
   function moveDecor(item: Item, x: number, z: number) {
     const rect = { x, z, w: item.w, d: item.d };
-    if (!fits(rect, layoutRects(item), { blocked: characterBlocks() })) {
+    if (!fits(rect, layoutRects(item), fitOpts())) {
       notice("Buraya yerleştirilemez.");
       return false;
     }
@@ -506,12 +561,19 @@ async function start() {
     return true;
   }
   function rotateDecor(item: Item) {
-    const rect = rotated(item);
-    if (!fits(rect, layoutRects(item), { blocked: characterBlocks() })) {
+    const nextRot = item.rot ? 0 : 1;
+    const [w, d] =
+      nextRot === 1
+        ? [item.d, item.w]
+        : [item.data.size[0], item.data.size[1]];
+    const rect = rotated({ x: item.x, z: item.z, w: item.w, d: item.d });
+    const trial = { ...rect, w, d };
+    if (!fits(trial, layoutRects(item), fitOpts())) {
       notice("Döndürülemez; yer yok.");
       return false;
     }
-    applyLayout(item, rect);
+    item.rot = nextRot;
+    applyLayout(item, { x: trial.x, z: trial.z, w, d });
     notice(item.data.name + " döndürüldü.", 1200);
     return true;
   }
@@ -643,26 +705,110 @@ async function start() {
     });
     refreshUi();
   }
-  function decorationTap(event: PointerEvent) {
+  function findItem(event: PointerEvent) {
     const hits = ray.intersectObjects(
       items.map((i) => i.model),
       true,
     );
     let node: THREE.Object3D | null = hits[0]?.object;
     while (node && node.parent !== scene) node = node.parent;
-    const item = items.find((i) => i.model === node);
-    if (item) {
-      decorateItem = item;
-      decorationUi.refresh();
-      dirty = true;
-      notice(item.data.name + " seçildi.", 1100);
+    return items.find((i) => i.model === node);
+  }
+  async function buildTap(event: PointerEvent) {
+    const goal = pick(event);
+    const item = findItem(event);
+    if (buildTool === "erase" && item) {
+      removeItem(scene, item);
+      items.splice(items.indexOf(item), 1);
+      refreshWorld();
+      saveSoon();
+      notice(item.data.name + " kaldırıldı.");
       return;
     }
-    const goal = pick(event);
-    if (!decorateItem || !goal) return;
-    const preview = anchorAt(decorateItem, goal);
-    moveDecor(decorateItem, preview.x, preview.z);
-    decorationUi.refresh();
+    if (buildTool === "move") {
+      if (item) {
+        buildItem = item;
+        notice(item.data.name + " seçildi.", 1100);
+        return;
+      }
+      if (!buildItem || !goal) return;
+      const preview = anchorAt(buildItem, goal);
+      moveDecor(buildItem, preview.x, preview.z);
+      return;
+    }
+    if (buildTool === "place" && goal) {
+      const def = CATALOG.find((entry) => entry.id === placeId);
+      if (!def) return;
+      const [w, d] = def.size;
+      const preview = anchorAt({ x: 0, z: 0, w, d }, goal);
+      if (!fits(preview, layoutRects(), fitOpts())) {
+        notice("Buraya yerleştirilemez.");
+        return;
+      }
+      const uid = def.id + "-" + Math.random().toString(36).slice(2, 8);
+      const created = await addItem(
+        scene,
+        CATALOG,
+        def,
+        preview.x,
+        preview.z,
+        0,
+        uid,
+      );
+      items.push(created);
+      refreshWorld();
+      saveSoon();
+      notice(def.name + " yerleştirildi.");
+      return;
+    }
+    if (!goal) return;
+    const cell: Cell = goal;
+    if (buildTool === "wall") {
+      if (!toggleWall(worldState.structure, cell, worldState.lotW, worldState.lotD)) {
+        notice("Duvar değiştirilemedi.");
+        return;
+      }
+      refreshWorld();
+      walls.sync();
+      saveSoon();
+      return;
+    }
+    if (buildTool === "window") {
+      if (!setOpening(worldState.structure, cell, "window", worldState.lotW, worldState.lotD))
+        notice("Buraya pencere konamaz.");
+      else {
+        refreshWorld();
+        walls.sync();
+        saveSoon();
+      }
+      return;
+    }
+    if (buildTool === "door") {
+      if (!setOpening(worldState.structure, cell, "door", worldState.lotW, worldState.lotD))
+        notice("Buraya kapı konamaz.");
+      else {
+        refreshWorld();
+        walls.sync();
+        saveSoon();
+      }
+      return;
+    }
+    if (buildTool === "floor") {
+      setFloor(worldState, cell, floorPaint);
+      walls.sync();
+      saveSoon();
+      return;
+    }
+    if (buildTool === "paint") {
+      const key = cell[0] + "," + cell[1];
+      if (!worldState.structure.walls.has(key)) {
+        notice("Önce duvar olmalı.");
+        return;
+      }
+      setWallColor(worldState, cell, wallPaint);
+      walls.sync();
+      saveSoon();
+    }
   }
   // `forced` oyuncu emridir: başka bir karakterin rezervasyonunu bozar.
   // Otonom istekler dolu eşyayı kullanmaz ve başarısız olursa false döner.
@@ -752,13 +898,18 @@ async function start() {
     const protectedCells = people.flatMap((p) =>
       [p.record.cell, p.route[0]].filter((cell): cell is Cell => !!cell),
     );
-    const next = shuffleLayout(items, protectedCells);
+    const next = shuffleLayout(
+      worldState.lotW,
+      worldState.lotD,
+      items,
+      protectedCells,
+    );
     if (!next) return notice("Yeni düzen için tekrar dene.");
     next.forEach((p, i) => {
       Object.assign(items[i], p);
       place(items[i]);
     });
-    grid = gridFor(items);
+    refreshWorld();
     for (const person of people) {
       clearPending(person);
       person.route = person.route.slice(0, 1);
@@ -864,11 +1015,11 @@ async function start() {
     }
     location.reload();
   }
-  let decorationUi!: ReturnType<typeof openDecoration>;
-  function setDecorating(active: boolean) {
-    decorating = active;
+  let buildUi!: ReturnType<typeof openBuild>;
+  function setBuilding(active: boolean) {
+    building = active;
     if (!active) {
-      decorateItem = undefined;
+      buildItem = undefined;
       ghost.visible = false;
       hint.textContent = instruction;
     } else {
@@ -879,11 +1030,11 @@ async function start() {
         clearPending(person);
         person.route = person.route.slice(0, 1);
       }
-      hint.textContent = decorateHint;
+      hint.textContent = buildHint;
     }
     shuffle.disabled = active;
     refreshUi();
-    decorationUi.refresh();
+    buildUi.refresh();
     dirty = true;
   }
   const menu = openMenu({
@@ -896,21 +1047,63 @@ async function start() {
     remove: removeSelected,
     reset: () => void newGame(),
   });
-  decorationUi = openDecoration({
-    items: () => items,
-    selected: () => decorateItem,
-    select: (item) => {
-      decorateItem = item;
-      dirty = true;
-    },
-    move: moveDecor,
-    rotate: rotateDecor,
-    isActive: () => decorating,
+  buildUi = openBuild({
+    isActive: () => building,
     setActive: (active) => {
       if (active) menu.close();
-      setDecorating(active);
+      setBuilding(active);
+    },
+    tool: () => buildTool,
+    setTool: (tool) => {
+      buildTool = tool;
+      buildUi.refresh();
+    },
+    catalog: () => CATALOG,
+    placeId: () => placeId,
+    setPlaceId: (id) => {
+      placeId = id;
+    },
+    floorId: () => floorPaint,
+    setFloorId: (id) => {
+      floorPaint = id;
+    },
+    wallId: () => wallPaint,
+    setWallId: (id) => {
+      wallPaint = id;
+    },
+    roof: () => worldState.roof,
+    setRoof: (style) => {
+      worldState.roof = style;
+      walls.sync();
+      saveSoon();
+      buildUi.refresh();
+    },
+    fence: () => worldState.fence,
+    toggleFence: () => {
+      worldState.fence = !worldState.fence;
+      walls.sync();
+      saveSoon();
+      buildUi.refresh();
+    },
+    expandLot: () => {
+      if (!expandLot(worldState)) return notice("Maksimum parsel boyutu.");
+      walls.sync();
+      refreshWorld();
+      saveSoon();
+      notice("Parsel genişletildi.");
+    },
+    applyParcel: async (id) => {
+      if (id === worldState.parcelId) return;
+      const next = newParcel(id, CATALOG);
+      Object.assign(worldState, next);
+      syncInstances();
+      await flush();
+      location.reload();
     },
   });
+  document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick = () => {
+    if (buildItem) rotateDecor(buildItem);
+  };
   const creator = openCreator({
     suggestName: () => "Sakin " + (people.length + 1),
     save: createPerson,
@@ -967,7 +1160,7 @@ async function start() {
       syncSpeed();
     }
     clock = advance(clock, seconds, rate, sleeping);
-    if (rate > 0 && !decorating) {
+    if (rate > 0 && !building) {
       think(now);
       for (const person of people) {
         decay(person.record.needs, seconds * rate);

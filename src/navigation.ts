@@ -1,10 +1,22 @@
 import PF from "pathfinding";
 import { N, type Cell, type Rect } from "./catalog.ts";
-export const gridFor = (layout: Rect[]) => {
-  const grid = new PF.Grid(N, N);
+import { wallBlocks, type Opening } from "./structure.ts";
+
+export const gridFor = (
+  lotW: number,
+  lotD: number,
+  layout: Rect[],
+  walls: Set<string> = new Set(),
+  openings: Opening[] = [],
+) => {
+  const grid = new PF.Grid(lotW, lotD);
   for (const { x, z, w, d } of layout)
     for (let a = x; a < x + w; a++)
       for (let b = z; b < z + d; b++) grid.setWalkableAt(a, b, false);
+  for (let z = 0; z < lotD; z++)
+    for (let x = 0; x < lotW; x++)
+      if (wallBlocks(walls, openings, x, z))
+        grid.setWalkableAt(x, z, false);
   return grid;
 };
 
@@ -22,14 +34,19 @@ export function pathTo(
   if (!grid.isWalkableAt(...goal)) return [];
   return finder.findPath(...from, ...goal, grid.clone()) as Cell[];
 }
-export function shuffleLayout(items: Rect[], protectedCells: Cell[]) {
+export function shuffleLayout(
+  lotW: number,
+  lotD: number,
+  items: Rect[],
+  protectedCells: Cell[],
+) {
   const next: Rect[] = [];
 
   for (const item of items) {
     const { w, d } = item,
       choices = [];
-    for (let x = 1; x < N - w; x++)
-      for (let z = 1; z < N - d; z++) {
+    for (let x = 1; x < lotW - w; x++)
+      for (let z = 1; z < lotD - d; z++) {
         if (x === item.x && z === item.z) continue;
         if (
           protectedCells.some(

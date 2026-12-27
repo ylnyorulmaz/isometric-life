@@ -515,49 +515,70 @@
       #decorate-toggle[aria-pressed="true"]:hover {
         background: #326854;
       }
-      #decorate {
+      #build {
         position: fixed;
         left: 50%;
         bottom: 78px;
         transform: translateX(-50%);
         z-index: 4;
         display: flex;
-        align-items: center;
+        flex-direction: column;
         gap: 8px;
-        padding: 8px 12px;
+        padding: 10px 12px;
         border-radius: 19px;
         background: #fffdf5f7;
         box-shadow: 0 5px 20px #57382016;
-        max-width: calc(100vw - 24px);
+        max-width: min(720px, calc(100vw - 20px));
       }
-      #decorate-item {
-        font: 600 13px system-ui;
-        color: #547268;
-        max-width: 26vw;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      #build-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
       }
-      #decorate button {
+      #build-tools button,
+      #build-context button {
         position: static;
         box-shadow: none;
-        padding: 8px 12px;
-        border-radius: 12px;
-        font-size: 13px;
-      }
-      #decorate-rotate {
+        padding: 6px 10px;
+        border-radius: 10px;
+        font-size: 12px;
         background: #f1ead9;
         color: #254539;
       }
-      #decorate-rotate:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-      #decorate-done {
+      #build-tools button[aria-pressed="true"],
+      #build-context button[aria-pressed="true"] {
         background: #214d41;
+        color: #fff;
+      }
+      #build-status {
+        font-size: 12px;
+        color: #547268;
+      }
+      #build-context {
+        display: grid;
+        gap: 6px;
+      }
+      #build-context [data-pane] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      #build-actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      #build-done,
+      #build-rotate {
+        background: #214d41;
+        color: #fff;
+      }
+      #build-rotate {
+        background: #f1ead9;
+        color: #254539;
       }
       @media (max-width: 820px) {
-        #decorate {
+        #build {
           bottom: 132px;
         }
         #decorate-toggle {
@@ -624,7 +645,7 @@
     <div id="menu" hidden>
       <b>Menü</b>
       <button id="new-character">Yeni karakter</button>
-      <button id="decorate-menu">Dekorasyon modu</button>
+      <button id="decorate-menu" aria-pressed="false">İnşaat modu</button>
       <button id="delete-character">Karakteri sil</button>
       <button id="new-game">Yeni oyun</button>
       <small id="menu-note"></small>
@@ -678,14 +699,30 @@
       <p id="who"></p>
       <div></div>
     </details>
-    <button id="decorate-toggle" hidden aria-pressed="false" title="Dekorasyon modu (D)">
+    <button id="decorate-toggle" hidden aria-pressed="false" title="İnşaat modu (D)">
       <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9M14 6h7v7" /></svg>
-      Dekorasyon
+      İnşaat
     </button>
-    <div id="decorate" hidden>
-      <span id="decorate-item">Bir mobilya seç</span>
-      <button type="button" id="decorate-rotate">Döndür ↻</button>
-      <button type="button" id="decorate-done">Bitti</button>
+    <div id="build" hidden>
+      <div id="build-tools" role="group" aria-label="İnşaat araçları"></div>
+      <span id="build-status"></span>
+      <div id="build-context">
+        <div id="build-catalog" data-pane="catalog" hidden></div>
+        <div id="build-floors" data-pane="floors" hidden></div>
+        <div id="build-walls" data-pane="walls" hidden></div>
+        <div id="build-parcels" data-pane="parcels" hidden></div>
+        <div id="build-roofs" data-pane="roofs" hidden></div>
+        <div data-pane="lot" hidden>
+          <button type="button" id="build-expand">Alanı +2 genişlet</button>
+        </div>
+        <div data-pane="fence" hidden>
+          <button type="button" id="build-fence">Çiti aç</button>
+        </div>
+      </div>
+      <div id="build-actions">
+        <button type="button" id="build-rotate">Döndür ↻</button>
+        <button type="button" id="build-done">Bitti</button>
+      </div>
     </div>
     <button id="shuffle" disabled>
       <svg viewBox="0 0 24 24">

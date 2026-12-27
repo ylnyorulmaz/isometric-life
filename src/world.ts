@@ -1,0 +1,212 @@
+import { layout, type Cell, type Definition } from "./catalog.ts";
+import { cellKey, type WorldRecord } from "./state.ts";
+import {
+  growLot,
+  parseOpenings,
+  parseWalls,
+  structureForLot,
+  type StructureState,
+} from "./structure.ts";
+import type { RoofStyle } from "./materials.ts";
+
+import { MAX_LOT } from "./catalog.ts";
+
+export { MAX_LOT };
+export const MIN_LOT = 10;
+export const DEFAULT_LOT = 16;
+
+export type ParcelPreset = {
+  id: string;
+  label: string;
+  lotW: number;
+  lotD: number;
+  empty: boolean;
+};
+
+export const parcels: ParcelPreset[] = [
+  { id: "home", label: "Mevcut ev", lotW: 16, lotD: 16, empty: false },
+  { id: "starter", label: "Küçük parsel", lotW: 14, lotD: 14, empty: true },
+  { id: "wide", label: "Geniş parsel", lotW: 22, lotD: 18, empty: true },
+  { id: "estate", label: "Büyük arsa", lotW: 26, lotD: 24, empty: true },
+];
+
+export type FurnitureInstance = {
+  uid: string;
+  defId: string;
+  x: number;
+  z: number;
+  rot: 0 | 1;
+};
+
+export type WorldState = {
+  lotW: number;
+  lotD: number;
+  structure: StructureState;
+  floors: Record<string, string>;
+  wallColors: Record<string, string>;
+  roof: RoofStyle;
+  fence: boolean;
+  parcelId: string;
+  instances: FurnitureInstance[];
+};
+
+function clampLot(n: unknown, fallback: number) {
+  if (typeof n !== "number" || !Number.isInteger(n)) return fallback;
+  return Math.min(MAX_LOT, Math.max(MIN_LOT, n));
+}
+
+export function footprint(def: Definition, rot: 0 | 1): [number, number] {
+  const [w, d] = def.size;
+  return rot ? [d, w] : [w, d];
+}
+
+function legacyInstances(
+  catalog: Definition[],
+  layoutRecord: Record<string, Cell>,
+): FurnitureInstance[] {
+  const placed = layout(catalog);
+  const list: FurnitureInstance[] = [];
+  for (const item of placed) {
+    const cell = layoutRecord[item.data.id];
+    const [x, z] = cell ?? [item.x, item.z];
+    list.push({
+      uid: item.data.id,
+      defId: item.data.id,
+      x,
+      z,
+      rot: 0,
+    });
+  }
+  return list;
+}
+
+function parseInstances(
+  value: unknown,
+  catalog: Definition[],
+  layoutRecord: Record<string, Cell>,
+): FurnitureInstance[] {
+  if (!Array.isArray(value) || !value.length)
+    return legacyInstances(catalog, layoutRecord);
+  const ids = new Set(catalog.map((d) => d.id));
+  const list: FurnitureInstance[] = [];
+  for (const row of value) {
+    const v = row as Record<string, unknown>;
+    if (typeof v.defId !== "string" || !ids.has(v.defId)) continue;
+    const x = v.x;
+    const z = v.z;
+    if (
+      typeof x !== "number" ||
+      typeof z !== "number" ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(z)
+    )
+      continue;
+    const rot = v.rot === 1 ? 1 : 0;
+    const uid = typeof v.uid === "string" && v.uid ? v.uid : v.defId + "-" + list.length;
+    list.push({ uid, defId: v.defId, x, z, rot });
+  }
+  return list.length ? list : legacyInstances(catalog, layoutRecord);
+}
+
+export function sanitizeWorld(
+  saved: Partial<WorldRecord> | undefined,
+  catalog: Definition[],
+): WorldState {
+  const layoutRecord =
+    saved?.layout && typeof saved.layout === "object" ? saved.layout : {};
+  const parcelId =
+    typeof saved?.parcelId === "string"
+      ? (parcels.find((p) => p.id === saved.parcelId)?.id ?? "home")
+      : "home";
+  const preset = parcels.find((p) => p.id === parcelId) ?? parcels[0];
+  const lotW = clampLot(saved?.lotW, preset.lotW);
+  const lotD = clampLot(saved?.lotD, preset.lotD);
+  const structure: StructureState = {
+    walls: parseWalls(saved?.walls, lotW, lotD),
+    openings: parseOpenings(saved?.openings, lotW, lotD),
+  };
+  const floors =
+    saved?.floors && typeof saved.floors === "object"
+      ? (saved.floors as Record<string, string>)
+      : {};
+  const wallColors =
+    saved?.wallColors && typeof saved.wallColors === "object"
+      ? (saved.wallColors as Record<string, string>)
+      : {};
+  const roof =
+    saved?.roof === "flat" || saved?.roof === "gable" || saved?.roof === "none"
+      ? saved.roof
+      : "gable";
+  const fence = saved?.fence === true;
+  const instances = preset.empty
+    ? []
+    : parseInstances(saved?.instances, catalog, layoutRecord);
+  return {
+    lotW,
+    lotD,
+    structure,
+    floors,
+    wallColors,
+    roof,
+    fence,
+    parcelId,
+    instances,
+  };
+}
+
+export function newParcel(presetId: string, catalog: Definition[]): WorldState {
+  const preset = parcels.find((p) => p.id === presetId) ?? parcels[0];
+  const structure = structureForLot(preset.lotW, preset.lotD);
+  return {
+    lotW: preset.lotW,
+    lotD: preset.lotD,
+    structure,
+    floors: {},
+    wallColors: {},
+    roof: "gable",
+    fence: true,
+    parcelId: preset.id,
+    instances: preset.empty ? [] : legacyInstances(catalog, {}),
+  };
+}
+
+export function expandLot(world: WorldState, delta = 2) {
+  const nextW = Math.min(MAX_LOT, world.lotW + delta);
+  const nextD = Math.min(MAX_LOT, world.lotD + delta);
+  if (nextW === world.lotW && nextD === world.lotD) return false;
+  growLot(world.structure, world.lotW, world.lotD, nextW, nextD);
+  world.lotW = nextW;
+  world.lotD = nextD;
+  return true;
+}
+
+export function serializeWorld(
+  world: WorldState,
+  base: Omit<WorldRecord, "key" | "layout">,
+): WorldRecord {
+  return {
+    key: "world",
+    ...base,
+    lotW: world.lotW,
+    lotD: world.lotD,
+    walls: [...world.structure.walls],
+    openings: world.structure.openings,
+    floors: world.floors,
+    wallColors: world.wallColors,
+    roof: world.roof,
+    fence: world.fence,
+    parcelId: world.parcelId,
+    instances: world.instances,
+    layout: Object.fromEntries(
+      world.instances.map((i) => [i.defId, [i.x, i.z] as Cell]),
+    ),
+  };
+}
+
+export function setFloor(world: WorldState, cell: Cell, material: string) {
+  world.floors[cellKey(cell)] = material;
+}
+
+export function setWallColor(world: WorldState, cell: Cell, material: string) {
+  world.wallColors[cellKey(cell)] = material;
+}
