@@ -1,0 +1,47 @@
+// Mobilya yerleşim kuralları: kayıtlı düzen ve dekorasyon modu aynı denetimi kullanır.
+import { N, type Rect } from "./catalog.ts";
+
+export const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.z < b.z + b.d && a.z + a.d > b.z;
+
+export function fits(
+  rect: Rect,
+  others: Rect[],
+  options: { ignore?: Rect; blocked?: Iterable<Rect> } = {},
+) {
+  const { x, z, w, d } = rect;
+  if (!Number.isInteger(x + z + w + d) || w < 1 || d < 1) return false;
+  if (x < 0 || z < 0 || x + w > N || z + d > N) return false;
+  if (x === 0 && z === 0) return false;
+  for (const block of options.blocked ?? []) {
+    if (overlaps(rect, block)) return false;
+  }
+  for (const other of others) {
+    if (options.ignore && other === options.ignore) continue;
+    if (overlaps(rect, other)) return false;
+  }
+  return true;
+}
+
+// Seçili mobilyayı merkez etrafında 90° saat yönünde döndürür.
+export function rotated(rect: Rect): Rect {
+  const { x, z, w, d } = rect;
+  const cx = x + w / 2;
+  const cz = z + d / 2;
+  const nw = d;
+  const nd = w;
+  return {
+    x: Math.round(cx - nw / 2),
+    z: Math.round(cz - nd / 2),
+    w: nw,
+    d: nd,
+  };
+}
+
+// İmleç karesinden mobilyanın sol üst köşesini hesaplar.
+export function anchorAt(item: Rect, cell: [number, number]): Rect {
+  const [cx, cz] = cell;
+  const x = cx - Math.floor(item.w / 2);
+  const z = cz - Math.floor(item.d / 2);
+  return { x, z, w: item.w, d: item.d };
+}

@@ -374,6 +374,9 @@
         color: #9aa79f;
         cursor: default;
       }
+      #decorate-menu[aria-pressed="true"] {
+        background: #dce8e1;
+      }
       #menu small {
         padding: 6px 8px 2px;
         font-size: 12px;
@@ -494,6 +497,74 @@
         border-radius: 50%;
         vertical-align: -2px;
       }
+      #decorate-toggle {
+        bottom: 72px;
+        right: 20px;
+        padding: 10px 14px;
+        gap: 8px;
+        background: #fffdf5ed;
+        color: #254539;
+      }
+      #decorate-toggle:hover {
+        background: #ffffff;
+      }
+      #decorate-toggle[aria-pressed="true"] {
+        background: #214d41;
+        color: #fff;
+      }
+      #decorate-toggle[aria-pressed="true"]:hover {
+        background: #326854;
+      }
+      #decorate {
+        position: fixed;
+        left: 50%;
+        bottom: 78px;
+        transform: translateX(-50%);
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 19px;
+        background: #fffdf5f7;
+        box-shadow: 0 5px 20px #57382016;
+        max-width: calc(100vw - 24px);
+      }
+      #decorate-item {
+        font: 600 13px system-ui;
+        color: #547268;
+        max-width: 26vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #decorate button {
+        position: static;
+        box-shadow: none;
+        padding: 8px 12px;
+        border-radius: 12px;
+        font-size: 13px;
+      }
+      #decorate-rotate {
+        background: #f1ead9;
+        color: #254539;
+      }
+      #decorate-rotate:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      #decorate-done {
+        background: #214d41;
+      }
+      @media (max-width: 820px) {
+        #decorate {
+          bottom: 132px;
+        }
+        #decorate-toggle {
+          bottom: 132px;
+          right: 12px;
+        }
+      }
       @media (max-width: 650px) {
         #menu-button {
           left: 10px;
@@ -502,6 +573,11 @@
         #menu {
           left: 10px;
           bottom: 124px;
+        }
+        #decorate-toggle {
+          bottom: 66px;
+          right: 12px;
+          font-size: 13px;
         }
       }
       @media (max-width: 560px) {
@@ -548,6 +624,7 @@
     <div id="menu" hidden>
       <b>Menü</b>
       <button id="new-character">Yeni karakter</button>
+      <button id="decorate-menu">Dekorasyon modu</button>
       <button id="delete-character">Karakteri sil</button>
       <button id="new-game">Yeni oyun</button>
       <small id="menu-note"></small>
@@ -601,6 +678,15 @@
       <p id="who"></p>
       <div></div>
     </details>
+    <button id="decorate-toggle" hidden aria-pressed="false" title="Dekorasyon modu (D)">
+      <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9M14 6h7v7" /></svg>
+      Dekorasyon
+    </button>
+    <div id="decorate" hidden>
+      <span id="decorate-item">Bir mobilya seç</span>
+      <button type="button" id="decorate-rotate">Döndür ↻</button>
+      <button type="button" id="decorate-done">Bitti</button>
+    </div>
     <button id="shuffle" disabled>
       <svg viewBox="0 0 24 24">
         <path
