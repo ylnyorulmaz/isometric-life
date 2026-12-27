@@ -6,7 +6,7 @@ test("pointer anchoring, gesture suppression, rotation and reset", () => {
   const handlers = {};
   const register = (name, fn) => (handlers[name] = fn);
   globalThis.window = { addEventListener: register };
-  globalThis.document = { querySelectorAll: () => [] };
+  globalThis.document = { querySelectorAll: () => [], querySelector: () => null };
   Object.assign(globalThis, {
     innerWidth: 900,
     innerHeight: 700,

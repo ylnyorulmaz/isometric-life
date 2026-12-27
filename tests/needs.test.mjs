@@ -6,6 +6,8 @@ import {
   apply,
   decay,
   initialNeeds,
+  meters,
+  MAX_AWAY_SECONDS,
   mood,
   effect,
 } from "../src/needs.ts";
@@ -21,7 +23,30 @@ test("all needs decay by elapsed time, independently of frame rate", () => {
     assert.ok(Math.abs(a[k] - b[k]) < 1e-8);
   }
   decay(a, 10000);
-  assert.ok(Object.values(a).every((v) => v === 0));
+  assert.ok(Object.values(a).every((v) => v < 0.05));
+});
+test("decay slows down in proportion to the meter", () => {
+  const full = Object.fromEntries(keys.map((k) => [k, 100])),
+    half = Object.fromEntries(keys.map((k) => [k, 50]));
+  decay(full, 60);
+  decay(half, 60);
+  for (const k of keys) {
+    const lost = 100 - full[k];
+    assert.ok(lost > 0 && lost < meters[k].perMinute);
+    assert.ok(Math.abs(50 - half[k] - lost / 2) < 1e-9);
+  }
+});
+test("a single decay never applies more than 24 hours", () => {
+  assert.equal(MAX_AWAY_SECONDS, 24 * 60 * 60);
+  const day = initialNeeds(),
+    month = initialNeeds();
+  decay(day, MAX_AWAY_SECONDS);
+  decay(month, MAX_AWAY_SECONDS * 30);
+  assert.deepEqual(day, month);
+  const minute = initialNeeds();
+  decay(minute, 60);
+  assert.ok(Math.abs(minute.hunger - 64 * Math.exp(-0.12)) < 1e-9);
+  assert.ok(Math.abs(minute.energy - 82 * Math.exp(-0.07)) < 1e-9);
 });
 test("effects clamp, apply costs, and preserve legacy happiness", () => {
   const s = initialNeeds();

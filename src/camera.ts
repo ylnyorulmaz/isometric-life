@@ -1,6 +1,10 @@
 import * as THREE from "three";
+import type { CameraState } from "./state.ts";
 type Point = { x: number; y: number };
 const clamp = THREE.MathUtils.clamp;
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
 export function controls(
   renderer: THREE.WebGLRenderer,
   camera: THREE.OrthographicCamera,
@@ -88,6 +92,14 @@ export function controls(
     .forEach((b) => (b.onclick = () => command(b.id)));
   window.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    // Yazı alanları ve açık diyaloglar kısayolları yutmasın.
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "") ||
+      document.querySelector("dialog[open]")
+    )
+      return;
     const keys: Record<string, string> = {
       q: "ccw",
       e: "cw",
@@ -154,4 +166,18 @@ export function controls(
   };
   window.addEventListener("resize", resize);
   resize();
+
+  return {
+    state: (): CameraState => ({ zoom, quarter, ox, oy }),
+    // Kayıttan gelen kamera değerlerini güvenli aralığa indirger.
+    restore(saved: Partial<CameraState> | undefined) {
+      if (!saved) return;
+      if (finite(saved.zoom)) zoom = clamp(saved.zoom, 0.75, 4);
+      if (finite(saved.quarter))
+        quarter = ((Math.round(saved.quarter) % 4) + 4) % 4;
+      if (finite(saved.ox)) ox = saved.ox;
+      if (finite(saved.oy)) oy = saved.oy;
+      update();
+    },
+  };
 }

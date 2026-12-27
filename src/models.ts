@@ -1,7 +1,18 @@
 import * as THREE from "three";
 import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
+
+// Etkileşim sırasında hareket eden parçalar. Eşya bunları kullanıcıya
+// gösterir, poz sistemi de kullandıktan sonra yerine geri koyar.
+export type Parts = {
+  handset?: THREE.Object3D;
+  book?: THREE.Object3D;
+  magazine?: THREE.Object3D;
+  door?: THREE.Object3D;
+  food?: THREE.Object3D;
+};
+
 export const builders = {
-  sofa(sofa: THREE.Group) {
+  sofa(sofa: THREE.Group): Parts {
     box(sofa, 0xc5543b, 0, 0.5, 0, 3.94, 0.74, 1.88);
     box(sofa, 0xd56649, 0, 1.18, -0.73, 3.9, 1.25, 0.45);
     for (const s of [-1, 1]) {
@@ -18,37 +29,41 @@ export const builders = {
         0.33,
       ).rotation.z = s * 0.16;
     }
+    return {};
   },
-  table(table: THREE.Group) {
+  table(table: THREE.Group): Parts {
     box(table, oak, 0, 0.81, 0, 2.88, 0.2, 1.82);
     for (const x of [-1.2, 1.2])
       for (const z of [-0.68, 0.68])
         box(table, dark, x, 0.38, z, 0.15, 0.76, 0.15);
-    box(table, 0x367c79, 0.52, 0.98, 0.15, 0.78, 0.14, 0.96);
-    box(table, cream, 0.52, 0.992, 0.16, 0.79, 0.07, 0.96);
+    const magazine = group(table, 0.52, 0.98, 0.15);
+    box(magazine, 0x367c79, 0, 0, 0, 0.78, 0.14, 0.96);
+    box(magazine, cream, 0, 0.012, 0.01, 0.79, 0.07, 0.96);
+    return { magazine };
   },
-  shelf(shelf: THREE.Group) {
+  shelf(shelf: THREE.Group): Parts {
     box(shelf, 0x704633, 0, 1.32, -0.41, 2.96, 2.64, 0.14);
     for (const x of [-1.4, 1.4]) box(shelf, oak, x, 1.32, 0, 0.14, 2.64, 0.93);
+    const parts: Parts = {};
     for (let i = 0; i < 4; i++) {
       box(shelf, oak, 0, 0.13 + i * 0.83, 0, 2.96, 0.15, 0.96);
       if (i < 3)
         for (let j = 0; j < 9; j++) {
           const h = 0.38 + ((i + j * 3) % 5) * 0.065;
-          box(
-            shelf,
-            [cream, 0x368882, 0xe29442, 0xb44e38][(i + j) % 4],
-            j * 0.28 - 1.12,
-            0.21 + i * 0.83 + h / 2,
-            0,
-            0.24,
-            h,
-            0.63,
-          );
+          const color = [cream, 0x368882, 0xe29442, 0xb44e38][(i + j) % 4];
+          const x = j * 0.28 - 1.12,
+            y = 0.21 + i * 0.83 + h / 2;
+          // Ortadaki kitap okumak için raftan alınır.
+          if (i === 1 && j === 4) {
+            const book = group(shelf, x, y, 0);
+            box(book, color, 0, 0, 0, 0.24, h, 0.63);
+            parts.book = book;
+          } else box(shelf, color, x, y, 0, 0.24, h, 0.63);
         }
     }
+    return parts;
   },
-  plant(plant: THREE.Group) {
+  plant(plant: THREE.Group): Parts {
     shape(
       plant,
       new THREE.CylinderGeometry(0.64, 0.44, 1, 16),
@@ -74,25 +89,42 @@ export const builders = {
         0.22,
       ).rotation.z = -0.49;
     }
+    return {};
   },
-  stool(stool: THREE.Group) {
+  stool(stool: THREE.Group): Parts {
     box(stool, 0x245453, 0, 0.31, 0, 1.58, 0.52, 1.58);
     box(stool, 0x499e99, 0, 0.75, 0, 1.85, 0.58, 1.85);
     box(stool, 0x6dbab0, 0, 1.06, 0, 1.78, 0.09, 1.78);
+    return {};
   },
-  fridge(g: THREE.Group) {
+  fridge(g: THREE.Group): Parts {
     g.rotation.y = Math.PI / 2;
     box(g, 0x447972, 0, 1.44, 0, 1.64, 2.86, 1.42);
-    for (const [y, h] of [
+    // Kapak açılınca görünen iç kısım: raflar ve yiyecekler.
+    box(g, 0x2c5a55, 0, 1, 0.72, 1.44, 1.7, 0.03);
+    for (const y of [0.55, 1.05, 1.5]) box(g, cream, 0, y, 0.76, 1.4, 0.04, 0.08);
+    const food = group(g, -0.4, 0.7, 0.76);
+    ball(food, 0xce4936, 0, 0, 0, 0.11, 0.11, 0.05);
+    box(g, 0xffd06a, 0.1, 0.72, 0.76, 0.3, 0.28, 0.08);
+    ball(g, 0x397546, 0.45, 0.68, 0.76, 0.1, 0.1, 0.06);
+    box(g, 0xf18a61, -0.2, 1.22, 0.76, 0.34, 0.26, 0.08);
+    box(g, 0x8ccabd, 0.35, 1.2, 0.76, 0.26, 0.22, 0.08);
+    // Kapaklar menteşeden döner. Alt kapak yemek yenirken açılır.
+    const parts: Parts = { food };
+    for (const [index, [y, h]] of [
       [1, 1.87],
       [2.42, 0.86],
-    ]) {
-      box(g, 0x8ccabd, 0, y, 0.73, 1.6, h, 0.17);
-      box(g, cream, -0.59, y, 0.88, 0.09, 0.54, 0.09);
+    ].entries()) {
+      const hinge = group(g, 0.8, y, 0.73);
+      box(hinge, 0x8ccabd, -0.8, 0, 0, 1.6, h, 0.17);
+      box(hinge, cream, -1.39, 0, 0.15, 0.09, 0.54, 0.09);
+      if (index === 0) parts.door = hinge;
+      else box(hinge, 0xffd06a, -0.59, -0.05, 0.11, 0.38, 0.35, 0.04).rotation.z =
+        0.2;
     }
-    box(g, 0xffd06a, 0.21, 2.37, 0.84, 0.38, 0.35, 0.04).rotation.z = 0.2;
+    return parts;
   },
-  sink(g: THREE.Group) {
+  sink(g: THREE.Group): Parts {
     box(g, oak, 0, 0.51, 0, 1.76, 1, 0.84);
     for (const x of [-0.44, 0.44]) {
       box(g, 0x548579, x, 0.53, 0.42, 0.83, 0.85, 0.05);
@@ -102,22 +134,27 @@ export const builders = {
     ball(g, 0x86bacc, 0, 1.17, 0, 0.64, 0.03, 0.34);
     box(g, dark, 0, 1.41, -0.36, 0.07, 0.54, 0.07);
     box(g, dark, 0, 1.66, -0.22, 0.07, 0.07, 0.32);
+    return {};
   },
-  toilet(g: THREE.Group) {
+  toilet(g: THREE.Group): Parts {
     box(g, cream, 0, 0.97, -0.6, 0.94, 1.6, 0.53);
     box(g, 0x568984, 0, 1.8, -0.6, 0.99, 0.09, 0.59);
     box(g, cream, 0, 0.31, 0.18, 0.62, 0.6, 0.79);
     ball(g, cream, 0, 0.67, 0.21, 0.49, 0.39, 0.72);
     ball(g, 0x7da9a5, 0, 0.9, 0.21, 0.48, 0.14, 0.7);
     ball(g, cream, 0, 0.96, 0.21, 0.45, 0.12, 0.65);
+    return {};
   },
-  phone(g: THREE.Group) {
+  phone(g: THREE.Group): Parts {
     box(g, oak, 0, 0.55, 0, 0.84, 1.1, 0.83);
     box(g, 0xedc892, 0, 1.12, 0, 0.98, 0.1, 0.98);
     box(g, 0xcc4630, 0, 1.32, 0, 0.69, 0.31, 0.62);
     ball(g, cream, 0, 1.49, 0.1, 0.19, 0.03, 0.19);
-    box(g, 0xa82a26, 0, 1.65, -0.15, 0.87, 0.16, 0.19);
+    // Ahize arama sırasında karakterin eline geçer.
+    const handset = group(g, 0, 1.65, -0.15);
+    box(handset, 0xa82a26, 0, 0, 0, 0.87, 0.16, 0.19);
     for (const x of [-0.33, 0.33])
-      ball(g, 0xb33327, x, 1.59, -0.15, 0.14, 0.15, 0.16);
+      ball(handset, 0xb33327, x, -0.06, 0, 0.14, 0.15, 0.16);
+    return { handset };
   },
 };

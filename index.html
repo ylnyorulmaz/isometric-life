@@ -181,7 +181,7 @@
           font-size: 18px;
         }
         #needs {
-          top: 94px;
+          top: 146px;
           left: 10px;
           width: min(350px, calc(100vw - 20px));
           padding: 6px;
@@ -261,7 +261,260 @@
           bottom: 126px;
         }
       }
-    </style>
+#time {
+        display: grid;
+        grid-template-columns: auto auto;
+        align-items: baseline;
+        justify-content: start;
+        gap: 2px 8px;
+        margin-top: 7px;
+        pointer-events: auto;
+      }
+      #clock {
+        font: 600 13px system-ui;
+        font-variant-numeric: tabular-nums;
+      }
+      #day,
+      #pace {
+        font-size: 12px;
+        color: #547268;
+      }
+      #pace:empty {
+        display: none;
+      }
+      #speed {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 4px;
+        margin-top: 5px;
+      }
+      #speed button {
+        position: static;
+        box-shadow: none;
+        min-width: 34px;
+        height: 28px;
+        padding: 0 8px;
+        justify-content: center;
+        border-radius: 9px;
+        background: #f1ead9;
+        color: #254539;
+        font: 600 12px system-ui;
+        cursor: pointer;
+      }
+      #speed button:hover {
+        background: #e6dcc4;
+      }
+      #speed button[aria-pressed="true"] {
+        background: #214d41;
+        color: #fff;
+      }
+      #speed button[aria-pressed="true"]:hover {
+        background: #326854;
+      }
+      #speed svg {
+        width: 14px;
+      }
+  #who {
+        margin: 2px 6px 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #547268;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #menu-button {
+        left: 20px;
+        bottom: 72px;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 14px;
+        background: #fffdf5ed;
+        color: #254539;
+        cursor: pointer;
+      }
+      #menu-button:hover {
+        background: #ffffff;
+      }
+      #menu {
+        position: fixed;
+        left: 20px;
+        bottom: 122px;
+        z-index: 4;
+        display: grid;
+        gap: 4px;
+        min-width: 224px;
+        padding: 12px;
+        border-radius: 19px;
+        background: #fffdf5f7;
+        box-shadow: 0 5px 20px #57382016;
+      }
+      #menu b {
+        font: bold 17px Georgia;
+        letter-spacing: -0.3px;
+        padding: 2px 8px 6px;
+      }
+      #menu button {
+        position: static;
+        box-shadow: none;
+        justify-content: flex-start;
+        padding: 10px;
+        border-radius: 10px;
+        background: transparent;
+        color: #254539;
+        font: 600 14px system-ui;
+      }
+      #menu button:hover {
+        background: #eee9d8;
+      }
+      #menu button:disabled {
+        background: transparent;
+        color: #9aa79f;
+        cursor: default;
+      }
+      #menu small {
+        padding: 6px 8px 2px;
+        font-size: 12px;
+        color: #547268;
+      }
+      dialog {
+        max-width: min(560px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow: auto;
+        padding: 22px;
+        border: 0;
+        border-radius: 22px;
+        background: #fffdf5;
+        color: #254539;
+        box-shadow: 0 12px 44px #57382033;
+      }
+      dialog::backdrop {
+        background: #25453955;
+      }
+      dialog b {
+        font: bold 22px Georgia;
+        letter-spacing: -0.5px;
+      }
+      dialog p {
+        margin: 8px 0 0;
+        line-height: 1.45;
+        color: #547268;
+      }
+      .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      .dialog-actions button,
+      .swatches button {
+        position: static;
+        box-shadow: none;
+        border-radius: 12px;
+        font: 600 14px system-ui;
+      }
+      .dialog-actions button {
+        padding: 10px 16px;
+      }
+      #creator-cancel,
+      #confirm-no {
+        background: #f1ead9;
+        color: #254539;
+      }
+      #confirm-yes {
+        background: #b4482f;
+      }
+      #confirm-yes:hover {
+        background: #c75a40;
+      }
+      .creator-body {
+        display: flex;
+        gap: 18px;
+        margin-top: 14px;
+      }
+      #preview {
+        flex: none;
+        width: 220px;
+        height: 260px;
+        border-radius: 16px;
+        background: radial-gradient(ellipse at 50% 62%, #fff3d6, #ecdfc8);
+      }
+      .creator-options {
+        display: grid;
+        gap: 10px;
+        min-width: 0;
+      }
+      .creator-options label,
+      legend {
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .creator-options input {
+        padding: 9px 11px;
+        border: 1px solid #d9cfb8;
+        border-radius: 11px;
+        background: #fff;
+        color: inherit;
+        font: 15px system-ui;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 5px;
+      }
+      .swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .swatches button {
+        padding: 7px 11px;
+        border: 2px solid transparent;
+        background: #f1ead9;
+        color: #254539;
+        font-size: 13px;
+      }
+      .swatches button[aria-pressed="true"] {
+        border-color: #214d41;
+        background: #fff;
+      }
+      .swatches i {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        margin-right: 6px;
+        border: 1px solid #0002;
+        border-radius: 50%;
+        vertical-align: -2px;
+      }
+      @media (max-width: 650px) {
+        #menu-button {
+          left: 10px;
+          bottom: 12px;
+        }
+        #menu {
+          left: 10px;
+          bottom: 124px;
+        }
+      }
+      @media (max-width: 560px) {
+        .creator-body {
+          flex-direction: column;
+          align-items: center;
+        }
+        #preview {
+          width: 165px;
+          height: 195px;
+        }
+      }
+  </style>
   </head>
   <body>
     <aside>
@@ -274,14 +527,78 @@
         <b>Avlu</b><span id="hint" role="status">Oda yükleniyor…</span
         ><small id="status"></small
         ><progress id="progress" aria-label="Eylem" hidden></progress>
+        <div id="time" hidden>
+          <span id="clock">Pazartesi · 08:00</span>
+          <small id="day">Gün 1</small>
+          <small id="pace" role="status"></small>
+          <div id="speed" role="group" aria-label="Oyun hızı">
+            <button type="button" data-speed="pause" aria-pressed="false" aria-label="Duraklat (Boşluk)" title="Duraklat (Boşluk)">
+              <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+            </button>
+            <button type="button" data-speed="1" aria-pressed="true" aria-label="Normal hız (1)" title="Normal hız (1)">1×</button>
+            <button type="button" data-speed="2" aria-pressed="false" aria-label="İki kat hız (2)" title="İki kat hız (2)">2×</button>
+            <button type="button" data-speed="3" aria-pressed="false" aria-label="Üç kat hız (3)" title="Üç kat hız (3)">3×</button>
+          </div>
+        </div>
       </div>
     </aside>
+<button id="menu-button" hidden aria-label="Menü" aria-haspopup="true" aria-expanded="false" title="Menü">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+    <div id="menu" hidden>
+      <b>Menü</b>
+      <button id="new-character">Yeni karakter</button>
+      <button id="delete-character">Karakteri sil</button>
+      <button id="new-game">Yeni oyun</button>
+      <small id="menu-note"></small>
+    </div>
+    <dialog id="creator" aria-labelledby="creator-title">
+      <form id="creator-form" method="dialog">
+        <b id="creator-title">Yeni karakter</b>
+        <div class="creator-body">
+          <canvas id="preview" width="220" height="260" aria-label="Karakter önizlemesi"></canvas>
+          <div class="creator-options">
+            <label for="c-name">İsim</label>
+            <input id="c-name" maxlength="20" autocomplete="off" placeholder="Sakin" />
+            <fieldset>
+              <legend>Saç</legend>
+              <div id="c-hair" class="swatches"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Saç rengi</legend>
+              <div id="c-hair-color" class="swatches"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Ten rengi</legend>
+              <div id="c-skin" class="swatches"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Kıyafet</legend>
+              <div id="c-outfit" class="swatches"></div>
+            </fieldset>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="creator-cancel">Vazgeç</button>
+          <button type="submit" id="creator-save">Kaydet ve ekle</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirm-title">
+      <b id="confirm-title"></b>
+      <p id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button type="button" id="confirm-no">Vazgeç</button>
+        <button type="button" id="confirm-yes">Evet</button>
+      </div>
+    </dialog>
     <div id="task">
       <div id="actions" hidden></div>
       <button id="cancel" hidden>İptal</button>
     </div>
     <details id="needs">
       <summary>İhtiyaçlar</summary>
+      <p id="who"></p>
       <div></div>
     </details>
     <button id="shuffle" disabled>
