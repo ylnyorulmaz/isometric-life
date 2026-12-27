@@ -1,83 +1,168 @@
 import type { Cell } from "./catalog.ts";
-import { cellKey } from "./state.ts";
+import {
+  edgeKey,
+  edgesBetween,
+  isCellWallSave,
+  isPerimeterEdge,
+  migrateCellWalls,
+  parseEdge,
+  perimeterEdges,
+  type Edge,
+} from "./edges.ts";
 
 export type OpeningKind = "window" | "door";
-export type Opening = { x: number; z: number; kind: OpeningKind };
+export type Opening = { edge: Edge; kind: OpeningKind };
 
 export type StructureState = {
-  walls: Set<string>;
+  edges: Set<Edge>;
   openings: Opening[];
 };
 
-export function isPerimeter(x: number, z: number, lotW: number, lotD: number) {
-  return x === 0 || z === 0 || x === lotW - 1 || z === lotD - 1;
-}
-
-export function perimeterKeys(lotW: number, lotD: number) {
-  const keys: string[] = [];
-  for (let x = 0; x < lotW; x++) {
-    keys.push(cellKey([x, 0]), cellKey([x, lotD - 1]));
-  }
-  for (let z = 1; z < lotD - 1; z++) {
-    keys.push(cellKey([0, z]), cellKey([lotW - 1, z]));
-  }
-  return keys;
-}
-
 export function structureForLot(lotW: number, lotD: number): StructureState {
-  return { walls: new Set(perimeterKeys(lotW, lotD)), openings: [] };
+  return { edges: perimeterEdges(lotW, lotD), openings: [] };
 }
 
-export function parseWalls(value: unknown, lotW: number, lotD: number) {
-  const walls = new Set<string>();
-  if (Array.isArray(value)) {
-    for (const key of value) {
-      if (typeof key !== "string") continue;
-      const [x, z] = key.split(",").map(Number);
-      if (
-        Number.isInteger(x) &&
-        Number.isInteger(z) &&
-        x >= 0 &&
-        z >= 0 &&
-        x < lotW &&
-        z < lotD
-      )
-        walls.add(cellKey([x, z]));
+export function parseStructure(
+  walls: unknown,
+  openingsRaw: unknown,
+  lotW: number,
+  lotD: number,
+): StructureState {
+  const list = Array.isArray(walls) ? walls.filter((w) => typeof w === "string") : [];
+  let edges: Set<Edge>;
+  if (!list.length) edges = perimeterEdges(lotW, lotD);
+  else if (isCellWallSave(list))
+    edges = migrateCellWalls(list, lotW, lotD);
+  else {
+    edges = new Set<Edge>();
+    for (const key of list) {
+      if (parseEdge(key)) edges.add(key as Edge);
+    }
+    if (!edges.size) edges = perimeterEdges(lotW, lotD);
+    else
+      for (const key of perimeterEdges(lotW, lotD)) edges.add(key);
+  }
+  const openings: Opening[] = [];
+  if (Array.isArray(openingsRaw)) {
+    for (const row of openingsRaw) {
+      const v = row as Record<string, unknown>;
+      const kind = v.kind;
+      if (kind !== "window" && kind !== "door") continue;
+      let edge: Edge | undefined;
+      if (typeof v.edge === "string") edge = parseEdge(v.edge) ? (v.edge as Edge) : undefined;
+      else if (typeof v.x === "number" && typeof v.z === "number") {
+        edge = edgeKey("h", v.x, v.z);
+      }
+      if (!edge || !parseEdge(edge)) continue;
+      if (!isPerimeterEdge(edge, lotW, lotD)) continue;
+      openings.push({ edge, kind });
     }
   }
-  if (!walls.size) return structureForLot(lotW, lotD).walls;
-  return walls;
+  return { edges, openings };
 }
 
-export function parseOpenings(value: unknown, lotW: number, lotD: number) {
-  if (!Array.isArray(value)) return [];
-  const list: Opening[] = [];
-  for (const entry of value) {
-    const row = entry as Record<string, unknown>;
-    const kind = row.kind;
-    if (kind !== "window" && kind !== "door") continue;
-    const x = row.x;
-    const z = row.z;
-    if (
-      typeof x !== "number" ||
-      typeof z !== "number" ||
-      !Number.isInteger(x) ||
-      !Number.isInteger(z) ||
-      x < 0 ||
-      z < 0 ||
-      x >= lotW ||
-      z >= lotD
-    )
-      continue;
-    if (!isPerimeter(x, z, lotW, lotD)) continue;
-    list.push({ x, z, kind });
+export function openingAt(openings: Opening[], edge: Edge) {
+  return openings.find((o) => o.edge === edge);
+}
+
+export function edgeBlocks(
+  edges: Set<Edge>,
+  openings: Opening[],
+  edge: Edge,
+) {
+  const opening = openingAt(openings, edge);
+  if (opening?.kind === "door") return false;
+  return edges.has(edge);
+}
+
+export function canCross(
+  a: Cell,
+  b: Cell,
+  lotW: number,
+  lotD: number,
+  structure: StructureState,
+) {
+  const [ax, az] = a;
+  const [bx, bz] = b;
+  const dx = bx - ax;
+  const dz = bz - az;
+  if (Math.abs(dx) + Math.abs(dz) !== 1) return false;
+  let edge: Edge;
+  if (dx === 1) edge = edgeKey("v", ax, az);
+  else if (dx === -1) edge = edgeKey("v", bx, bz);
+  else if (dz === 1) edge = edgeKey("h", ax, az);
+  else edge = edgeKey("h", ax, bz);
+  return !edgeBlocks(structure.edges, structure.openings, edge);
+}
+
+export function toggleEdge(
+  state: StructureState,
+  edge: Edge,
+  lotW: number,
+  lotD: number,
+) {
+  if (!parseEdge(edge)) return false;
+  if (isPerimeterEdge(edge, lotW, lotD)) return false;
+  if (state.edges.has(edge)) {
+    state.edges.delete(edge);
+    state.openings = state.openings.filter((o) => o.edge !== edge);
+    return true;
   }
-  return list;
+  state.edges.add(edge);
+  return true;
 }
 
-export function openingAt(openings: Opening[], x: number, z: number) {
-  return openings.find((o) => o.x === x && o.z === z);
+export function setOpeningOnEdge(
+  state: StructureState,
+  edge: Edge,
+  kind: OpeningKind,
+  lotW: number,
+  lotD: number,
+) {
+  if (!parseEdge(edge)) return false;
+  if (!isPerimeterEdge(edge, lotW, lotD)) return false;
+  state.edges.add(edge);
+  state.openings = state.openings.filter((o) => o.edge !== edge);
+  if (kind === "door") state.edges.delete(edge);
+  state.openings.push({ edge, kind });
+  return true;
 }
+
+export function growLotStructure(
+  state: StructureState,
+  lotW: number,
+  lotD: number,
+  nextW: number,
+  nextD: number,
+) {
+  if (nextW <= lotW && nextD <= lotD) return false;
+  for (const edge of perimeterEdges(nextW, nextD)) state.edges.add(edge);
+  return true;
+}
+
+export function paintRun(
+  state: StructureState,
+  from: Edge,
+  to: Edge,
+  lotW: number,
+  lotD: number,
+  add: boolean,
+) {
+  const list = edgesBetween(lotW, lotD, from, to);
+  for (const edge of list) {
+    if (isPerimeterEdge(edge, lotW, lotD)) continue;
+    if (add) state.edges.add(edge);
+    else {
+      state.edges.delete(edge);
+      state.openings = state.openings.filter((o) => o.edge !== edge);
+    }
+  }
+  return list.length;
+}
+
+// Eski API (testler / geçiş)
+export const isPerimeter = (x: number, z: number, lotW: number, lotD: number) =>
+  x === 0 || z === 0 || x === lotW - 1 || z === lotD - 1;
 
 export function toggleWall(
   state: StructureState,
@@ -87,15 +172,9 @@ export function toggleWall(
 ) {
   const [x, z] = cell;
   if (x < 0 || z < 0 || x >= lotW || z >= lotD) return false;
-  const key = cellKey(cell);
-  if (state.walls.has(key)) {
-    if (isPerimeter(x, z, lotW, lotD)) return false;
-    state.walls.delete(key);
-    state.openings = state.openings.filter((o) => o.x !== x || o.z !== z);
-    return true;
-  }
-  state.walls.add(key);
-  return true;
+  const edge = edgeKey("h", x, Math.min(z, lotD - 2));
+  if (z < lotD - 1) return toggleEdge(state, edgeKey("h", x, z), lotW, lotD);
+  return toggleEdge(state, edge, lotW, lotD);
 }
 
 export function setOpening(
@@ -106,24 +185,22 @@ export function setOpening(
   lotD: number,
 ) {
   const [x, z] = cell;
-  if (!isPerimeter(x, z, lotW, lotD)) return false;
-  const key = cellKey(cell);
-  if (!state.walls.has(key)) state.walls.add(key);
-  state.openings = state.openings.filter((o) => o.x !== x || o.z !== z);
-  if (kind === "door") state.walls.delete(key);
-  state.openings.push({ x, z, kind });
-  return true;
+  let edge: Edge = edgeKey("h", x, z === 0 ? -1 : z === lotD - 1 ? lotD - 1 : z);
+  if (z > 0 && z < lotD - 1) edge = edgeKey("v", x === 0 ? -1 : lotW - 1, z);
+  if (z === 0) edge = edgeKey("h", x, -1);
+  else if (z === lotD - 1) edge = edgeKey("h", x, lotD - 1);
+  else if (x === 0) edge = edgeKey("v", -1, z);
+  else if (x === lotW - 1) edge = edgeKey("v", lotW - 1, z);
+  return setOpeningOnEdge(state, edge, kind, lotW, lotD);
 }
 
 export function wallBlocks(
-  walls: Set<string>,
-  openings: Opening[],
-  x: number,
-  z: number,
+  _walls: Set<string>,
+  _openings: Opening[],
+  _x: number,
+  _z: number,
 ) {
-  const door = openingAt(openings, x, z);
-  if (door?.kind === "door") return false;
-  return walls.has(cellKey([x, z]));
+  return false;
 }
 
 export function growLot(
@@ -133,11 +210,7 @@ export function growLot(
   nextW: number,
   nextD: number,
 ) {
-  if (nextW <= lotW && nextD <= lotD) return false;
-  const added = new Set<string>();
-  for (const x of perimeterKeys(nextW, nextD)) {
-    if (!state.walls.has(x)) added.add(x);
-  }
-  for (const key of added) state.walls.add(key);
-  return true;
+  return growLotStructure(state, lotW, lotD, nextW, nextD);
 }
+
+export const perimeterKeys = perimeterEdges;

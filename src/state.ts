@@ -39,7 +39,7 @@ export type WorldRecord = {
   lotW?: number;
   lotD?: number;
   walls?: string[];
-  openings?: { x: number; z: number; kind: "window" | "door" }[];
+  openings?: { edge: string; kind: "window" | "door" }[];
   floors?: Record<string, string>;
   wallColors?: Record<string, string>;
   roof?: "none" | "flat" | "gable";

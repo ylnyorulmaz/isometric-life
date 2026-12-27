@@ -7,7 +7,7 @@ import {
 } from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
-import { gridFor, pathTo, shuffleLayout } from "./navigation";
+import { gridFor, pathTo, shuffleLayout, type PathContext } from "./navigation";
 import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { character } from "./actor";
@@ -29,10 +29,9 @@ import {
   setWallColor,
   type WorldState,
 } from "./world";
-import {
-  setOpening,
-  toggleWall,
-} from "./structure";
+import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure";
+import { isPerimeterEdge, pickEdge, type Edge } from "./edges";
+import { createUndo } from "./undo";
 import { openStore } from "./store";
 import { urgency } from "./ai";
 import {
@@ -60,7 +59,8 @@ const hint = document.querySelector<HTMLElement>("#hint")!,
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
 const instruction = "Zemine tıkla · Sürükleyerek kaydır";
-const buildHint = "İnşaat modu: araç seç, zemine/duvara tıkla · D";
+const buildHint =
+  "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod";
 
 function describe(seconds: number) {
   const minutes = Math.max(1, Math.round(seconds / 60));
@@ -106,20 +106,30 @@ async function start() {
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
   for (const item of items) place(item);
+  const pathCtx = (): PathContext => ({
+    lotW: worldState.lotW,
+    lotD: worldState.lotD,
+    structure: worldState.structure,
+  });
   const fitOpts = () => ({
     lotW: worldState.lotW,
     lotD: worldState.lotD,
-    walls: worldState.structure.walls,
     blocked: characterBlocks(),
   });
   function rebuildGrid() {
-    return gridFor(
-      worldState.lotW,
-      worldState.lotD,
-      items,
-      worldState.structure.walls,
-      worldState.structure.openings,
-    );
+    return gridFor(worldState.lotW, worldState.lotD, items);
+  }
+  const undo = createUndo();
+  function rememberStructure() {
+    const edges = new Set(worldState.structure.edges);
+    const openings = worldState.structure.openings.map((o) => ({ ...o }));
+    undo.push(() => {
+      worldState.structure.edges = edges;
+      worldState.structure.openings = openings;
+      refreshWorld();
+      walls.sync();
+      saveSoon();
+    });
   }
   let grid = rebuildGrid();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -167,6 +177,9 @@ async function start() {
   let dirty = true;
   const canvas = renderer.domElement;
   function pick(event: { clientX: number; clientY: number }): Cell | undefined {
+    return pickDetail(event)?.cell;
+  }
+  function pickDetail(event: { clientX: number; clientY: number }) {
     ray.setFromCamera(
       new THREE.Vector2(
         (event.clientX / innerWidth) * 2 - 1,
@@ -177,8 +190,19 @@ async function start() {
     if (!ray.ray.intersectPlane(plane, point)) return;
     const x = Math.floor(point.x),
       z = Math.floor(point.z);
-    if (grid.isInside(x, z)) return [x, z];
+    if (!grid.isInside(x, z)) return;
+    const cell: Cell = [x, z];
+    const edge = pickEdge(
+      worldState.lotW,
+      worldState.lotD,
+      cell,
+      point.x,
+      point.z,
+    );
+    return { cell, edge };
   }
+  let wallStroke: Edge | undefined;
+  let skipWallTap = false;
   canvas.onpointermove = (e) => {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
@@ -208,6 +232,27 @@ async function start() {
       ghost.visible = true;
       return;
     }
+    if (
+      building &&
+      c &&
+      (buildTool === "wall" ||
+        buildTool === "window" ||
+        buildTool === "door" ||
+        buildTool === "paint")
+    ) {
+      const detail = pickDetail(e);
+      if (detail) {
+        hover.visible = false;
+        ghost.visible = false;
+        const ok =
+          buildTool === "wall"
+            ? !isPerimeterEdge(detail.edge, worldState.lotW, worldState.lotD)
+            : isPerimeterEdge(detail.edge, worldState.lotW, worldState.lotD);
+        walls.showEdgePreview(detail.edge, ok);
+        return;
+      }
+    }
+    walls.showEdgePreview(undefined, false);
     ghost.visible = false;
     hover.visible = !!c && grid.isWalkableAt(...c) && e.pointerType === "mouse";
     if (c && hover.visible) hover.position.set(c[0] + 0.5, 0.055, c[1] + 0.5);
@@ -215,6 +260,7 @@ async function start() {
   const invalidate = () => {
     hover.visible = false;
     ghost.visible = false;
+    walls.showEdgePreview(undefined, false);
     dirty = true;
   };
   canvas.onpointerleave = invalidate;
@@ -285,6 +331,38 @@ async function start() {
   }
   const cam = controls(renderer, camera, walls, handleTap, invalidate);
   cam.restore(saved.world?.camera);
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!building || buildTool !== "wall" || e.button !== 0) return;
+      const detail = pickDetail(e);
+      if (detail) wallStroke = detail.edge;
+    },
+    true,
+  );
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      if (!building || buildTool !== "wall" || wallStroke === undefined) return;
+      const start = wallStroke;
+      const detail = pickDetail(e);
+      wallStroke = undefined;
+      if (!detail || detail.edge === start) return;
+      rememberStructure();
+      paintRun(
+        worldState.structure,
+        start,
+        detail.edge,
+        worldState.lotW,
+        worldState.lotD,
+        !e.altKey,
+      );
+      refreshWorld();
+      saveSoon();
+      skipWallTap = true;
+    },
+    true,
+  );
 
   let timer: number;
   function notice(message: string, ms = 1700) {
@@ -343,15 +421,25 @@ async function start() {
       button.blur();
     };
   window.addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    // Yazı alanları ve açık diyaloglar kısayolları yutmasın.
     const target = e.target as HTMLElement | null;
-    if (
+    const typing =
       target?.isContentEditable ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "") ||
-      document.querySelector("dialog[open]")
-    )
+      !!document.querySelector("dialog[open]");
+    if (
+      building &&
+      (e.ctrlKey || e.metaKey) &&
+      !e.shiftKey &&
+      e.key.toLowerCase() === "z" &&
+      !typing
+    ) {
+      e.preventDefault();
+      if (undo.pop()) notice("Geri alındı.", 900);
+      else notice("Geri alınacak adım yok.", 900);
       return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (typing) return;
     if (e.key === " ") {
       e.preventDefault();
       togglePause();
@@ -625,7 +713,7 @@ async function start() {
 
   function move(person: Person, goal: Cell) {
     const from = person.route[0] || person.record.cell;
-    const path = pathTo(reservedFor(person), from, goal);
+    const path = pathTo(reservedFor(person), from, goal, pathCtx());
     if (!path.length) return false;
     person.route = person.route.length ? path : path.slice(1);
     dirty = true;
@@ -761,10 +849,18 @@ async function start() {
       notice(def.name + " yerleştirildi.");
       return;
     }
-    if (!goal) return;
-    const cell: Cell = goal;
+    const detail = pickDetail(event);
+    if (!detail) return;
+    const { cell, edge } = detail;
     if (buildTool === "wall") {
-      if (!toggleWall(worldState.structure, cell, worldState.lotW, worldState.lotD)) {
+      if (skipWallTap) {
+        skipWallTap = false;
+        return;
+      }
+      rememberStructure();
+      if (
+        !toggleEdge(worldState.structure, edge, worldState.lotW, worldState.lotD)
+      ) {
         notice("Duvar değiştirilemedi.");
         return;
       }
@@ -774,7 +870,16 @@ async function start() {
       return;
     }
     if (buildTool === "window") {
-      if (!setOpening(worldState.structure, cell, "window", worldState.lotW, worldState.lotD))
+      rememberStructure();
+      if (
+        !setOpeningOnEdge(
+          worldState.structure,
+          edge,
+          "window",
+          worldState.lotW,
+          worldState.lotD,
+        )
+      )
         notice("Buraya pencere konamaz.");
       else {
         refreshWorld();
@@ -784,7 +889,16 @@ async function start() {
       return;
     }
     if (buildTool === "door") {
-      if (!setOpening(worldState.structure, cell, "door", worldState.lotW, worldState.lotD))
+      rememberStructure();
+      if (
+        !setOpeningOnEdge(
+          worldState.structure,
+          edge,
+          "door",
+          worldState.lotW,
+          worldState.lotD,
+        )
+      )
         notice("Buraya kapı konamaz.");
       else {
         refreshWorld();
@@ -800,12 +914,12 @@ async function start() {
       return;
     }
     if (buildTool === "paint") {
-      const key = cell[0] + "," + cell[1];
-      if (!worldState.structure.walls.has(key)) {
+      if (!worldState.structure.edges.has(edge)) {
         notice("Önce duvar olmalı.");
         return;
       }
-      setWallColor(worldState, cell, wallPaint);
+      rememberStructure();
+      setWallColor(worldState, edge, wallPaint);
       walls.sync();
       saveSoon();
     }
@@ -941,6 +1055,7 @@ async function start() {
           reservedFor(person),
           person.record.cell,
           route[route.length - 1],
+          pathCtx(),
         );
         if (!path.length) halt(person, "Yol kapandı.");
         else person.route = path.slice(1);
@@ -1099,6 +1214,10 @@ async function start() {
       syncInstances();
       await flush();
       location.reload();
+    },
+    undo: () => {
+      if (undo.pop()) notice("Geri alındı.", 900);
+      else notice("Geri alınacak adım yok.", 900);
     },
   });
   document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick = () => {
