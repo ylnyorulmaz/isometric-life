@@ -1,18 +1,18 @@
-import {
-  apply,
-  decay,
-  effect,
-  initialNeeds,
-  MAX_AWAY_SECONDS,
-} from "./needs";
+import { apply, decay, effect, initialNeeds } from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
-import { gridFor, pathTo, shuffleLayout, type PathContext } from "./navigation";
+import {
+  approachCells,
+  gridFor,
+  pathTo,
+  shuffleLayout,
+  type PathContext,
+} from "./navigation";
 import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { character } from "./actor";
 import { addItem, loadItems, removeItem, type Item, type Cell } from "./items";
-import { N, type Definition } from "./catalog";
+import { type Definition } from "./catalog";
 import { controls } from "./camera";
 import { defaultLook, normalizeLook, type Look } from "./look";
 import { nameTag } from "./labels";
@@ -44,8 +44,9 @@ import {
   seasonForIsoDate,
 } from "./season";
 import { openStore } from "./store";
-import { urgency } from "./ai";
+import { priority, tryActions } from "./ai";
 import {
+  activeRate,
   advance,
   formatClock,
   isNight,
@@ -55,7 +56,6 @@ import {
   type Speed,
 } from "./time";
 import {
-  awaySeconds,
   freeCell,
   MAX_CHARACTERS,
   sanitizeName,
@@ -71,17 +71,7 @@ const hint = document.querySelector<HTMLElement>("#hint")!,
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
 const instruction = "Zemine tıkla · Sürükleyerek kaydır";
-const buildHint =
-  "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod";
-
-function describe(seconds: number) {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  if (minutes < 60) return minutes + " dakika";
-  const rest = minutes % 60;
-  return (
-    Math.floor(minutes / 60) + " saat" + (rest ? " " + rest + " dakika" : "")
-  );
-}
+const buildHint = "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod";
 
 type Person = {
   record: CharacterRecord;
@@ -97,9 +87,15 @@ type Person = {
 async function start() {
   const store = await openStore();
   const saved = await store.load();
+  const warning = document.querySelector<HTMLElement>("#save-warning")!;
+  if (!store.persistent)
+    warning.textContent =
+      "Kalıcı kayıt kapalı. İlerleme yalnızca bu oturumda saklanır.";
   let clock = sanitizeClock(saved.world?.clock);
   let speed: Speed = sanitizeSpeed(saved.world?.speed);
-  let paused = false;
+  let paused = saved.world?.paused === true;
+  let activeMs = 0,
+    last = performance.now();
 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-12, 12, 12, -12, 0.1, 100);
@@ -131,7 +127,7 @@ async function start() {
   function rebuildGrid() {
     return gridFor(worldState.lotW, worldState.lotD, items);
   }
-  const undo = createUndo();
+  let undo = createUndo();
   function rememberStructure() {
     const edges = new Set(worldState.structure.edges);
     const openings = worldState.structure.openings.map((o) => ({ ...o }));
@@ -162,6 +158,7 @@ async function start() {
     marker = ring(0x214d41, 0.43, 0.53);
 
   function place(item: Item) {
+    item.model.rotation.y = (item.rot * Math.PI) / 2;
     item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
   }
 
@@ -292,7 +289,6 @@ async function start() {
   let saving = false,
     again = false,
     resetting = false,
-    hiddenAt = 0,
     saveTimer: number;
   function syncInstances() {
     worldState.instances = items.map((item) => ({
@@ -308,7 +304,8 @@ async function start() {
     return serializeWorld(worldState, {
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
-      savedAt: document.hidden && hiddenAt ? hiddenAt : Date.now(),
+      savedAt: Date.now(),
+      paused,
       clock,
       speed,
     });
@@ -325,7 +322,10 @@ async function start() {
         world(),
         people.map((person) => person.record),
       );
+      if (store.persistent) warning.textContent = "";
     } catch (error) {
+      warning.textContent =
+        "Kayıt başarısız. Tekrar denenecek. Sayfayı kapatmayın.";
       console.warn("Kayıt yazılamadı.", error);
     } finally {
       saving = false;
@@ -361,17 +361,6 @@ async function start() {
     hint.textContent = message;
     timer = setTimeout(() => (hint.textContent = instruction), ms);
   }
-  // Uzakta geçen süre 24 saati aşarsa yalnızca 24 saatlik düşüş uygulanır.
-  function awayNotice(seconds: number) {
-    if (seconds < 60) return;
-    notice(
-      seconds >= MAX_AWAY_SECONDS
-        ? "24 saatten uzun uzaktaydın; ihtiyaçlar 24 saatlik düşüş kadar azaldı."
-        : describe(seconds) + " uzaktaydın; ihtiyaçlar bu süre kadar azaldı.",
-      4500,
-    );
-  }
-
   // Oyun içi saat, takvim ve hız denetimleri.
   const clockText = document.querySelector<HTMLElement>("#clock")!,
     dayText = document.querySelector<HTMLElement>("#day")!,
@@ -397,13 +386,16 @@ async function start() {
     dirty = true;
   }
   function setSpeed(next: Speed) {
+    last = performance.now();
     speed = next;
     paused = false;
     syncSpeed();
     saveSoon();
   }
   function togglePause() {
+    last = performance.now();
     paused = !paused;
+    saveSoon();
     syncSpeed();
   }
   for (const button of speedButtons)
@@ -480,17 +472,13 @@ async function start() {
   }
   function refreshUi() {
     const person = selected;
-    cancel.hidden = !(
-      choosing ||
-      person?.pending ||
-      person?.route.length
-    );
+    cancel.hidden = !(choosing || person?.pending || person?.route.length);
     progress.hidden = !person?.pending || person.route.length > 0;
   }
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
-    person.hold = performance.now() + 10000;
+    person.hold = activeMs + 10000;
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
     choosing = undefined;
@@ -517,19 +505,21 @@ async function start() {
   for (const record of records) {
     const [x, z] = record.cell;
     const free =
-      grid.isWalkableAt(x, z) &&
-      !taken.some(([a, b]) => a === x && b === z);
+      grid.isWalkableAt(x, z) && !taken.some(([a, b]) => a === x && b === z);
     record.cell = free
       ? record.cell
-      : (freeCell((a, b) => grid.isWalkableAt(a, b), taken) ?? [0, 0]);
+      : (freeCell(
+          (a, b) => grid.isWalkableAt(a, b),
+          taken,
+          worldState.lotW,
+          worldState.lotD,
+        ) ?? [0, 0]);
     taken.push(record.cell);
     people.push(spawn(record));
   }
-  // Kapalıyken geçen süre ihtiyaçları düşürür; en fazla 24 saat sayılır.
-  const away = awaySeconds(saved.world?.savedAt);
-  for (const person of people)
-    decay(person.record.needs, away, seasonModifiers());
-  select(people.find((p) => p.record.id === saved.world?.selected) ?? people[0]);
+  select(
+    people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
+  );
 
   // Diğer karakterlerin durduğu ve gittiği kareler planlamada kapalıdır.
   function reservedFor(person: Person) {
@@ -556,30 +546,6 @@ async function start() {
     for (let i = 0; i < items.length; i++)
       if (owner.get(items[i]) === person) owner.delete(items[i]);
   }
-  const found = { item: undefined as Item | undefined, index: 0 };
-  // Karakterin en acil ihtiyacını gideren, boş ve kullanılabilir eylem.
-  function bestFor(person: Person) {
-    const needs = person.record.needs;
-    const night = isNight(clock);
-    let best = 0;
-    found.item = undefined;
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i],
-        held = owner.get(item);
-      if (held && held !== person) continue;
-      const list = item.data.interactions;
-      for (let j = 0; j < list.length; j++) {
-        let value = urgency(list[j], needs);
-        if (night && list[j].animation === "sleep") value = value * 3 + 1;
-        if (value > best) {
-          best = value;
-          found.item = item;
-          found.index = j;
-        }
-      }
-    }
-    return found.item;
-  }
   // Kademeli karar: saniyede en fazla bir boşta duran karakter harekete geçer.
   let cursor = 0,
     thoughtAt = 0;
@@ -590,8 +556,14 @@ async function start() {
       const person = people[(cursor + n) % people.length];
       if (person.route.length || person.pending || now < person.hold) continue;
       cursor = (cursor + n + 1) % people.length;
-      const item = bestFor(person);
-      if (item && !useItem(person, item, found.index)) person.hold = now + 5000;
+      const night = isNight(clock);
+      const started = tryActions(
+        items,
+        (item, a) =>
+          owner.has(item) ? 0 : priority(a, person.record.needs, night),
+        (item, i) => useItem(person, item, i),
+      );
+      if (!started) person.hold = now + 1500;
       return;
     }
   }
@@ -622,6 +594,7 @@ async function start() {
     return blocks;
   }
   function refreshWorld() {
+    dirty = true;
     grid = rebuildGrid();
     walls.sync();
     syncInstances();
@@ -680,9 +653,7 @@ async function start() {
   function rotateDecor(item: Item) {
     const nextRot = item.rot ? 0 : 1;
     const [w, d] =
-      nextRot === 1
-        ? [item.d, item.w]
-        : [item.data.size[0], item.data.size[1]];
+      nextRot === 1 ? [item.d, item.w] : [item.data.size[0], item.data.size[1]];
     const rect = rotated({ x: item.x, z: item.z, w: item.w, d: item.d });
     const trial = { ...rect, w, d };
     if (!fits(trial, layoutRects(item), fitOpts())) {
@@ -706,7 +677,7 @@ async function start() {
     if (!person) return;
     clearPending(person);
     person.route = person.route.slice(0, 1);
-    person.hold = performance.now() + 15000;
+    person.hold = activeMs + 15000;
     choosing = undefined;
     actions.hidden = true;
     target.visible = false;
@@ -726,17 +697,17 @@ async function start() {
   const update = needsPanel((key) => {
     const person = selected;
     if (!person) return;
-    const options = items.flatMap((item) =>
-      item.data.interactions.map((action, index) => ({
-        item,
-        index,
-        gain: effect(action, key),
-      })),
-    );
-    const best = options.sort((a, b) => b.gain - a.gain)[0];
-    if (!best || best.gain <= 0) return notice("Uygun eşya yok.");
-    person.hold = performance.now() + 15000;
-    useItem(person, best.item, best.index, true);
+    if (building) return;
+    person.hold = activeMs + 15000;
+    if (
+      !tryActions(
+        items,
+        (item, a) =>
+          owner.has(item) && owner.get(item) !== person ? 0 : effect(a, key),
+        (item, i) => useItem(person, item, i),
+      )
+    )
+      notice("Ulaşılabilir boş eşya yok.");
   });
   update(selected!.record.needs);
 
@@ -797,14 +768,14 @@ async function start() {
       if (!goal) return;
       if (!grid.isWalkableAt(...goal) || occupied(person, goal))
         return notice("Bu kareye yol yok.");
-      person.hold = performance.now() + 15000;
+      person.hold = activeMs + 15000;
       if (!move(person, goal)) return notice("Bu kareye yol yok.");
       clearPending(person);
       choosing = undefined;
       actions.hidden = true;
       return;
     }
-    person.hold = performance.now() + 15000;
+    person.hold = activeMs + 15000;
     if (item.data.interactions.length <= 1)
       return useItem(person, item, 0, true);
     clearPending(person);
@@ -880,40 +851,28 @@ async function start() {
   function useItem(person: Person, item: Item, index: number, forced = false) {
     const mine = person === selected;
     const held = owner.get(item);
-    if (held && held !== person) {
-      if (!forced) return false;
-      clearPending(held);
-      held.route = held.route.slice(0, 1);
-    }
+    if (held && held !== person && !forced) return false;
     if (!item.data.interactions.length) {
       if (mine) notice(item.data.name);
       return false;
     }
-    const { x, z, w, d } = item;
-    const edges: Cell[] = [];
-    for (let a = x; a < x + w; a++) edges.push([a, z - 1], [a, z + d]);
-    for (let b = z; b < z + d; b++) edges.push([x - 1, b], [x + w, b]);
-    const [cx, cz] = person.route[0] || person.record.cell;
-    // Prefer the appliance front, keeping the other edges as fallbacks.
-    const dist = ([a, b]: Cell) => {
-      const fridge = item.data.model === "fridge";
-      const front = fridge ? a === x + w : b === z + d;
-      // Buzdolabı kapağı menteşe tarafına açılır; karakter onun karşısında durur.
-      const hinge = fridge && b === z;
-      return (
-        Math.hypot(a - cx, b - cz) + (front ? 0 : 2 * N) + (hinge ? N : 0)
-      );
-    };
+    const edges = approachCells(
+      item,
+      person.route[0] || person.record.cell,
+      pathCtx(),
+    );
     if (
-      !edges
-        .sort((a, b) => dist(a) - dist(b))
-        .some(
-          (p) =>
-            grid.isWalkableAt(...p) && !occupied(person, p) && move(person, p),
-        )
+      !edges.some(
+        (p) =>
+          grid.isWalkableAt(...p) && !occupied(person, p) && move(person, p),
+      )
     ) {
-      if (mine) notice("Yol yok.");
+      if (mine && forced) notice("Yol yok.");
       return false;
+    }
+    if (held && held !== person) {
+      clearPending(held);
+      held.route = held.route.slice(0, 1);
     }
     const action = item.data.interactions[index];
     clearPending(person);
@@ -925,7 +884,10 @@ async function start() {
     progress.max = action.duration;
     progress.value = 0;
     status.textContent =
-      item.data.name + " · " + action.action + (person.route.length ? " …" : "");
+      item.data.name +
+      " · " +
+      action.action +
+      (person.route.length ? " …" : "");
     refreshUi();
     return true;
   }
@@ -942,10 +904,15 @@ async function start() {
         target.visible = false;
         progress.value = value;
       }
-      pose(person.rig, pending.item, action.animation, value, pending.remaining);
+      pose(
+        person.rig,
+        pending.item,
+        action.animation,
+        value,
+        pending.remaining,
+      );
       dirty = true;
-      const text =
-        action.action + " · " + Math.ceil(pending.remaining) + " sn";
+      const text = action.action + " · " + Math.ceil(pending.remaining) + " sn";
       if (mine && status.textContent !== text) status.textContent = text;
       return;
     }
@@ -1041,7 +1008,12 @@ async function start() {
     );
     const cell =
       people.length < MAX_CHARACTERS
-        ? freeCell((a, b) => grid.isWalkableAt(a, b), reserved)
+        ? freeCell(
+            (a, b) => grid.isWalkableAt(a, b),
+            reserved,
+            worldState.lotW,
+            worldState.lotD,
+          )
         : undefined;
     if (!cell) return notice("Oda dolu.");
     const record: CharacterRecord = {
@@ -1084,6 +1056,7 @@ async function start() {
   let buildUi!: ReturnType<typeof openBuild>;
   function setBuilding(active: boolean) {
     building = active;
+    last = performance.now();
     if (!active) {
       buildItem = undefined;
       ghost.visible = false;
@@ -1094,7 +1067,9 @@ async function start() {
       target.visible = false;
       for (const person of people) {
         clearPending(person);
-        person.route = person.route.slice(0, 1);
+        person.route = [];
+        const [x, z] = person.record.cell;
+        person.rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
       }
       hint.textContent = buildHint;
     }
@@ -1172,6 +1147,7 @@ async function start() {
         ))
       )
         return;
+      undo = createUndo();
       Object.assign(worldState, newParcel(id, CATALOG));
       await reloadFurnitureFromState();
       syncParcelCamera();
@@ -1201,23 +1177,12 @@ async function start() {
 
   hint.textContent = instruction;
   shuffle.disabled = false;
-  awayNotice(away);
-  let last = performance.now();
+
+  last = performance.now();
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      hiddenAt = Date.now();
-      void flush();
-      return;
-    }
-    // Sekme arka plandayken geçen süre de aynı kurala tabidir.
-    const seconds = awaySeconds(hiddenAt);
-    hiddenAt = 0;
     last = performance.now();
-    for (const person of people)
-      decay(person.record.needs, seconds, seasonModifiers());
-    if (selected) update(selected.record.needs);
-    dirty = true;
-    awayNotice(seconds);
+    if (document.hidden) void flush();
+    else dirty = true;
   });
   window.addEventListener("pagehide", () => void flush());
   setInterval(() => {
@@ -1243,17 +1208,18 @@ async function start() {
     const seconds = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.05, seconds);
     // Duraklatılmışsa hiçbir şey ilerlemez; uyurken yalnızca saat hızlanır.
-    const rate = paused ? 0 : speed;
+    const rate = activeRate(speed, paused, building, document.hidden);
     elapsed += seconds;
-    const napping = rate > 0 && people.some(isSleeping);
+    const napping = rate > 0 && people.length > 0 && people.every(isSleeping);
     if (napping !== sleeping) {
       sleeping = napping;
       syncSpeed();
     }
     const mods = seasonModifiers();
-    if (rate > 0 && !building) {
+    if (rate > 0) {
+      activeMs += seconds * 1000;
       clock = advance(clock, seconds, rate, sleeping);
-      think(now);
+      think(activeMs);
       for (const person of people) {
         decay(person.record.needs, seconds * rate, mods);
         walk(person, dt * rate);
@@ -1301,5 +1267,5 @@ async function start() {
 }
 start().catch((error) => {
   console.error(error);
-  hint.textContent = "Oda yüklenemedi.";
+  hint.textContent = "Oda veya kayıt yüklenemedi. Kayıt üzerine yazılmadı.";
 });

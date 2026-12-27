@@ -611,9 +611,11 @@
           height: 195px;
         }
       }
-  </style>
+  #save-warning:not(:empty){position:fixed;z-index:30;bottom:140px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#8e3226;color:white;border-radius:12px;padding:10px 14px;pointer-events:none}
+    </style>
   </head>
   <body>
+    <div id="save-warning" role="alert"></div>
     <aside>
       <svg viewBox="0 0 32 32">
         <path

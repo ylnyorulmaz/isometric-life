@@ -28,33 +28,46 @@ export function parseStructure(
   lotW: number,
   lotD: number,
 ): StructureState {
-  const list = Array.isArray(walls) ? walls.filter((w) => typeof w === "string") : [];
+  const list = Array.isArray(walls)
+    ? walls.filter((w) => typeof w === "string")
+    : [];
   let edges: Set<Edge>;
   if (!list.length) edges = perimeterEdges(lotW, lotD);
-  else if (isCellWallSave(list))
-    edges = migrateCellWalls(list, lotW, lotD);
+  else if (isCellWallSave(list)) edges = migrateCellWalls(list, lotW, lotD);
   else {
     edges = new Set<Edge>();
     for (const key of list) {
       if (parseEdge(key)) edges.add(key as Edge);
     }
     if (!edges.size) edges = perimeterEdges(lotW, lotD);
-    else
-      for (const key of perimeterEdges(lotW, lotD)) edges.add(key);
+    else for (const key of perimeterEdges(lotW, lotD)) edges.add(key);
   }
   const openings: Opening[] = [];
   if (Array.isArray(openingsRaw)) {
     for (const row of openingsRaw) {
+      if (!row || typeof row !== "object") continue;
       const v = row as Record<string, unknown>;
       const kind = v.kind;
       if (kind !== "window" && kind !== "door") continue;
       let edge: Edge | undefined;
-      if (typeof v.edge === "string") edge = parseEdge(v.edge) ? (v.edge as Edge) : undefined;
+      if (typeof v.edge === "string")
+        edge = parseEdge(v.edge) ? (v.edge as Edge) : undefined;
       else if (typeof v.x === "number" && typeof v.z === "number") {
         edge = edgeKey("h", v.x, v.z);
       }
-      if (!edge || !parseEdge(edge)) continue;
-      if (!isPerimeterEdge(edge, lotW, lotD)) continue;
+      // A former perimeter becomes an interior wall after expanding a lot.
+      if (!edge) continue;
+      const p = parseEdge(edge);
+      if (
+        !p ||
+        p.x < (p.kind === "v" ? -1 : 0) ||
+        p.z < (p.kind === "h" ? -1 : 0) ||
+        p.x >= lotW ||
+        p.z >= lotD
+      )
+        continue;
+      if (kind === "door") edges.delete(edge);
+      else edges.add(edge);
       openings.push({ edge, kind });
     }
   }
@@ -65,11 +78,7 @@ export function openingAt(openings: Opening[], edge: Edge) {
   return openings.find((o) => o.edge === edge);
 }
 
-export function edgeBlocks(
-  edges: Set<Edge>,
-  openings: Opening[],
-  edge: Edge,
-) {
+export function edgeBlocks(edges: Set<Edge>, openings: Opening[], edge: Edge) {
   const opening = openingAt(openings, edge);
   if (opening?.kind === "door") return false;
   return edges.has(edge);
@@ -185,7 +194,11 @@ export function setOpening(
   lotD: number,
 ) {
   const [x, z] = cell;
-  let edge: Edge = edgeKey("h", x, z === 0 ? -1 : z === lotD - 1 ? lotD - 1 : z);
+  let edge: Edge = edgeKey(
+    "h",
+    x,
+    z === 0 ? -1 : z === lotD - 1 ? lotD - 1 : z,
+  );
   if (z > 0 && z < lotD - 1) edge = edgeKey("v", x === 0 ? -1 : lotW - 1, z);
   if (z === 0) edge = edgeKey("h", x, -1);
   else if (z === lotD - 1) edge = edgeKey("h", x, lotD - 1);

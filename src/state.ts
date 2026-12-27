@@ -1,12 +1,7 @@
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
 import { MAX_LOT, N, type Cell, type Rect } from "./catalog.ts";
 import { fits } from "./placement.ts";
-import {
-  initialNeeds,
-  keys,
-  MAX_AWAY_SECONDS,
-  type Needs,
-} from "./needs.ts";
+import { initialNeeds, keys, MAX_AWAY_SECONDS, type Needs } from "./needs.ts";
 import { normalizeLook, type Look } from "./look.ts";
 
 export const MAX_CHARACTERS = 6;
@@ -36,6 +31,7 @@ export type WorldRecord = {
   savedAt: number;
   clock: number;
   speed: number;
+  paused?: boolean;
   lotW?: number;
   lotD?: number;
   walls?: string[];
@@ -56,8 +52,7 @@ export type WorldRecord = {
   timeZone?: string;
 };
 
-// Son kayıttan bu yana geçen süre. Oyun kapalıyken ihtiyaçlar düşmeye
-// devam eder, ancak en fazla 24 saat sayılır.
+// Legacy elapsed-time helper. Offline time no longer drives simulation.
 export function awaySeconds(savedAt: unknown, now = Date.now()): number {
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt) || savedAt <= 0)
     return 0;
@@ -122,7 +117,8 @@ export function restoreLayout(items: Placement[], saved: unknown): boolean {
     if (!fits(rect, placed)) return false;
     placed.push(rect);
   }
-  for (const [index, item] of items.entries()) Object.assign(item, placed[index]);
+  for (const [index, item] of items.entries())
+    Object.assign(item, placed[index]);
   return true;
 }
 

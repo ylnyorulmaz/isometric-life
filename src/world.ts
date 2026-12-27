@@ -1,5 +1,6 @@
 import { layout, type Cell, type Definition } from "./catalog.ts";
-import { cellKey, type WorldRecord } from "./state.ts";
+import { fits } from "./placement.ts";
+import { isCell, cellKey, type WorldRecord } from "./state.ts";
 import {
   growLot,
   parseStructure,
@@ -74,7 +75,7 @@ function legacyInstances(
   const list: FurnitureInstance[] = [];
   for (const item of placed) {
     const cell = layoutRecord[item.data.id];
-    const [x, z] = cell ?? [item.x, item.z];
+    const [x, z] = isCell(cell) ? cell : [item.x, item.z];
     list.push({
       uid: item.data.id,
       defId: item.data.id,
@@ -86,32 +87,34 @@ function legacyInstances(
   return list;
 }
 
+// Only records predating instances may use the legacy catalog layout.
+// An explicit empty array is a valid player choice on every parcel.
 function parseInstances(
-  value: unknown,
+  value: unknown[],
   catalog: Definition[],
-  layoutRecord: Record<string, Cell>,
-): FurnitureInstance[] {
-  if (!Array.isArray(value) || !value.length)
-    return legacyInstances(catalog, layoutRecord);
-  const ids = new Set(catalog.map((d) => d.id));
-  const list: FurnitureInstance[] = [];
+  lotW: number,
+  lotD: number,
+) {
+  const defs = new Map(catalog.map((d) => [d.id, d]));
+  const placed: { x: number; z: number; w: number; d: number }[] = [];
+  const ids = new Set<string>();
+  const result: FurnitureInstance[] = [];
   for (const row of value) {
-    const v = row as Record<string, unknown>;
-    if (typeof v.defId !== "string" || !ids.has(v.defId)) continue;
-    const x = v.x;
-    const z = v.z;
-    if (
-      typeof x !== "number" ||
-      typeof z !== "number" ||
-      !Number.isInteger(x) ||
-      !Number.isInteger(z)
-    )
-      continue;
-    const rot = v.rot === 1 ? 1 : 0;
-    const uid = typeof v.uid === "string" && v.uid ? v.uid : v.defId + "-" + list.length;
-    list.push({ uid, defId: v.defId, x, z, rot });
+    if (!row || typeof row !== "object") continue;
+    const { defId, x, z, uid, rot } = row as FurnitureInstance;
+    const def = defs.get(defId);
+    if (!def || !Number.isInteger(x) || !Number.isInteger(z)) continue;
+    const rotation = rot === 1 ? 1 : 0;
+    const [w, d] = footprint(def, rotation);
+    const rect = { x, z, w, d };
+    if (!fits(rect, placed, { lotW, lotD })) continue;
+    let key = typeof uid === "string" && uid ? uid : defId;
+    while (ids.has(key)) key += "-copy";
+    ids.add(key);
+    placed.push(rect);
+    result.push({ defId, x, z, uid: key, rot: rotation });
   }
-  return list.length ? list : legacyInstances(catalog, layoutRecord);
+  return result;
 }
 
 export function sanitizeWorld(
@@ -141,9 +144,12 @@ export function sanitizeWorld(
       ? saved.roof
       : "gable";
   const fence = saved?.fence === true;
-  const instances = preset.empty
-    ? []
-    : parseInstances(saved?.instances, catalog, layoutRecord);
+  const source = Array.isArray(saved?.instances)
+    ? saved.instances
+    : preset.empty
+      ? []
+      : legacyInstances(catalog, layoutRecord);
+  const instances = parseInstances(source, catalog, lotW, lotD);
   const timeZone = resolvedTimeZone(
     typeof saved?.timeZone === "string" ? saved.timeZone : undefined,
   );
@@ -219,6 +225,10 @@ export function setFloor(world: WorldState, cell: Cell, material: string) {
   world.floors[cellKey(cell)] = material;
 }
 
-export function setWallColor(world: WorldState, edge: string, material: string) {
+export function setWallColor(
+  world: WorldState,
+  edge: string,
+  material: string,
+) {
   world.wallColors[edge] = material;
 }
