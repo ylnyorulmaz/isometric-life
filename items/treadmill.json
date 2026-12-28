@@ -1,0 +1,17 @@
+{
+  "id": "treadmill",
+  "name": "Koşu bandı",
+  "price": 300,
+  "size": [2, 3],
+  "model": "treadmill",
+  "interactions": [
+    {
+      "action": "Koş",
+      "animation": "run",
+      "duration": 4,
+      "fun": 35,
+      "energy": -8,
+      "hygiene": -12
+    }
+  ]
+}

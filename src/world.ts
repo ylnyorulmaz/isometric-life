@@ -10,6 +10,7 @@ import {
 import type { RoofStyle } from "./materials.ts";
 
 import { perimeterEdges } from "./edges.ts";
+import { roomyHome, ROOMY_D, ROOMY_W } from "./homePlan.ts";
 import { MAX_LOT } from "./catalog.ts";
 import {
   localTodayIso,
@@ -31,6 +32,13 @@ export type ParcelPreset = {
 
 export const parcels: ParcelPreset[] = [
   { id: "home", label: "Mevcut ev", lotW: 16, lotD: 16, empty: false },
+  {
+    id: "rooms",
+    label: "Odalı ev",
+    lotW: ROOMY_W,
+    lotD: ROOMY_D,
+    empty: false,
+  },
   { id: "starter", label: "Küçük parsel", lotW: 14, lotD: 14, empty: true },
   { id: "wide", label: "Geniş parsel", lotW: 22, lotD: 18, empty: true },
   { id: "estate", label: "Büyük arsa", lotW: 26, lotD: 24, empty: true },
@@ -73,7 +81,9 @@ function legacyInstances(
   catalog: Definition[],
   layoutRecord: Record<string, Cell>,
 ): FurnitureInstance[] {
-  const placed = layout(catalog);
+  // The 16×16 house holds only items with a fixed position. Newer furniture
+  // belongs to the house with rooms (homePlan.ts) and to build mode.
+  const placed = layout(catalog).filter((item) => item.data.position);
   const list: FurnitureInstance[] = [];
   for (const item of placed) {
     const cell = layoutRecord[item.data.id];
@@ -150,7 +160,9 @@ export function sanitizeWorld(
     ? saved.instances
     : preset.empty
       ? []
-      : legacyInstances(catalog, layoutRecord);
+      : preset.id === "rooms"
+        ? roomyHome(catalog).instances
+        : legacyInstances(catalog, layoutRecord);
   const instances = parseInstances(source, catalog, lotW, lotD);
   const r = saved?.garden;
   const garden =
@@ -185,6 +197,22 @@ export function sanitizeWorld(
 
 export function newParcel(presetId: string, catalog: Definition[]): WorldState {
   const preset = parcels.find((p) => p.id === presetId) ?? parcels[0];
+  if (preset.id === "rooms") {
+    const plan = roomyHome(catalog);
+    return {
+      lotW: preset.lotW,
+      lotD: preset.lotD,
+      structure: plan.structure,
+      floors: plan.floors,
+      wallColors: {},
+      roof: "gable",
+      fence: true,
+      parcelId: preset.id,
+      instances: plan.instances,
+      calendarStart: localTodayIso(),
+      timeZone: resolvedTimeZone(),
+    };
+  }
   const structure = structureForLot(preset.lotW, preset.lotD);
   return {
     lotW: preset.lotW,

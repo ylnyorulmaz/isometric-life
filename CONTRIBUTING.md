@@ -17,7 +17,7 @@ Create `items/espresso_machine.json`. Each JSON file places one item in the room
 ```
 
 - Use a unique lowercase ID starting with a letter. Digits, underscores and hyphens are allowed. Price must be nonnegative.
-- Size is the occupied width and depth in cells. Omit position for automatic placement or set e.g. `"position": [2, 3]` for the minimum X and Z corner. Keep the spawn at [0,0] free and leave a walkable adjacent cell.
+- Size is the occupied width and depth in cells. Set e.g. `"position": [2, 3]` for the minimum X and Z corner to place the item in the old 16×16 house. Without a position it is only in build mode, unless you add it to the house with rooms in `src/homePlan.ts`. Keep the spawn at [0,0] free and leave a walkable adjacent cell.
 - Model defaults to box. Other built-ins are sofa, shelf, table, plant, stool, fridge, phone, sink and toilet. Color applies to boxes.
 - For a custom model, add a self-contained, uncompressed glTF 2.0 binary under `models/`. Use `"model": "espresso_machine.glb"`. Use a simple filename without spaces, Y up, +Z forward, embedded textures, and no external resources or decoder extensions. Models are centered, scaled to fit and grounded automatically. Keep assets small because the build embeds them. Include source and permission details in your PR.
 - Duration is in simulation seconds. For `sleep` with positive energy each unit is 20 game minutes in bed, and effects arrive gradually until energy is full. Effects add to values clamped to 0–100. Use hunger (positive means more food), energy, hygiene, fun, social and bladder (positive means relief). Legacy happiness maps to fun when fun is absent. Use an empty interactions array for decoration. Multiple actions open a choice menu.

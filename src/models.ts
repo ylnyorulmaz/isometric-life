@@ -77,6 +77,51 @@ export const builders = {
       box(g, 0xd69457, 0, y, -0.28, 2.9, 0.22, 0.11);
     return {};
   },
+  // Single bed, two cells wide and four deep. The headboard is at -z.
+  bed(bed: THREE.Group): Parts {
+    for (const x of [-0.86, 0.86])
+      for (const z of [-1.82, 1.82])
+        box(bed, dark, x, 0.08, z, 0.14, 0.16, 0.14);
+    box(bed, oak, 0, 0.3, 0, 1.92, 0.28, 3.8);
+    box(bed, oak, 0, 0.86, -1.9, 1.96, 1.4, 0.16);
+    box(bed, oak, 0, 0.58, 1.92, 1.96, 0.56, 0.12);
+    box(bed, cream, 0, 0.6, -0.02, 1.8, 0.32, 3.6);
+    box(bed, 0xfff6e8, 0, 0.84, -1.42, 1.3, 0.16, 0.52);
+    box(bed, 0x4f7fa8, 0, 0.8, 0.6, 1.86, 0.1, 2.36);
+    box(bed, 0xf1e2c8, 0, 0.82, -0.46, 1.86, 0.08, 0.3);
+    return {};
+  },
+  // The console is at -z. The runner faces it.
+  treadmill(g: THREE.Group): Parts {
+    const metal = 0x9aa3a8;
+    box(g, dark, 0, 0.12, 0.2, 1.3, 0.2, 2.5);
+    box(g, 0x2f3437, 0, 0.24, 0.2, 1.1, 0.04, 2.36);
+    for (const x of [-0.58, 0.58]) {
+      box(g, metal, x, 0.78, -1.08, 0.08, 1.16, 0.08);
+      box(g, metal, x, 1.2, -0.72, 0.06, 0.06, 0.78);
+    }
+    box(g, 0x3c4a52, 0, 1.4, -1.12, 1.24, 0.3, 0.26);
+    box(g, 0x7fc4a3, 0, 1.45, -0.98, 0.5, 0.14, 0.02);
+    return {};
+  },
+  // Canvas on a three-legged stand, painted side towards +z.
+  easel(g: THREE.Group): Parts {
+    for (const s of [-1, 1])
+      box(g, oak, s * 0.42, 0.86, 0.12, 0.07, 1.72, 0.07).rotation.z = s * 0.13;
+    box(g, oak, 0, 0.8, -0.36, 0.07, 1.62, 0.07).rotation.x = 0.36;
+    box(g, oak, 0, 0.86, 0.18, 1.16, 0.06, 0.16);
+    const canvas = group(g, 0, 1.38, 0.13);
+    canvas.rotation.x = -0.12;
+    box(canvas, cream, 0, 0, 0, 1.12, 0.86, 0.05);
+    for (const [x, y, w, h, color] of [
+      [-0.2, 0.18, 0.5, 0.3, 0x7fb5d6],
+      [0.22, -0.12, 0.4, 0.34, 0x6fa86a],
+      [-0.24, -0.2, 0.3, 0.2, 0xe29442],
+      [0.28, 0.24, 0.16, 0.16, 0xffd166],
+    ] as const)
+      box(canvas, color, x, y, 0.03, w, h, 0.01);
+    return {};
+  },
   sofa(sofa: THREE.Group): Parts {
     box(sofa, 0xc5543b, 0, 0.5, 0, 3.94, 0.74, 1.88);
     box(sofa, 0xd56649, 0, 1.18, -0.73, 3.9, 1.25, 0.45);

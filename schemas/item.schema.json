@@ -37,7 +37,17 @@
           "action": { "type": "string", "pattern": "\\S" },
           "duration": { "type": "number", "exclusiveMinimum": 0 },
           "animation": {
-            "enum": ["sit", "sleep", "read", "water", "call", "wash", "eat"]
+            "enum": [
+              "sit",
+              "sleep",
+              "read",
+              "water",
+              "call",
+              "wash",
+              "eat",
+              "run",
+              "paint"
+            ]
           },
           "hunger": { "type": "number" },
           "energy": { "type": "number" },
