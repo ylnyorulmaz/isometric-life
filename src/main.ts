@@ -2059,6 +2059,13 @@ export async function start() {
     selected = undefined;
     select(people[0]);
   }
+  // Without lasting storage a reload would lose both houses, so the street
+  // stays closed until saving works.
+  function canTravel() {
+    if (store.persistent) return true;
+    notice("Kayıt kapalıyken başka eve geçilemez.");
+    return false;
+  }
   // Going to another house saves this one and reloads into the other.
   async function leaveFor(
     hood: typeof map,
@@ -2083,6 +2090,7 @@ export async function start() {
   }
   async function goTo(i: number) {
     if (i === map.active || !map.plots[i]?.characters.length) return;
+    if (!canTravel()) return;
     await leaveFor(
       map,
       i,
@@ -2094,6 +2102,9 @@ export async function start() {
     if (!person || i === map.active || !map.plots[i]) return;
     const name = person.record.name,
       place = map.plots[i].name;
+    if (map.plots[i].characters.length >= MAX_CHARACTERS)
+      return notice(place + " dolu, en fazla " + MAX_CHARACTERS + " kişi yaşar.");
+    if (!canTravel()) return;
     const last = people.length <= 1;
     if (
       !(await confirmDialog(
@@ -2122,6 +2133,7 @@ export async function start() {
   }
   function buildOn(i: number, parcel: string, label: string) {
     if (map.plots[i]?.parcel || map.plots[i]?.world) return;
+    if (!canTravel()) return;
     creator.open((name, look, personality) => {
       const record: CharacterRecord = {
         name: sanitizeName(name, "Sakin"),
@@ -2563,6 +2575,7 @@ export async function start() {
       setBuilding,
       removeSelected,
       removePet,
+      moveSelected,
       createPerson,
       // What a reload would read back, as plain data.
       snapshot: () =>

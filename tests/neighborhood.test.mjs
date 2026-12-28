@@ -149,3 +149,23 @@ test("a house opened on the street starts with its own resident, no pets and no 
   assert.equal(h.worldState.parcelId, "rooms");
   assert.ok(h.items.some((i) => i.data.id === "treadmill"));
 });
+
+test("nobody moves into a full house, or anywhere while saving is off", async () => {
+  const first = {
+    name: "Ece",
+    look: defaultLook,
+    personality: balanced(),
+    needs: initialNeeds(),
+    cell: [0, 0],
+    createdAt: 1,
+  };
+  let n = readNeighborhood(undefined);
+  for (let k = 0; k < 6; k++)
+    n = moveResident(n, { ...first, name: "Sakin " + k, createdAt: 10 + k }, 4);
+  const h = await household(1, {}, [], n);
+  const before = h.people.length;
+  await h.moveSelected(4);
+  assert.equal(h.people.length, before, "Ada Evi is full");
+  await h.moveSelected(0);
+  assert.equal(h.people.length, before, "this test store does not persist");
+});
