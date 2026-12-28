@@ -314,7 +314,15 @@
       #speed svg {
         width: 14px;
       }
-  #who {
+  #traits-summary {
+        margin: -4px 6px 6px;
+        font-size: 12px;
+        color: #547268;
+      }
+      #traits-summary:empty {
+        display: none;
+      }
+      #who {
         margin: 2px 6px 6px;
         font-size: 14px;
         font-weight: 600;
@@ -1056,6 +1064,7 @@
     <details id="needs">
       <summary>İhtiyaçlar</summary>
       <p id="who"></p>
+      <p id="traits-summary" title="Kişilik · değiştirmek için Menü › Kişiliği düzenle"></p>
       <div></div>
     </details>
     <button id="decorate-toggle" hidden aria-pressed="false" title="İnşaat modu (D)">

@@ -76,6 +76,7 @@ def focus(page):
     expect(page.locator('#roster')).to_be_hidden()
     expect(page.locator('#focus-menu')).to_have_attribute('aria-expanded','false')
     expect(page.locator('#who')).to_have_text(name)
+    expect(page.locator('#traits-summary')).to_contain_text(' · ')
     page.tap('#follow')
     expect(page.locator('#follow')).to_have_attribute('aria-pressed','true')
     page.tap('#follow')
