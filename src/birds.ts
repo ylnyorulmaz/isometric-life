@@ -54,7 +54,7 @@ export function gardenBirds(scene: THREE.Scene, world: WorldState) {
       if (audio.state === "suspended") void audio.resume().catch(() => {});
     } catch {}
   }
-  for (const event of ["pointerdown", "keydown"])
+  for (const event of ["pointerup", "click", "keydown"])
     window.addEventListener(event, unlock);
   function label() {
     toggle.textContent = "Kuş sesleri · " + (enabled ? "Açık" : "Kapalı");
