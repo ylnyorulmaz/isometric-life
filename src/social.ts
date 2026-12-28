@@ -1,3 +1,4 @@
+import { refusesHug } from "./relationships.ts";
 import type { Cell } from "./catalog.ts";
 import {
   neighbors,
@@ -116,6 +117,7 @@ export function preferredSocial(
     )
   )
     return;
+  if (refusesHug(b, a) || refusesHug(a, b)) return "talk";
   if (a.personality.bond === "joke") return "joke";
   if (a.personality.bond === "hug" && b.personality.bond === "hug")
     return "hug";

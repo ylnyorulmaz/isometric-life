@@ -79,6 +79,7 @@ export type Option<T> = {
   // Both people benefit from a conversation. Never count more than the
   // partner's actual unmet needs.
   partnerBenefit?: number;
+  affinity?: number;
   route: () => Cell[] | undefined;
 };
 
@@ -108,7 +109,8 @@ function evaluate<T>(ctx: Decision, option: Option<T>) {
     value = 10;
   }
   if (option.partnerBenefit !== undefined)
-    value = value * 1.35 + option.partnerBenefit * 0.65;
+    value =
+      (value * 1.35 + option.partnerBenefit * 0.65) * (option.affinity ?? 1);
   if (score < 55 && effect(a, lowest) > 0) value *= 1.4;
   // Penalize side effects most when the meter they lower is already low.
   for (const k of keys) {
