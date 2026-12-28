@@ -112,7 +112,7 @@ export function toggleEdge(
 ) {
   if (!parseEdge(edge)) return false;
   if (isPerimeterEdge(edge, lotW, lotD)) return false;
-  if (state.edges.has(edge)) {
+  if (state.edges.has(edge) || openingAt(state.openings, edge)) {
     state.edges.delete(edge);
     state.openings = state.openings.filter((o) => o.edge !== edge);
     return true;
@@ -129,7 +129,7 @@ export function setOpeningOnEdge(
   lotD: number,
 ) {
   if (!parseEdge(edge)) return false;
-  if (!isPerimeterEdge(edge, lotW, lotD)) return false;
+  if (!state.edges.has(edge) && !openingAt(state.openings, edge)) return false;
   state.edges.add(edge);
   state.openings = state.openings.filter((o) => o.edge !== edge);
   if (kind === "door") state.edges.delete(edge);
@@ -160,8 +160,10 @@ export function paintRun(
   const list = edgesBetween(lotW, lotD, from, to);
   for (const edge of list) {
     if (isPerimeterEdge(edge, lotW, lotD)) continue;
-    if (add) state.edges.add(edge);
-    else {
+    if (add) {
+      state.edges.add(edge);
+      state.openings = state.openings.filter((o) => o.edge !== edge);
+    } else {
       state.edges.delete(edge);
       state.openings = state.openings.filter((o) => o.edge !== edge);
     }

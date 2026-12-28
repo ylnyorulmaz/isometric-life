@@ -47,6 +47,7 @@ export type WorldRecord = {
   clock: number;
   speed: number;
   paused?: boolean;
+  garden?: Rect;
   lotW?: number;
   lotD?: number;
   walls?: string[];

@@ -40,10 +40,14 @@ for (const { model } of catalog) {
   assets[model] = "data:model/gltf-binary;base64," + file.toString("base64");
 }
 await build({
-  entryPoints: ["src/main.ts"],
+  entryPoints: ["src/bootstrap.ts"],
   bundle: true,
   minify: true,
   outfile: "avlu.js",
   target: "es2020",
-  define: { CATALOG: JSON.stringify(catalog), ASSETS: JSON.stringify(assets) },
+  define: {
+    HEADLESS: "false",
+    CATALOG: JSON.stringify(catalog),
+    ASSETS: JSON.stringify(assets),
+  },
 });

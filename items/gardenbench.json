@@ -1,0 +1,17 @@
+{
+  "id": "gardenbench",
+  "outdoor": true,
+  "name": "Bahçe bankı",
+  "price": 45,
+  "size": [3, 1],
+  "model": "gardenbench",
+  "interactions": [
+    {
+      "action": "Dinlen",
+      "duration": 5,
+      "animation": "sit",
+      "energy": 16,
+      "fun": 6
+    }
+  ]
+}
