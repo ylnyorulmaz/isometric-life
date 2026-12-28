@@ -2,6 +2,7 @@ import { log } from "./log.ts";
 // Kalıcı kayıt: IndexedDB (Dexie). Açılamazsa oyun bellek içi kayıtla sürer.
 import Dexie from "dexie";
 import type { CharacterRecord, WorldRecord } from "./state.ts";
+import type { NeighborhoodRecord } from "./neighborhoodState.ts";
 
 export type Save = { world?: WorldRecord; characters: CharacterRecord[] };
 
@@ -12,6 +13,11 @@ export type Store = {
   // verilen nesnelere geri yazar.
   save(world: WorldRecord, characters: CharacterRecord[]): Promise<void>;
   clear(): Promise<void>;
+  /** The saved neighborhood, unchecked. See readNeighborhood. */
+  neighborhood(): Promise<unknown>;
+  saveNeighborhood(n: NeighborhoodRecord): Promise<void>;
+  /** Writes the neighborhood and replaces the current house in one step. */
+  travel(n: NeighborhoodRecord, next: Save): Promise<void>;
 };
 
 export class MemoryStore implements Store {
@@ -39,6 +45,25 @@ export class MemoryStore implements Store {
   async clear() {
     this.world = undefined;
     this.characters = [];
+    this.map = undefined;
+  }
+
+  private map?: NeighborhoodRecord;
+  async neighborhood() {
+    return this.map && structuredClone(this.map);
+  }
+  async saveNeighborhood(n: NeighborhoodRecord) {
+    this.map = structuredClone(n);
+  }
+  async travel(n: NeighborhoodRecord, next: Save) {
+    this.map = structuredClone(n);
+    this.world = next.world && { ...next.world };
+    for (const record of next.characters)
+      if (record.id !== undefined)
+        this.nextId = Math.max(this.nextId, record.id + 1);
+    this.characters = [];
+    await this.save(this.world as WorldRecord, next.characters);
+    if (!next.world) this.world = undefined;
   }
 }
 
@@ -88,6 +113,32 @@ class DexieStore implements Store {
     await this.db.transaction("rw", this.people, this.world, async () => {
       await this.people.clear();
       await this.world.clear();
+    });
+  }
+
+  // The neighborhood shares the world table under its own key.
+  private get records() {
+    return this.db.table<{ key: string }, string>("world");
+  }
+  async neighborhood() {
+    return this.records.get("neighborhood");
+  }
+  async saveNeighborhood(n: NeighborhoodRecord) {
+    await this.records.put(n);
+  }
+  async travel(n: NeighborhoodRecord, next: Save) {
+    await this.db.transaction("rw", this.people, this.world, async () => {
+      await this.records.put(n);
+      if (next.world) await this.world.put(next.world);
+      else await this.world.delete("world");
+      await this.people.clear();
+      for (const record of next.characters) {
+        const { id, ...rest } = record;
+        record.id =
+          id === undefined
+            ? await this.people.add(rest as CharacterRecord)
+            : await this.people.put({ ...rest, id } as CharacterRecord);
+      }
     });
   }
 }

@@ -40,6 +40,9 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
   assert.ok(careKinds.play3.gains.energy < careKinds.play.gains.energy);
   for (const kind of careOrder) {
     assert.ok(careKinds[kind].gains.fun > 0 && careKinds[kind].gains.social > 0);
+    // Any time with a pet costs a little energy, but lifts the mood overall.
+    const { fun, social, energy } = careKinds[kind].gains;
+    assert.ok(energy < 0 && fun + social + energy > 0, kind);
     assert.match(careSummary(kind), /Bağ ↑$/);
   }
   assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↓ · Bağ ↑");

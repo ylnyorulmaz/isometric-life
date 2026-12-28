@@ -797,6 +797,9 @@
       #neighborhood button:nth-child(even) i {left:61%;top:38%;z-index:1}
       #neighborhood output {display:block;font-weight:700;margin-top:16px}
       #neighborhood p {margin:6px 0 0;font-size:13px}
+      #plot-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+      #plot-actions:empty {display:none}
+      #plot-actions button {position:static;min-height:44px;padding:9px 14px;box-shadow:none;background:#205744;color:#fffbed}
     </style>
     <style>
       .menu-heading{padding:8px 10px 2px;font:700 11px system-ui;letter-spacing:.6px;text-transform:uppercase;color:#7b8a80}
@@ -934,7 +937,8 @@
       <form method="dialog"><h2 id="district">Çınar Mahallesi</h2><button aria-label="Haritayı kapat">×</button></form>
       <section aria-label="Parseller"></section>
       <output aria-live="polite"></output>
-      <p>İncelemek için bir parsel seç. Bu haritada henüz taşınma veya ziyaret yok.</p>
+      <div id="plot-actions"></div>
+      <p>Bir parsel seç: bir eve gidebilir, seçili karakteri taşıyabilir ya da boş arsaya ev kurabilirsin. Sen yokken öteki evlerde zaman durur.</p>
     </dialog>
 <button id="menu-button" hidden aria-label="Menü" aria-haspopup="true" aria-expanded="false" title="Menü">
       <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
