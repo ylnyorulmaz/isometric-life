@@ -1,0 +1,77 @@
+// A queue belongs to one resident. Tickets order competing requests across
+// residents, but later steps never reserve resources before they are ready.
+export const LIMIT = 8;
+export type Outcome = "started" | "wait" | "skip" | "done";
+type Entry<T> = { command: T; ticket: number };
+export function actionQueue<T>() {
+  const entries: Entry<T>[] = [];
+  let running = false,
+    since: number | undefined;
+  function remove(index: number) {
+    if (index < 0 || index >= entries.length) return;
+    entries.splice(index, 1);
+    if (index === 0) {
+      running = false;
+      since = undefined;
+    }
+  }
+  return {
+    get list(): readonly Entry<T>[] {
+      return entries;
+    },
+    get active() {
+      return running;
+    },
+    get waiting() {
+      return since !== undefined;
+    },
+    get ticket() {
+      return entries[0]?.ticket ?? Infinity;
+    },
+    append(batch: T[], ticket: number) {
+      if (!batch.length || entries.length + batch.length > LIMIT) return false;
+      batch.forEach((command, i) =>
+        entries.push({ command, ticket: ticket + i }),
+      );
+      return true;
+    },
+    remove,
+    clear() {
+      remove(0);
+      entries.length = 0;
+    },
+    // Called only while simulation time advances. The engine owns the
+    // current walk/interaction and applies effects only on completion.
+    tick(now: number, busy: boolean, start: (command: T) => Outcome) {
+      if (busy || !entries.length) return;
+      if (running) {
+        remove(0);
+        return "finished";
+      }
+      const result = start(entries[0].command);
+      if (result === "wait") {
+        since ??= now;
+        if (now - since < 30000) {
+          return "wait";
+        }
+        remove(0);
+        return "skip";
+      }
+      if (result === "started") {
+        running = true;
+        since = undefined;
+      } else remove(0);
+      return result;
+    },
+  };
+}
+
+// Process only residents with orders. A waiting resident must get a chance
+// to claim the released resource before autonomous decisions run.
+export function ordered<T extends { queue: { ticket: number } }>(
+  residents: T[],
+) {
+  return residents
+    .filter((p) => Number.isFinite(p.queue.ticket))
+    .sort((a, b) => a.queue.ticket - b.queue.ticket);
+}

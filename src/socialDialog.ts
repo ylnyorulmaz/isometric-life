@@ -53,8 +53,7 @@ export function socialDialog<T extends { record: { name: string } }>(
       button.textContent = socials[kind].label;
       button.onclick = () => {
         if (start(person, selected(), kind)) dialog.close();
-        else
-          error.textContent = "Yanına gidilemiyor veya başka bir etkileşimde.";
+        else error.textContent = "Sıra dolu. Önce bir eylemi çıkar.";
       };
       choices.append(button);
     }
