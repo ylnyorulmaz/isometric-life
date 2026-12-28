@@ -1,3 +1,4 @@
+import { attachment } from "./catMemory.ts";
 import type { Cell } from "./catalog.ts";
 import { freeCell, isCell } from "./state.ts";
 import { neighbors, type gridFor, type PathContext } from "./navigation.ts";
@@ -8,7 +9,15 @@ type Resident = { record: { cell: Cell }; route: Cell[] };
 const same = (a: Cell, b?: Cell) => a[0] === b?.[0] && a[1] === b[1];
 
 // The pet yields to residents. It never takes a household slot or blocks a doorway.
-export function houseCat(random = Math.random) {
+export function houseCat(random = Math.random, savedMemory?: unknown) {
+  const bond = attachment(savedMemory);
+  let trip: ReturnType<typeof bond.plan>;
+  let explore = false;
+  function abandon() {
+    trip = undefined;
+    bond.stop();
+  }
+
   let cell: Cell | undefined,
     next: Cell | undefined,
     previous: Cell | undefined;
@@ -22,13 +31,20 @@ export function houseCat(random = Math.random) {
     stride: 0,
     sit: 1,
     affection: 0,
+    sleep: 0,
+    longing: 0,
   };
   function reset(
     saved: unknown,
     grid: Grid,
     ctx: PathContext,
     people: Resident[],
+    seats: Parameters<typeof bond.layout>[0] = [],
   ) {
+    abandon();
+    explore = false;
+    bond.layout(seats, ctx);
+    pose.sleep = pose.longing = 0;
     const taken = people.flatMap((p) => [
       p.record.cell,
       ...p.route.slice(0, 2),
@@ -68,6 +84,17 @@ export function houseCat(random = Math.random) {
   ) {
     if (!cell || dt <= 0) return;
     pose.time += dt;
+    const missing = bond.missing;
+    bond.tick(dt);
+    if (missing && !bond.missing) {
+      trip = undefined;
+      wait = 0;
+      explore = false;
+    }
+    const blend = 1 - Math.exp(-5 * dt);
+    pose.sleep +=
+      ((bond.sleeping && pose.affection <= 0 ? 1 : 0) - pose.sleep) * blend;
+    pose.longing += ((bond.waiting ? 1 : 0) - pose.longing) * blend;
     pose.affection = Math.max(0, pose.affection - dt);
     const blocked = (c: Cell) =>
       people.some(
@@ -75,22 +102,47 @@ export function houseCat(random = Math.random) {
           same(c, p.record.cell) || same(c, p.route[0]) || same(c, p.route[1]),
       );
     const yieldWay = blocked(cell);
+    if (yieldWay) abandon();
     // Finish the current step before turning, or back out if someone approaches.
     if (next && blocked(next) && !yieldWay) {
+      abandon();
       next = cell;
       steps = 0;
     }
     if (!next) {
       wait -= dt;
       if (yieldWay || wait <= 0) {
-        const options = neighbors(cell, ctx, grid).filter((c) => !blocked(c));
-        const onward = options.filter((c) => !same(c, previous));
-        const choices = onward.length ? onward : options;
-        next = choices[Math.floor(random() * choices.length)];
-        if (!steps) steps = 2 + Math.floor(random() * 5);
+        bond.stop();
+        if (!trip && !yieldWay && !steps && !explore)
+          trip = bond.plan(cell, grid, ctx, blocked);
+        if (trip) {
+          if (!trip.path.length) {
+            bond.arrive(cell, trip.seat);
+            if (trip.seat)
+              pose.heading = Math.atan2(
+                trip.seat.x + trip.seat.w / 2 - pose.x,
+                trip.seat.z + trip.seat.d / 2 - pose.z,
+              );
+            wait = trip.seat ? 10 : 22;
+            explore = true;
+            trip = undefined;
+            return;
+          }
+          const target = trip.path.shift()!;
+          if (!blocked(target)) next = target;
+          else abandon();
+        }
         if (!next) {
-          wait = 1;
-          steps = 0;
+          explore = false;
+          const options = neighbors(cell, ctx, grid).filter((c) => !blocked(c));
+          const onward = options.filter((c) => !same(c, previous));
+          const choices = onward.length ? onward : options;
+          next = choices[Math.floor(random() * choices.length)];
+          if (!steps) steps = 2 + Math.floor(random() * 5);
+          if (!next) {
+            wait = 1;
+            steps = 0;
+          }
         }
       }
     }
@@ -110,14 +162,17 @@ export function houseCat(random = Math.random) {
       previous = cell;
       cell = next;
       next = undefined;
-      if (--steps <= 0) {
-        wait = 4 + random() * 6;
+      if (trip) {
+        wait = 0;
+      } else if (steps <= 1) {
         steps = 0;
-      }
+        wait = 4 + random() * 6;
+      } else steps--;
     }
   }
   return {
     pose,
+    bond,
     reset,
     update,
     get cell() {
@@ -127,6 +182,7 @@ export function houseCat(random = Math.random) {
       return !!next;
     },
     pet() {
+      abandon();
       pose.affection = 1.6;
       wait = 4;
       steps = 0;

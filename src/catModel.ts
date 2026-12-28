@@ -94,24 +94,29 @@ export function gingerCat(scene: THREE.Scene) {
   );
   heart.visible = false;
   function draw(p: CatPose, camera: THREE.Camera) {
-    const { time: t, sit, stride, affection } = p;
+    const { time: t, sit, stride, affection, sleep, longing } = p;
     root.position.set(p.x, 0.012, p.z);
     root.rotation.y = p.heading;
     torso.rotation.x = -sit * 0.53;
     torso.position.y = 0.4 - 0.048 * sit;
     head.position.set(
       0,
-      0.65 + 0.108 * sit + 0.016 * Math.sin(t * 3),
-      0.28 - 0.085 * sit,
+      0.65 +
+        0.108 * sit +
+        0.016 * Math.sin(t * 3) -
+        0.21 * sleep -
+        0.06 * longing,
+      0.28 - 0.085 * sit + 0.14 * sleep,
     );
-    head.rotation.y = 0.29 * Math.sin(t * 1.42) * sit;
-    head.rotation.z = 0.19 * affection;
-    head.rotation.x = -0.13 - 0.12 * sit;
+    head.rotation.y =
+      (0.29 + 0.42 * longing) * Math.sin(t * 1.42) * sit * (1 - sleep);
+    head.rotation.z = 0.19 * affection + 0.18 * longing;
+    head.rotation.x = -0.13 - 0.12 * sit + 0.65 * sleep + 0.2 * longing;
     const blink =
       affection > 0.35
         ? 0.12
         : Math.min(1, 0.08 + Math.abs((t % 4) - 3.2) * 11);
-    for (const eye of eyes) eye.scale.y = blink;
+    for (const eye of eyes) eye.scale.y = blink * (1 - 0.94 * sleep);
     for (const { leg, side, end } of legs) {
       leg.rotation.x = (1 - sit) * Math.sin(stride) * side * end * 0.6;
       if (end < 0) {
@@ -119,7 +124,9 @@ export function gingerCat(scene: THREE.Scene) {
         leg.position.y = 0.36 - 0.132 * sit;
       }
     }
-    tail.rotation.z = 0.35 * Math.sin(t * (affection ? 6 : 2.3)) + 0.52 * sit;
+    tail.rotation.z =
+      0.35 * (1 - 0.88 * sleep) * Math.sin(t * (affection ? 6 : 2.3)) +
+      0.52 * sit;
     tail.rotation.x = -0.12 - 0.24 * sit;
     heart.visible = affection > 0;
     if (heart.visible) {
