@@ -8,6 +8,7 @@ import {
   encounter,
   meetingPath,
   preferredSocial,
+  socialGains,
   socials,
   type Encounter,
   type Social,
@@ -61,7 +62,14 @@ import { pickEdge, type Edge } from "./edges";
 import { history, snapshot } from "./undo";
 import { timeControls } from "./timeControls";
 import { openStore } from "./store";
-import { priority, tryActions } from "./ai";
+import {
+  decide,
+  remember,
+  urgency,
+  tryActions,
+  type History,
+  type Option,
+} from "./ai";
 import { isNight, sanitizeClock, sanitizeSpeed, type Speed } from "./time";
 import {
   freeCell,
@@ -91,6 +99,7 @@ type Person = {
   motion: ReturnType<typeof motionState>;
   // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
   hold: number;
+  recent: History;
 };
 
 type Pair = { a: Person; b: Person; event: Encounter; bubble: THREE.Sprite };
@@ -440,6 +449,7 @@ async function start() {
       route: [],
       motion: motionState(people.length + 1),
       hold: 0,
+      recent: [],
     };
   }
   function refreshUi() {
@@ -614,16 +624,7 @@ async function start() {
         : socials[event.kind].verb + " · " + Math.ceil(event.remaining) + " sn";
     if (socialStatus.textContent !== text) socialStatus.textContent = text;
   }
-  function startSocial(a: Person, b: Person, kind: Social) {
-    if (
-      building ||
-      a === b ||
-      a.pair ||
-      b.pair ||
-      !people.includes(a) ||
-      !people.includes(b)
-    )
-      return false;
+  function socialRoute(a: Person, b: Person) {
     const from = a.route[0] ?? a.record.cell,
       to = b.route[0] ?? b.record.cell;
     const space = grid.clone();
@@ -636,7 +637,19 @@ async function start() {
       ])
         if (cell) space.setWalkableAt(...cell, false);
     }
-    const path = meetingPath(space, from, to, pathCtx());
+    return meetingPath(space, from, to, pathCtx());
+  }
+  function startSocial(a: Person, b: Person, kind: Social, planned?: Cell[]) {
+    if (
+      building ||
+      a === b ||
+      a.pair ||
+      b.pair ||
+      !people.includes(a) ||
+      !people.includes(b)
+    )
+      return false;
+    const path = planned ?? socialRoute(a, b);
     if (!path) return false;
     clearPending(a);
     clearPending(b);
@@ -659,6 +672,7 @@ async function start() {
     scene.remove(pair.bubble);
     for (const p of [pair.a, pair.b]) {
       p.tag.sprite.position.y = 2.66;
+      if (completed) remember(p.recent, "social:" + pair.event.kind, activeMs);
       p.pair = undefined;
       p.route = p.route.slice(0, 1);
       p.hold = activeMs + (completed ? 6000 : 15000);
@@ -697,6 +711,73 @@ async function start() {
     if (selected?.pair === pair) showSocial(pair);
     dirty = true;
   }
+  function chooseActivity(person: Person, now: number) {
+    type Target =
+      { item: Item; index: number } | { other: Person; kind: Social };
+    const options: Option<Target>[] = [];
+    const night = isNight(clock);
+    const { needs, personality, cell } = person.record;
+    if (!night)
+      for (const other of people) {
+        if (
+          other === person ||
+          other.pair ||
+          other.pending ||
+          other.route.length ||
+          now < other.hold ||
+          (other === selected && choosing)
+        )
+          continue;
+        const kind = preferredSocial(person.record, other.record);
+        if (!kind) continue;
+        const base = {
+          action: socials[kind].label,
+          duration: socials[kind].duration,
+        };
+        options.push({
+          target: { other, kind },
+          key: "social:" + kind,
+          action: { ...base, ...socialGains(kind, person.record) },
+          partnerBenefit: urgency(
+            { ...base, ...socialGains(kind, other.record) },
+            other.record.needs,
+          ),
+          route: () => socialRoute(person, other),
+        });
+      }
+    let free: ReturnType<typeof reservedFor> | undefined;
+    for (const item of items) {
+      if (owner.has(item)) continue;
+      let cached: Cell[] | undefined;
+      const route = () => {
+        if (cached) return cached;
+        free ??= reservedFor(person);
+        for (const goal of approachCells(item, cell, pathCtx())) {
+          if (!free.isWalkableAt(...goal)) continue;
+          const path = pathTo(free, cell, goal, pathCtx());
+          if (path.length) return (cached = path);
+        }
+        return (cached = []);
+      };
+      item.data.interactions.forEach((action, index) =>
+        options.push({
+          target: { item, index },
+          key: item.data.id + ":" + index,
+          action,
+          route,
+        }),
+      );
+    }
+    const choice = decide(
+      { needs, personality, night, now, history: person.recent },
+      options,
+    );
+    if (!choice) return false;
+    const { target, path } = choice;
+    if ("other" in target)
+      return startSocial(person, target.other, target.kind, path);
+    return useItem(person, target.item, target.index, false, path);
+  }
   function think(now: number) {
     if (now - thoughtAt < 1500) return;
     thoughtAt = now;
@@ -711,35 +792,7 @@ async function start() {
       )
         continue;
       cursor = (cursor + n + 1) % people.length;
-      const night = isNight(clock);
-      if (!night) {
-        for (const other of people) {
-          if (
-            other === person ||
-            other.pair ||
-            other.pending ||
-            other.route.length ||
-            now < other.hold ||
-            (other === selected && choosing)
-          )
-            continue;
-          const kind = preferredSocial(person.record, other.record);
-          if (kind && startSocial(person, other, kind)) return;
-        }
-      }
-      const started = tryActions(
-        items,
-        (item, a) =>
-          owner.has(item)
-            ? 0
-            : priority(
-                a,
-                person.record.needs,
-                night,
-                person.record.personality,
-              ),
-        (item, i) => useItem(person, item, i),
-      );
+      const started = chooseActivity(person, now);
       if (!started) {
         person.hold = now + 1500;
         if (
@@ -918,9 +971,9 @@ async function start() {
   });
   update(selected!.record.needs);
 
-  function move(person: Person, goal: Cell) {
+  function move(person: Person, goal: Cell, planned?: Cell[]) {
     const from = person.route[0] || person.record.cell;
-    const path = pathTo(reservedFor(person), from, goal, pathCtx());
+    const path = planned ?? pathTo(reservedFor(person), from, goal, pathCtx());
     if (!path.length) return false;
     if (person.pair) endSocial(person.pair);
     person.route = person.route.length ? path : path.slice(1);
@@ -1079,7 +1132,13 @@ async function start() {
   syncParcelCamera();
   // `forced` oyuncu emridir: başka bir karakterin rezervasyonunu bozar.
   // Otonom istekler dolu eşyayı kullanmaz ve başarısız olursa false döner.
-  function useItem(person: Person, item: Item, index: number, forced = false) {
+  function useItem(
+    person: Person,
+    item: Item,
+    index: number,
+    forced = false,
+    planned?: Cell[],
+  ) {
     const mine = person === selected;
     const held = owner.get(item);
     if (held && held !== person && !forced) return false;
@@ -1087,15 +1146,15 @@ async function start() {
       if (mine) notice(item.data.name);
       return false;
     }
-    const edges = approachCells(
-      item,
-      person.route[0] || person.record.cell,
-      pathCtx(),
-    );
+    const edges = planned
+      ? [planned.at(-1)!]
+      : approachCells(item, person.route[0] || person.record.cell, pathCtx());
     if (
       !edges.some(
         (p) =>
-          grid.isWalkableAt(...p) && !occupied(person, p) && move(person, p),
+          grid.isWalkableAt(...p) &&
+          !occupied(person, p) &&
+          move(person, p, planned),
       )
     ) {
       if (mine && forced) notice("Yol yok.");
@@ -1156,6 +1215,11 @@ async function start() {
       return;
     }
 
+    remember(
+      person.recent,
+      pending.item.data.id + ":" + pending.index,
+      activeMs,
+    );
     clearPending(person);
     if (mine) {
       update(person.record.needs);

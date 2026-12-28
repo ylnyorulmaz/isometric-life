@@ -131,14 +131,18 @@ export function advanceSocial(
   event.remaining = Math.max(0, event.remaining - dt);
   if (event.remaining > 0) return false;
   for (const person of [a, b]) {
-    const { bond } = person.personality;
-    const effects = {
-      talk: { social: bond === "talk" ? 29 : 22, fun: 3 },
-      joke: { social: 14, fun: bond === "joke" ? 28 : 16 },
-      hug: { social: bond === "hug" ? 30 : 21, fun: bond === "hug" ? 10 : 4 },
-      argue: { social: -13, fun: -6, energy: -4 },
-    };
-    apply(person.needs, effects[event.kind]);
+    apply(person.needs, socialGains(event.kind, person));
   }
   return true;
+}
+
+export function socialGains(kind: Social, person: CharacterRecord) {
+  const { bond } = person.personality;
+  const effects = {
+    talk: { social: bond === "talk" ? 29 : 22, fun: 3 },
+    joke: { social: 14, fun: bond === "joke" ? 28 : 16 },
+    hug: { social: bond === "hug" ? 30 : 21, fun: bond === "hug" ? 10 : 4 },
+    argue: { social: -13, fun: -6, energy: -4 },
+  };
+  return effects[kind];
 }
