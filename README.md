@@ -21,11 +21,19 @@ An isometric, single-player room prototype built with TypeScript, Three.js, Path
 | Build mode | İnşaat button or Menu → İnşaat modu (D): walls, windows, doors, floors, paint, roof, fence, parcels, place/move/delete furniture |
 | Menu | ☰ button, bottom left |
 
-The actor walks to furniture before applying a timed effect. Tap the sofa to choose Otur (sit) or Uyu (sleep). Tap a queued step or press Escape to cancel the current step. Effects apply only at completion. Tap a need to use the item with the largest reachable matching gain among available items. Furniture takes part in the action: the fridge door swings open, and the phone handset or a book leaves the furniture while the character uses it and returns afterwards. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay only during active simulation. Each meter loses a share of its current value: the listed per-minute rate applies at 100 and shrinks in proportion as the meter empties, so needs fall fast when full and slowly when low. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Prices are metadata for a future shop. The in-game calendar follows your browser’s local date and time zone when you start or reset a world; seasons adjust how quickly needs fall (for example faster hygiene loss in summer, faster energy loss in winter). Build mode pauses the clock and needs.
+The actor walks to furniture before applying a timed effect. Tap the sofa to choose Otur (sit) or Uyu (sleep). Tap a queued step or press Escape to cancel the current step. Effects apply only at completion, except for sleep. Tap a need to use the item with the largest reachable matching gain among available items. Furniture takes part in the action: the fridge door swings open, and the phone handset or a book leaves the furniture while the character uses it and returns afterwards. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay only during active simulation. Each meter loses a share of its current value: the listed per-minute rate applies at 100 and shrinks in proportion as the meter empties, so needs fall fast when full and slowly when low. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Prices are metadata for a future shop. The in-game calendar follows your browser’s local date and time zone when you start or reset a world; seasons adjust how quickly needs fall (for example faster hygiene loss in summer, faster energy loss in winter). Build mode pauses the clock and needs.
+
+## Time and sleep
+
+At 1× one real second is one game minute. 2× and 3× run the same simulation faster: needs, walking, actions, decisions and queue timeouts all follow game time, at any frame rate. After a player command, the pause before a resident acts independently again is measured in real seconds.
+
+Sleep restores energy for every game minute in bed, so an interrupted sleep keeps what it earned and a few minutes no longer replace a night. The sofa restores 65 energy in three game hours. Hunger, hygiene, fun, social and bladder fall at 35% of their usual rate meanwhile. Residents get up when their energy is full. When the whole household is asleep one real second is one game hour, and nobody gets up before 06:00. If one resident is up, time runs normally. By day, idle residents only go to bed below 30 energy and otherwise sit down to rest.
+
+Each resident needs a free sofa. With two residents and one sofa they sleep in turns, so the night is not skipped until you place a second one.
 
 ## Saving
 
-Progress is stored in the browser with IndexedDB through Dexie.js, so a reload continues where you left off. Characters, their needs, the furniture layout, the camera and the selected character are saved automatically every few seconds and whenever the tab is hidden or closed. Needs and the clock freeze while hidden, closed, paused or building. Manual pause persists on reload. Sleep speeds up time only when everyone sleeps. Empty layouts stay empty on every parcel. A failed write displays a warning until a retry succeeds. If IndexedDB is unavailable the game still runs, but nothing is kept after the tab closes.
+Progress is stored in the browser with IndexedDB through Dexie.js, so a reload continues where you left off. Characters, their needs, the furniture layout, the camera and the selected character are saved automatically every few seconds and whenever the tab is hidden or closed. Needs and the clock freeze while hidden, closed, paused or building. Manual pause persists on reload. Sleep speeds up time only when everyone sleeps. Saves carry a version number. Older saves are upgraded on load, and a save from a newer version of the game is left untouched with a message instead of being overwritten. Empty layouts stay empty on every parcel. A failed write displays a warning until a retry succeeds. If IndexedDB is unavailable the game still runs, but nothing is kept after the tab closes.
 
 ## Characters
 
@@ -43,13 +51,13 @@ Tap furniture, a destination, a need or a social choice to plan up to eight step
 
 The strip scrolls horizontally. Tap any step to remove it, press Escape for the first step (or close the action picker), or choose **Temizle** to stop the whole plan. Switching residents keeps their queues. Plans are session-only and clear on reload, entering build mode or shuffling the layout.
 
-Only an active step reserves its furniture, including the walk to it. Other residents wait for release or use an available alternative for a need. Ready orders run in request order before autonomy. A busy resource shows **Bekliyor**. After 30 active seconds of waiting the step is skipped. Missing or unreachable targets are skipped without applying effects. Completion, interruption and removal release the reservation.
+Only an active step reserves its furniture, including the walk to it. Other residents wait for release or use an available alternative for a need. Ready orders run in request order before autonomy. A busy resource shows **Bekliyor**. After 30 game seconds of waiting the step is skipped, unless someone in the house is asleep. Missing or unreachable targets are skipped without applying effects. Completion, interruption and removal release the reservation.
 
 ## Utility AI
 
-Every 1.5 active seconds one idle resident compares reachable, unclaimed furniture with available daytime social encounters. Walking time uses the actual route and personal pace. Duration, need deficits, side effects, mood, personality and the other participant's potential benefit influence the choice. A reachable action helping a physical meter below 24 takes precedence over noncritical options. Manual commands and need-button shortcuts keep their own controls.
+Every 1.5 game seconds (at 1×) one idle resident compares reachable, unclaimed furniture with available daytime social encounters. Walking time uses the actual route and personal pace. Duration, need deficits, side effects, mood, personality and the other participant's potential benefit influence the choice. A reachable action helping a physical meter below 24 takes precedence over noncritical options. Manual commands and need-button shortcuts keep their own controls.
 
-The last three completed actions per resident are kept in memory for this session. Repeating an activity within 60 active seconds lowers its appeal unless critical. After 90 active seconds without a completion, content residents can pursue a preferred daytime activity before a meter becomes urgent. These timers pause with the simulation and reset on reload. They do not change saved personality or create permanent relationships.
+The last three completed actions per resident are kept in memory for this session. Repeating an activity within 60 game seconds lowers its appeal unless critical. After 90 game seconds without a completion, content residents can pursue a preferred daytime activity before a meter becomes urgent. These timers pause with the simulation and reset on reload. They do not change saved personality or create permanent relationships.
 
 ## Social interactions
 
@@ -85,8 +93,9 @@ Use Node.js 24 and npm. Run `npm ci`, `npm test` and `npm run build`. Refresh in
 - src/worldscene.ts, src/actor.ts and src/poses.ts build the lot and character; src/look.ts defines the appearance options.
 - src/navigation.ts handles movement planning and layout changes.
 - src/camera.ts handles camera and pointer gestures.
-- src/store.ts and src/state.ts handle IndexedDB persistence and saved-state validation.
+- src/store.ts, src/saves.ts and src/state.ts handle IndexedDB persistence, save versions and saved-state validation.
 - src/menu.ts, src/creator.ts and src/labels.ts build the menu, the character creator and name tags.
+- src/simulation.ts and src/time.ts advance needs, sleep and the clock. src/autonomy.ts decides what idle residents do.
 - src/main.ts coordinates input, walking, interactions and rendering.
 
 Bundled dependencies are listed in THIRD_PARTY_NOTICES.txt.

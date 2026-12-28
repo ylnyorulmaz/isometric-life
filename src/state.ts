@@ -33,6 +33,8 @@ export type CameraState = {
 };
 
 export type WorldRecord = {
+  // Missing in saves made before versioning. See saves.ts.
+  version?: number;
   companionSeeded?: boolean;
   pets?: PetRecord[];
   catCell?: Cell;

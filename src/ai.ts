@@ -10,6 +10,9 @@ import { effect, keys, moodScore, type Needs } from "./needs.ts";
 
 // Bir ihtiyaç bu değerin altına düşünce giderilmeye değer sayılır.
 export const ACT_BELOW = 55;
+// By day only an exhausted resident goes to bed. Sitting covers mild tiredness,
+// so the household is tired at the same time in the evening.
+export const NAP_BELOW = 30;
 
 // Eylemin puanı: giderdiği ihtiyacın açığı çarpı kazancı. 0 ise acil ihtiyaç yok.
 export function urgency(action: Action, needs: Needs, p?: Personality) {
@@ -50,7 +53,9 @@ export function priority(
 ) {
   const score = urgency(action, needs, p) * (p ? preference(action, p) : 1);
   if (action.animation !== "sleep") return score;
-  return needs.energy < ACT_BELOW ? score * (night ? 3 : 1) : 0;
+  return needs.energy < (night ? ACT_BELOW : NAP_BELOW)
+    ? score * (night ? 3 : 1)
+    : 0;
 }
 
 // Short-lived variety, not a permanent change to the resident's personality.

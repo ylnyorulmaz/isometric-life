@@ -3,7 +3,7 @@ export const MINUTES_PER_DAY = 24 * 60;
 export const START_CLOCK = 8 * 60;
 export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
-// Uyurken 1 gerçek saniye = 1 oyun saati.
+// Herkes uyurken 1 gerçek saniye = 1 oyun saati. Uyku kazancı da saate uyar.
 export const SLEEP_BOOST = 60;
 export const SUNRISE = 6;
 export const SUNSET = 20;
@@ -54,6 +54,14 @@ export function formatClock(clock: number) {
     day: day + 1,
     weekday: WEEKDAYS[day % 7],
   };
+}
+
+// "2 sa 10 dk". Süreler oyun saatine göredir.
+export function formatMinutes(minutes: number) {
+  const total = Math.max(1, Math.ceil(minutes));
+  const h = Math.floor(total / 60),
+    m = total % 60;
+  return [h && h + " sa", m && m + " dk"].filter(Boolean).join(" ");
 }
 
 // Güneşin yüksekliği (1 tepe, 0 ufuk, eksi değerler gece), gündüz oranı ve

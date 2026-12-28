@@ -1,4 +1,4 @@
-# Avlu visual assets
+# SUDE visual assets
 
 [MIT](LICENSE) covers the project code and its technical documentation. This includes the TypeScript functions that draw procedural objects.
 

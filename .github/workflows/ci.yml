@@ -1,4 +1,4 @@
-name: Avlu CI
+name: SUDE CI
 on:
   pull_request:
   push:

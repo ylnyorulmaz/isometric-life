@@ -3,8 +3,15 @@ import {
   socialEffects,
   type Personality,
 } from "./personality.ts";
-import { apply, decay, type Needs } from "./needs.ts";
-import { activeRate, advance, MINUTES_PER_DAY, type Speed } from "./time.ts";
+import { apply, decay, effect, keys, type Needs } from "./needs.ts";
+import {
+  activeRate,
+  advance,
+  isNight,
+  MINUTES_PER_DAY,
+  SLEEP_BOOST,
+  type Speed,
+} from "./time.ts";
 import {
   calendarOnGameDay,
   seasonDecayModifiers,
@@ -27,17 +34,59 @@ type Resident = {
   pending?: { index: number; item: { data: { interactions: Action[] } } };
 };
 
-// The clock can skip the night. Needs and actions always use normal game seconds.
+// Longest slice simulated at once, in game seconds. Longer frames are split so
+// every speed and frame rate walks, decays and decides alike.
+export const STEP = 0.05;
+// A stalled page slows the whole game down instead of jumping ahead.
+export const MAX_FRAME = 0.25;
+export function slices(seconds: number, rate: number) {
+  const real = Number.isFinite(seconds)
+    ? Math.min(MAX_FRAME, Math.max(0, seconds))
+    : 0;
+  const count = Math.max(1, Math.ceil((real * rate) / STEP - 1e-9));
+  return { count, seconds: real / count };
+}
+
+// A sleep action restores its listed energy over duration × this many game
+// minutes, so nine units on the sofa are a three hour sleep for 65 energy.
+export const SLEEP_MINUTES = 20;
+// Other needs fall more slowly in bed. Energy does not fall at all.
+export const SLEEP_DECAY = 0.35;
+export const isSleep = (a?: Action) =>
+  !!a && a.animation === "sleep" && effect(a, "energy") > 0;
+export const asleep = ({ pending, route }: Resident) =>
+  !!pending &&
+  !route.length &&
+  isSleep(pending.item.data.interactions[pending.index]);
+// Everything here depends only on game minutes, never on who else is asleep.
+export function stepSleep(
+  needs: Needs,
+  action: Action,
+  minutes: number,
+  mods: ReturnType<typeof personalDecay>,
+) {
+  const slow = Object.fromEntries(
+    keys.map((k) => [k, k === "energy" ? 0 : (mods[k] ?? 1) * SLEEP_DECAY]),
+  );
+  decay(needs, minutes, slow);
+  const share = minutes / (action.duration * SLEEP_MINUTES);
+  apply(
+    needs,
+    Object.fromEntries(keys.map((k) => [k, effect(action, k) * share])),
+  );
+}
+export const sleepMinutesLeft = (needs: Needs, action: Action) =>
+  ((100 - needs.energy) / effect(action, "energy")) *
+  action.duration *
+  SLEEP_MINUTES;
+// A rested household stays in bed until morning when nobody is up.
+export const wakes = (needs: Needs, clock: number, everyone: boolean) =>
+  needs.energy >= 100 - 1e-6 && !(everyone && isNight(clock));
+
+// While everyone sleeps the clock runs faster and sleep keeps pace with it.
 export function stepSimulation(t: Tick, people: Resident[]) {
   const rate = activeRate(t.speed, t.paused, t.building, t.hidden);
-  const sleeping =
-    rate > 0 &&
-    people.length > 0 &&
-    people.every(
-      ({ pending, route }) =>
-        !route.length &&
-        pending?.item.data.interactions[pending.index]?.animation === "sleep",
-    );
+  const sleeping = rate > 0 && people.length > 0 && people.every(asleep);
   const seconds = Number.isFinite(t.seconds) ? Math.max(0, t.seconds) : 0;
   const dt = seconds * rate;
   if (dt) {
@@ -46,18 +95,24 @@ export function stepSimulation(t: Tick, people: Resident[]) {
       Math.floor(t.clock / MINUTES_PER_DAY),
     );
     const mods = seasonDecayModifiers(seasonForIsoDate(date));
-    for (const person of people)
-      decay(
-        person.record.needs,
-        dt,
-        personalDecay(mods, person.record.personality),
-      );
+    for (const person of people) {
+      const { needs, personality } = person.record;
+      const own = personalDecay(mods, personality);
+      const { pending } = person;
+      if (pending && asleep(person))
+        stepSleep(
+          needs,
+          pending.item.data.interactions[pending.index],
+          dt * (sleeping ? SLEEP_BOOST : 1),
+          own,
+        );
+      else decay(needs, dt, own);
+    }
   }
   return {
     clock: advance(t.clock, seconds, rate, sleeping),
     sleeping,
     dt,
-    movementDt: Math.min(0.05, seconds) * rate,
   };
 }
 export function stepAction(
@@ -73,6 +128,8 @@ export function stepAction(
   apply(needs, socialEffects(action, personality));
   return true;
 }
+// Tiles per game second at a steady pace.
+export const WALK_SPEED = 4;
 export function stepMovement(
   position: { x: number; z: number },
   heading: number,
@@ -82,7 +139,7 @@ export function stepMovement(
   const dx = x + 0.5 - position.x,
     dz = z + 0.5 - position.z;
   const distance = Math.hypot(dx, dz),
-    step = Math.min(distance, dt * 4);
+    step = Math.min(distance, dt * WALK_SPEED);
   const angle = Math.atan2(dx, dz) - heading;
   const fraction = distance ? step / distance : 1;
   return {
@@ -92,6 +149,8 @@ export function stepMovement(
       heading +
       Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-19 * dt)),
     step,
+    // Unused time carries over to the next tile of the route.
+    left: Math.max(0, dt - step / WALK_SPEED),
     arrived: step >= distance,
   };
 }
