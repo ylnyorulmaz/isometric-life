@@ -742,6 +742,12 @@
       #social [data-social=argue] {color:#9c3922;background:#f9e6db}
       #social-close,#switch-person {background:#f1ead9;color:#254539}
       #social .dialog-actions {justify-content:space-between}
+      #connections {background:#f4efdf;border-radius:14px;margin:12px 0 0;padding:10px 14px;font-size:14px;font-variant-numeric:tabular-nums}
+      #connections>div+div {border-top:1px solid #dccfb6;padding-top:8px;margin-top:8px}
+      #connections small {display:block;color:#445b4d;margin-top:3px;font-size:13px;white-space:pre-wrap}
+      #connections summary {cursor:pointer;color:#893d23;font-weight:650;padding:13px 0}
+      #connections details div {font-size:13px;padding:4px 0}
+      #social button:disabled {opacity:.54;cursor:default}
       #social-error {color:#9c3922}
       #social-status {padding:0 7px;font-size:13px;font-weight:600}
       #preview {align-self:flex-start;cursor:default}
@@ -1053,6 +1059,7 @@
         <b id="social-title">Sosyalleş</b>
         <label for="partner">Kiminle?</label>
         <select id="partner"></select>
+        <section id="connections" aria-label="İlişki ve ortak anılar" aria-live="polite"></section>
         <div id="social-choices"></div>
         <p id="social-error" role="alert"></p>
         <div class="dialog-actions">

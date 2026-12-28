@@ -1,3 +1,4 @@
+import { identify } from "./relationships.ts";
 // Versioned saves. Add a step here whenever the stored shape changes meaning.
 // state.ts and world.ts still repair missing or damaged fields afterwards.
 import type { Save } from "./store.ts";
@@ -8,6 +9,11 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   (save) => {
     if (save.world) save.world.journal ??= { pages: {}, events: [] };
+    return save;
+  },
+  (save) => {
+    for (const resident of save.characters)
+      if (resident && typeof resident === "object") identify(resident);
     return save;
   },
 ];

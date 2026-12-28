@@ -1,3 +1,4 @@
+import { identify, refusesHug, rememberEncounter } from "./relationships";
 import { readJournal, recordMoment } from "./journal";
 import { journalView } from "./journalView";
 import { neighborhood } from "./neighborhood";
@@ -487,7 +488,7 @@ export async function start() {
   };
 
   // Kayıt: ihtiyaçlar sürekli değiştiği için kısa aralıklarla yazılır.
-  let saving = false,
+  let saving: Promise<void> | undefined,
     again = false,
     resetting = false,
     saveTimer: number;
@@ -527,13 +528,14 @@ export async function start() {
       again = true;
       return;
     }
-    saving = true;
+
     const revision = diary.revision;
     try {
-      await store.save(
+      saving = store.save(
         world(),
         people.map((person) => person.record),
       );
+      await saving;
       diary.saved(revision, true);
       if (store.persistent) warning.textContent = "";
     } catch (error) {
@@ -541,7 +543,7 @@ export async function start() {
       warning.textContent = friendly.save;
       debugLog("warn", "Kayıt yazılamadı", error);
     } finally {
-      saving = false;
+      saving = undefined;
       if (again) {
         again = false;
         void flush();
@@ -559,11 +561,13 @@ export async function start() {
   }
 
   function handleTap(event: PointerEvent) {
-    if (loadingEdit) return;
+    if (loadingEdit || resetting) return;
     if (building) {
       loadingEdit = true;
       void buildTap(event)
-        .catch((error) => report("İnşaat dokunuşu başarısız", error, friendly.action))
+        .catch((error) =>
+          report("İnşaat dokunuşu başarısız", error, friendly.action),
+        )
         .finally(() => (loadingEdit = false));
     } else tap(event);
   }
@@ -609,6 +613,12 @@ export async function start() {
     },
   });
   function spawn(record: CharacterRecord): Person {
+    identify(record);
+    if (people.some((p) => p.record.personKey === record.personKey)) {
+      record.personKey = undefined;
+      identify(record);
+      record.ties = {};
+    }
     const rig = character(scene, record.look);
     const [x, z] = record.cell;
     rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
@@ -721,6 +731,20 @@ export async function start() {
       }
       case "social":
         if (!people.includes(c.other)) return "skip";
+        if (c.kind === "hug" && refusesHug(c.other.record, p.record)) {
+          const note =
+            c.other.record.name +
+            " şu an sarılmak istemiyor. Önce konuşmayı dene.";
+          showCatNote(note);
+          log(
+            c.other.record.name +
+              ", " +
+              p.record.name +
+              " ile sarılmak istemedi.",
+          );
+          saveSoon();
+          return "done";
+        }
         if (
           busy(c.other) ||
           c.other.queue.ticket < p.queue.ticket ||
@@ -980,6 +1004,13 @@ export async function start() {
       resetPose(p.rig);
     }
     if (completed) {
+      const milestone = rememberEncounter(
+        pair.a.record,
+        pair.b.record,
+        pair.event.kind,
+        clock,
+        plot.name,
+      );
       const ending = {
         talk: "sohbet etti",
         hug: "birbirine sarıldı",
@@ -989,6 +1020,7 @@ export async function start() {
       log(
         pair.a.record.name + " ve " + pair.b.record.name + " " + ending + ".",
       );
+      if (milestone) log(milestone);
       if (selected === pair.a || selected === pair.b) {
         status.textContent = "✓ " + socials[pair.event.kind].label;
         update(selected.record.needs);
@@ -2106,6 +2138,7 @@ export async function start() {
   // Without lasting storage a reload would lose both houses, so the street
   // stays closed until saving works.
   function canTravel() {
+    if (resetting) return false;
     if (store.persistent) return true;
     notice("Kayıt kapalıyken başka eve geçilemez.");
     return false;
@@ -2118,6 +2151,7 @@ export async function start() {
   ) {
     clearTimeout(saveTimer);
     resetting = true;
+    if (saving) await saving.catch(() => {});
     const trip = moveHouse(
       hood,
       { world: world(), characters: current },
@@ -2163,15 +2197,46 @@ export async function start() {
       ))
     )
       return;
-    const record = { ...person.record, cell: [0, 0] as Cell };
-    if (last) return leaveFor(moveResident(map, record, i), i, []);
-    map = moveResident(map, record, i);
-    detach(person);
+    if (resetting || !people.includes(person)) return;
+    // The database key is local to a house. Social identity travels with the resident.
+    const record = { ...person.record, id: undefined, cell: [0, 0] as Cell };
+    const nextMap = moveResident(map, record, i);
+    if (last) return leaveFor(nextMap, i, []);
+    resetting = true;
+    clearTimeout(saveTimer);
     try {
-      await store.saveNeighborhood(map);
+      if (saving) await saving.catch(() => {});
+      const rest = people.filter((p) => p !== person).map((p) => p.record);
+      const current = world();
+      current.selected = rest[0].id ?? 0;
+      current.activities = current.activities?.filter(
+        (a) => a.who !== record.createdAt,
+      );
+      for (const a of current.activities ?? []) {
+        if (a.doing?.type === "social" && a.doing.with === record.createdAt) {
+          a.doing = undefined;
+          a.queued = false;
+        }
+        a.plan = a.plan.filter(
+          (o) => o.type !== "social" || o.with !== record.createdAt,
+        );
+      }
+      // Commit both houses before detaching the on-screen actor. On failure
+      // the original household, orders and map remain intact.
+      await store.travel(nextMap, { world: current, characters: rest });
     } catch (error) {
-      report("Taşınma kaydedilemedi", error, friendly.save);
+      report(
+        "Taşınma kaydedilemedi",
+        error,
+        "Taşınma kaydedilemedi. Sakin eski evinde kaldı. Yeniden dene.",
+      );
+      return;
+    } finally {
+      resetting = false;
     }
+    map = nextMap;
+    detach(person);
+    log(name + " artık " + place + " evinde yaşıyor.");
     void flush();
     notice(name + " " + place + " evine taşındı.");
   }
@@ -2434,6 +2499,7 @@ export async function start() {
   let elapsed = 0,
     lastIdleFrame = 0;
   const suspended = () =>
+    resetting ||
     document.hidden ||
     diary.open ||
     mapView.open ||
