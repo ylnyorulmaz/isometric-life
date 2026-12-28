@@ -89,6 +89,7 @@ export function pose(
   }
   if (animation === "sit" || animation === "sleep") {
     const sleep = animation === "sleep";
+    const sofa = item.data.model === "sofa";
     // A bed is lain along its length with the head on the pillow. The sofa
     // keeps its own offsets: across the seat, feet by the right armrest.
     const bed = sleep && item.data.model === "bed";
@@ -106,18 +107,59 @@ export function pose(
     y = sleep
       ? (bed ? 1.04 : 1.34) + 0.018 * Math.sin(t * 3)
       : 1.18 - HIP * rig.height;
+    // Sitting down and getting up lean the chest over the knees.
+    const rise = Math.sin(Math.PI * f);
     if (sleep) {
-      for (const eye of rig.eyes) eye.scale.y = 0.061 - 0.05 * f;
-      rig.spine.scale.z = 1 + 0.045 * Math.sin(t * 2) * f;
-      body.rotation.x = (-Math.PI / 2) * f;
-      for (const arm of arms) arm.rotation.x = -0.25 * f;
+      // First sit on the edge facing out, then swing the legs up and lie back.
+      const lie = smooth((t - 0.4) / 0.6) * smooth(left / 0.6),
+        perch = 1 - lie;
+      const ex = dx * 0.55,
+        ez = dz * 0.55;
+      x = ex + (x - ex) * lie;
+      z = ez + (z - ez) * lie;
+      const seat = (bed ? 0.88 : 1.18) - HIP * rig.height;
+      y = seat + (y - seat) * lie;
+      const out = Math.atan2(-dx, -dz),
+        swing = Math.atan2(Math.sin(angle - out), Math.cos(angle - out));
+      angle = out + swing * lie;
+      for (const eye of rig.eyes) eye.scale.y = 0.061 - 0.05 * lie * f;
+      rig.spine.scale.z = 1 + 0.045 * Math.sin(t * 2) * lie * f;
+      rig.spine.rotation.x = (0.3 * rise * perch + 0.12 * perch) * f;
+      body.rotation.x = (-Math.PI / 2) * lie * f;
+      // In bed the legs rest almost straight; on the short sofa they curl.
+      const thigh = sofa ? -0.55 : -0.18,
+        shin = sofa ? 1.05 : 0.32;
+      for (const [i, leg] of legs.entries())
+        leg.rotation.x =
+          ((-Math.PI / 2) * perch + (thigh - (i ? 0.08 : 0)) * lie) * f;
+      for (const [i, knee] of knees.entries())
+        knee.rotation.x =
+          ((Math.PI / 2) * perch + (shin + (i ? 0.16 : 0)) * lie) * f;
+      // One hand rests on the chest, the other by the side or on the belly.
+      arms[0].rotation.x = (-0.42 * perch - 0.55 * lie) * f;
+      elbows[0].rotation.x = (-0.9 * perch - 1.55 * lie) * f;
+      arms[1].rotation.x = (-0.42 * perch - (sofa ? 0.5 : 0.12) * lie) * f;
+      elbows[1].rotation.x = (-0.9 * perch - (sofa ? 1.3 : 0.25) * lie) * f;
+      rig.head.rotation.z = 0.2 * lie * f;
+      rig.head.rotation.x = -0.12 * lie * f;
     } else {
-      rig.spine.rotation.x = -0.065 * f;
+      // A sofa invites leaning back with an arm along the backrest.
+      rig.spine.rotation.x = ((sofa ? -0.15 : -0.065) + 0.38 * rise) * f;
+      rig.spine.scale.z = 1 + 0.012 * Math.sin(t * 1.9) * f;
       rig.head.rotation.y = 0.19 * f * Math.sin(t * 1.7);
-      for (const leg of legs) leg.rotation.x = (-Math.PI / 2) * f;
+      rig.head.rotation.x = (sofa ? 0.08 : 0) * f;
+      for (const [i, leg] of legs.entries()) {
+        leg.rotation.x = (-Math.PI / 2) * f;
+        leg.rotation.z = (i ? -0.07 : 0.07) * f;
+      }
       for (const knee of knees) knee.rotation.x = (Math.PI / 2) * f;
       for (const arm of arms) arm.rotation.x = -0.42 * f;
       for (const elbow of elbows) elbow.rotation.x = -0.9 * f;
+      if (sofa) {
+        arms[1].rotation.x = -0.2 * f;
+        arms[1].rotation.z = 0.55 * f;
+        elbows[1].rotation.x = -0.55 * f;
+      }
     }
   } else if (animation === "run") {
     // On the belt, facing the console at the model's -z end.
@@ -236,6 +278,20 @@ export function pose(
     temp.copy(props.snack.position);
     props.snack.position.lerpVectors(start, temp, hold);
     const door = item.parts?.door;
-    if (door) door.rotation.y = 1.08 * smooth(t / 0.5) * smooth(left / 0.5);
+    if (door) {
+      // The free hand pulls the door open, it swings a little past and
+      // settles, and the same hand pushes it shut at the end.
+      const p = Math.min(1, Math.max(0, (t - 0.18) / 0.55)) - 1;
+      const swing = 1 + 2.2 * p ** 3 + 1.2 * p ** 2;
+      const open = swing * smooth((left - 0.05) / 0.5);
+      door.rotation.y = 1.08 * open;
+      const handle =
+        smooth(t / 0.25) * (1 - smooth((t - 0.8) / 0.3)) +
+        smooth((0.75 - left) / 0.25) * smooth(left / 0.1);
+      const pull = Math.min(1, handle);
+      arms[0].rotation.x = -1.15 * pull;
+      arms[0].rotation.y = 0.35 * pull;
+      elbows[0].rotation.x = -(0.35 + 0.4 * open) * pull;
+    }
   }
 }

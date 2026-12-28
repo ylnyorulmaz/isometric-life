@@ -9,6 +9,9 @@ import { floorSwatches, swatchColor, wallSwatches } from "./materials.ts";
 import { openingAt } from "./structure.ts";
 import { isPerimeterEdge, parseEdge, type Edge } from "./edges.ts";
 
+// How close a Sude comes before a door opens, and how far it swings.
+export const DOOR_REACH = 1.15;
+export const DOOR_OPEN = 1.45;
 export function worldScene(scene: THREE.Scene, world: WorldState) {
   let cx = world.lotW / 2;
   let cz = world.lotD / 2;
@@ -58,6 +61,13 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     ]),
   );
   const buildRoot = group(scene);
+  const doors: {
+    hinge: THREE.Group;
+    x: number;
+    z: number;
+    vertical: boolean;
+    side: number;
+  }[] = [];
   const roofRoot = group(scene);
   roofRoot.name = "roof";
   buildRoot.name = "structure";
@@ -166,6 +176,33 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
       );
     }
   }
+  // Opens each door away from whoever comes close and closes it behind them.
+  function swingDoors(points: { x: number; z: number }[], seconds: number) {
+    let moved = false;
+    const ease = Math.min(1, seconds * 7);
+    for (const door of doors) {
+      let near: { x: number; z: number } | undefined,
+        best = DOOR_REACH;
+      for (const p of points) {
+        const d = Math.hypot(p.x - door.x, p.z - door.z);
+        if (d < best) {
+          best = d;
+          near = p;
+        }
+      }
+      const angle = door.hinge.rotation.y;
+      if (near && Math.abs(angle) < 0.05) {
+        const off = door.vertical ? near.x - door.x : near.z - door.z;
+        door.side = off >= 0 ? 1 : -1;
+      }
+      const goal = near ? door.side * DOOR_OPEN : 0;
+      const next = angle + (goal - angle) * ease;
+      if (Math.abs(next - angle) < 1e-4) continue;
+      door.hinge.rotation.y = Math.abs(next - goal) < 1e-3 ? goal : next;
+      moved = true;
+    }
+    return moved;
+  }
   function edgeMesh(edge: Edge) {
     const p = parseEdge(edge);
     if (!p) return;
@@ -187,8 +224,17 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
         : 0xd7e2da,
     );
     if (opening?.kind === "door") {
-      box(wall, 0x915736, 0, 1.06, 0, 0.91, 2.12, 0.12);
-      box(wall, 0xe6b365, 0.29, 1, 0, 0.12, 0.12, 0.2);
+      // The leaf turns on a hinge at one jamb when someone walks through.
+      const hinge = group(wall, -0.455, 0, 0);
+      box(hinge, 0x915736, 0.455, 1.06, 0, 0.91, 2.12, 0.12);
+      box(hinge, 0xe6b365, 0.745, 1, 0, 0.12, 0.12, 0.2);
+      doors.push({
+        hinge,
+        x: wall.position.x,
+        z: wall.position.z,
+        vertical,
+        side: 1,
+      });
     } else if (opening?.kind === "window") {
       box(wall, color, 0, 0.41, 0, 1, 0.82, 0.14);
       box(wall, color, 0, 2.04, 0, 1, 0.32, 0.14);
@@ -201,6 +247,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   }
   function rebuildStructure() {
     buildRoot.clear();
+    doors.length = 0;
     for (const edge of world.structure.edges) {
       if (world.garden && isPerimeterEdge(edge, world.lotW, world.lotD))
         continue;
@@ -365,5 +412,13 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
       .map(({ position: p }) => ({ x: p.x, y: 2.24, z: p.z }));
   }
 
-  return { roofline, setView, update, sync, center: { x: cx, z: cz }, showEdgePreview };
+  return {
+    roofline,
+    setView,
+    update,
+    sync,
+    center: { x: cx, z: cz },
+    showEdgePreview,
+    swingDoors,
+  };
 }
