@@ -628,7 +628,11 @@
       nav,#view-tools{left:50%;transform:translateX(-50%)}
       #view-tools{position:fixed;display:flex;gap:5px;z-index:2;bottom:calc(var(--safe) + 49px)}
       #view-tools button{position:static;border-radius:13px;background:#fffaf0;color:#214d41;font-size:13px;padding:8px 14px;border:1px solid #214d4122;min-height:38px}
-      #view-tools button[aria-pressed=true]{background:#bd5534;color:white}
+      #view-tools button[aria-pressed=true],#focus-menu[aria-expanded=true]{background:#bd5534;color:white}
+      #roster{position:absolute;bottom:calc(100% + 6px);right:0;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:14px;background:#fffaf0f0;box-shadow:0 4px 14px #214d4133;max-height:60dvh;overflow:auto}
+      #roster[hidden]{display:none}
+      #roster button[aria-current]{font-weight:700;border-color:#bd5534}
+      #roster button{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
       #walls::before{content:"Duvar · ";white-space:pre}
       #task{bottom:calc(var(--safe) + 96px)}
       #build{bottom:calc(var(--safe) + 51px);width:min(720px,calc(100vw - 16px));max-width:none;padding:9px;gap:6px;max-height:40dvh;overflow:auto}
@@ -640,7 +644,7 @@
       #build-actions{justify-content:flex-start}
       #build-done{margin-left:auto}
       #build-status{padding:0 4px}
-      body.editing :is(#follow,#needs,#menu-button,#decorate-toggle,#task,aside){display:none!important}
+      body.editing :is(#follow,#focus-menu,#roster,#needs,#menu-button,#decorate-toggle,#task,aside){display:none!important}
       body.editing #view-tools{left:12px;bottom:var(--safe);transform:none}
       body.editing nav{left:auto;right:12px;transform:none}
       @media(max-width:740px){
@@ -1090,7 +1094,9 @@
     </div>
     <div id="view-tools">
       <button id="walls" title="Duvar görünümü: Kesit · tıkla: Alçak">Kesit</button>
-      <button id="follow" aria-pressed="false" title="Kamera seçili karakteri izlesin · sürükleyince durur">Takip</button>
+      <button id="follow" aria-pressed="false" title="Kamera seçili Sude'yi izlesin · sürükleyince durur">Takip</button>
+      <button id="focus-menu" aria-expanded="false" aria-controls="roster" title="Bir Sude'ye odaklan">Odak</button>
+      <div id="roster" role="group" aria-label="Sude'ye odaklan" hidden></div>
     </div>
     <nav aria-label="Kamera">
       <button id="ccw" aria-label="Sola döndür (Q)" title="Sola döndür (Q)">↶</button>
