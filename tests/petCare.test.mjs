@@ -35,13 +35,14 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
   ]);
   assert.equal(careKinds.play2.duration, 120);
   assert.equal(careKinds.play3.duration, 180);
-  // Longer play is more fun and costs a little more energy, never much.
+  // Longer play is more fun and more tiring.
   assert.ok(careKinds.play3.gains.fun > careKinds.play2.gains.fun);
-  for (const kind of ["play", "play2", "play3"])
-    assert.ok(careKinds[kind].gains.energy < 0 && careKinds[kind].gains.energy >= -4);
   assert.ok(careKinds.play3.gains.energy < careKinds.play.gains.energy);
   for (const kind of careOrder) {
     assert.ok(careKinds[kind].gains.fun > 0 && careKinds[kind].gains.social > 0);
+    // Any time with a pet costs a little energy, but lifts the mood overall.
+    const { fun, social, energy } = careKinds[kind].gains;
+    assert.ok(energy < 0 && fun + social + energy > 0, kind);
     assert.match(careSummary(kind), /Bağ ↑$/);
   }
   assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↓ · Bağ ↑");

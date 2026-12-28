@@ -62,6 +62,8 @@ export function readPets(world?: WorldRecord): PetRecord[] {
         ...(readBond(p.bond) ? { bond: readBond(p.bond) } : {}),
       });
     }
+  // An empty list is the player's choice. Saves from before pets get Tarçın.
+  if (Array.isArray(world?.pets) && world.pets.length === 0) return result;
   return result.length
     ? result
     : [{ ...tarcin, cell: world?.catCell, memory: world?.catMemory }];
