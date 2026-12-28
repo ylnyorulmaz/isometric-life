@@ -153,3 +153,26 @@ test("a wary street cat hisses on a first greeting but not once it trusts", asyn
   const friend = strayCat(() => 0.5, FRIEND);
   assert.equal(friend.pose.hiss, 0);
 });
+
+test("playing with a pet tires a little but lifts fun, social and mood", async () => {
+  const { household } = await import("./support/household.mjs");
+  const { moodScore } = await import("../src/needs.ts");
+  for (const kind of ["play", "play2", "play3"]) {
+    const h = await household(5);
+    const p = h.people[0],
+      pet = h.pets[0];
+    h.enqueue(p, { type: "pet", pet, kind, label: "Oyna" });
+    let i = 0;
+    while (!p.care && i++ < 4000) h.step(50);
+    assert.ok(p.care, "play started");
+    const { energy, fun, social } = p.record.needs,
+      mood = moodScore(p.record.needs).score;
+    while (p.care && i++ < 20000) h.step(50);
+    assert.ok(!p.care, "play finished");
+    assert.ok(p.record.needs.energy < energy, kind + " energy");
+    assert.ok(p.record.needs.fun > fun && p.record.needs.social > social);
+    // Long play also leaves time to get hungry, which can weigh on mood.
+    if (kind === "play")
+      assert.ok(moodScore(p.record.needs).score > mood, kind + " mood");
+  }
+});

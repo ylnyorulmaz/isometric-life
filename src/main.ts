@@ -56,6 +56,7 @@ import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { doubleTap, type GroundTap } from "./doubleTap";
 import { wallFacing } from "./wallDecor";
+import { personalitySummary } from "./personalityEditor";
 import { character } from "./actor";
 import { addItem, loadItems, removeItem, type Item, type Cell, type Rect } from "./items";
 import { type Definition } from "./catalog";
@@ -133,6 +134,7 @@ const hint = document.querySelector<HTMLElement>("#hint")!,
   shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
+const traitLine = document.querySelector<HTMLElement>("#traits-summary");
 const instruction =
   typeof navigator !== "undefined" && navigator.maxTouchPoints
     ? "Dokun ve yürü · Çift dokun ve koş · İki parmakla yakınlaştır"
@@ -810,6 +812,8 @@ export async function start() {
     person.grace = Math.max(person.grace, grace(10));
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
+    if (traitLine)
+      traitLine.textContent = personalitySummary(person.record.personality);
     choosing = undefined;
     actions.hidden = true;
     status.textContent = "";
@@ -1618,7 +1622,11 @@ export async function start() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = p.record.name;
-        btn.title = p.record.name + " · kamerayı odakla";
+        btn.title =
+          p.record.name +
+          " · " +
+          personalitySummary(p.record.personality) +
+          " · kamerayı odakla";
         btn.toggleAttribute("aria-current", p === selected);
         btn.onclick = () => {
           // The household may have changed while the list was open.
@@ -2293,6 +2301,8 @@ export async function start() {
       if (record)
         creator.edit(record.name, record.personality, (p) => {
           record.personality = p;
+          if (traitLine && selected?.record === record)
+            traitLine.textContent = personalitySummary(p);
           saveSoon();
           notice(record.name + " · Kişilik güncellendi");
         });

@@ -32,6 +32,11 @@ const hints = {
     "Sohbeti daha sık arar ve telefon görüşmelerinden daha çok keyif alır.",
   care: "Boştayken yanındaki hayvanı sever ve bitkilerle ilgilenmeyi tercih eder.",
 };
+// A short read-only line such as "Kitap okur · Şaka yapar · Hızlı hızlı".
+export function personalitySummary(p: Personality) {
+  return traits.map((k) => labels[p[k]]).join(" · ");
+}
+
 export function personalityEditor() {
   const panel = document.querySelector<HTMLElement>("#personality")!;
   const tabs = document.querySelector<HTMLElement>("#creator-tabs")!;

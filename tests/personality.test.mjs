@@ -132,3 +132,15 @@ test("company preference affects completed calls once, with no mutation of catal
   assert.equal(needs.social, 96);
   assert.equal(needs.fun, 63);
 });
+
+test("a read-only summary names each trait in plain words", async () => {
+  const { personalitySummary } = await import("../src/personalityEditor.ts");
+  assert.equal(
+    personalitySummary({ leisure: "books", bond: "joke", pace: "brisk" }),
+    "Kitap okur · Şaka yapar · Hızlı hızlı",
+  );
+  assert.equal(
+    personalitySummary({ leisure: "variety", bond: "talk", pace: "steady" }),
+    "O an ne isterse · Sohbet eder · Rahat adımlarla",
+  );
+});
