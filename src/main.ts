@@ -23,6 +23,7 @@ import { socialDialog } from "./socialDialog";
 import { balanced, walkPace, type Personality } from "./personality";
 import { canCross } from "./structure";
 import { houseCat } from "./cat";
+import { FRIEND, stray, strayCat } from "./strayCat";
 import { gingerCat } from "./catModel";
 import {
   asleep,
@@ -418,6 +419,7 @@ export async function start() {
         cell: animal.cell,
         memory: animal.bond.snapshot,
       })),
+      strayTrust: visitor.trust,
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
       savedAt: Date.now(),
@@ -707,6 +709,10 @@ export async function start() {
     };
   }
   const pets = petRecords.map(spawnPet);
+  // The street cat visits the garden. It is never saved as a household pet.
+  const visitor = strayCat(Math.random, saved.world?.strayTrust);
+  const visitorView = gingerCat(scene, stray, false);
+  visitorView.root.visible = false;
   // Include destinations while an animal is between tiles.
   function petCells() {
     const taken: Cell[] = [];
@@ -714,6 +720,7 @@ export async function start() {
       if (animal.cell) taken.push(animal.cell);
       if (animal.next) taken.push(animal.next);
     }
+    taken.push(...visitor.cells);
     return taken;
   }
   const catNotePanel = document.querySelector<HTMLElement>("#cat-note")!;
@@ -724,6 +731,8 @@ export async function start() {
     catTimer = setTimeout(() => (catNotePanel.textContent = ""), 3200);
   }
   function settlePets(initial = false) {
+    visitor.reset();
+    visitorView.root.visible = false;
     const reserved: Cell[] = [];
     for (const { animal, view, data } of pets) {
       if (!building)
@@ -1141,6 +1150,20 @@ export async function start() {
       if (hit && hit.distance < distance) {
         nearest = pet;
         distance = hit.distance;
+      }
+    }
+    if (visitorView.root.visible) {
+      const hit = ray
+        .intersectObject(visitorView.root, true)
+        .find((h) => isVisible(h.object));
+      if (hit && hit.distance < distance) {
+        const before = visitor.trust;
+        showCatNote(visitor.greet());
+        if (before < FRIEND && visitor.trust === FRIEND)
+          log("Sokak kedisi eve alıştı.");
+        dirty = true;
+        saveSoon();
+        return;
       }
     }
     if (nearest) {
@@ -1780,13 +1803,19 @@ export async function start() {
     for (const person of people)
       if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
     for (const { animal } of pets) {
-      animal.update(tick.dt, grid, pathCtx(), people, (c) =>
-        pets.some(
-          ({ animal: other }) =>
-            other !== animal &&
-            ((other.cell?.[0] === c[0] && other.cell[1] === c[1]) ||
-              (other.next?.[0] === c[0] && other.next[1] === c[1])),
-        ),
+      animal.update(
+        tick.dt,
+        grid,
+        pathCtx(),
+        people,
+        (c) =>
+          visitor.cells.some(([x, z]) => x === c[0] && z === c[1]) ||
+          pets.some(
+            ({ animal: other }) =>
+              other !== animal &&
+              ((other.cell?.[0] === c[0] && other.cell[1] === c[1]) ||
+                (other.next?.[0] === c[0] && other.next[1] === c[1])),
+          ),
       );
       const note = animal.takeNote();
       if (note) {
@@ -1796,6 +1825,20 @@ export async function start() {
       }
       if (animal.walking) dirty = true;
     }
+    visitor.update(tick.dt, grid, worldState, people, (c) =>
+      pets.some(
+        ({ animal: { cell, next } }) =>
+          (cell?.[0] === c[0] && cell[1] === c[1]) ||
+          (next?.[0] === c[0] && next[1] === c[1]),
+      ),
+    );
+    const news = visitor.takeNote();
+    if (news) showCatNote(news);
+    if (visitor.present !== visitorView.root.visible) {
+      visitorView.root.visible = visitor.present;
+      dirty = true;
+    }
+    if (visitor.walking) dirty = true;
   }
   function frame(now: number) {
     if (document.hidden) {
@@ -1835,6 +1878,10 @@ export async function start() {
     if (dirty)
       for (const { animal, view } of pets)
         if (view.root.visible) view.draw(animal.pose, camera);
+    if (dirty && visitorView.root.visible) {
+      visitorView.root.scale.setScalar(visitor.size);
+      visitorView.draw(visitor.pose, camera);
+    }
     render({
       now,
       clock,
@@ -1863,6 +1910,7 @@ export async function start() {
       book,
       people,
       pets,
+      visitor,
       items,
       owner,
       grid,
