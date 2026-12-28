@@ -173,7 +173,8 @@ export function gingerCat(
   heart.visible = false;
   function draw(p: CatPose, camera: THREE.Camera) {
     const { time: t, sit, stride, affection, sleep, longing } = p;
-    root.position.set(p.x, 0.012 + p.bounce, p.z);
+    const curl = p.curl ?? 0;
+    root.position.set(p.x, 0.012 + p.bounce + (p.lift ?? 0), p.z);
     root.rotation.y = p.heading + p.spin;
     torso.rotation.x = -sit * 0.53;
     torso.position.y = 0.4 - 0.048 * sit;
@@ -232,6 +233,35 @@ export function gingerCat(
     for (const { pinna, side } of pinnas)
       pinna.rotation.z = -side * (0.28 + 0.75 * hiss);
     mouth.visible = hiss > 0.3;
+    // Curled up on a sofa: low and round, paws tucked in, head on the flank
+    // and the tail wrapped around the front.
+    if (curl > 0) {
+      body.position.y -= 0.2 * curl;
+      body.rotation.z = 0.12 * curl;
+      torso.scale.y = 0.27 * (1 + 0.18 * curl);
+      for (const { leg, end } of legs) {
+        // Rear legs were already set above for sitting.
+        if (end > 0) {
+          leg.scale.y = 1 - 0.55 * curl;
+          leg.position.y = 0.36 - 0.04 * curl;
+        } else leg.scale.y *= 1 - 0.55 * curl;
+        leg.rotation.x *= 1 - curl;
+      }
+      head.position.y -= 0.12 * curl;
+      head.position.x = 0.12 * curl;
+      head.rotation.y += 0.95 * curl;
+      tail.rotation.x += 1.05 * curl;
+      tail.rotation.y = 1.25 * curl;
+      tail.rotation.z *= 1 - 0.8 * curl;
+    } else {
+      body.rotation.z = 0;
+      tail.rotation.y = 0;
+      for (const { leg, end } of legs)
+        if (end > 0) {
+          leg.scale.y = 1;
+          leg.position.y = 0.36;
+        }
+    }
     heart.visible = affection > 0;
     if (heart.visible) {
       heart.position.y = 1.24 + (1.6 - affection) * 0.34;

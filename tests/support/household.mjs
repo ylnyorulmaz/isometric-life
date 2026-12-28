@@ -22,7 +22,7 @@ const adapters = {
   camera:
     "export const controls=()=>({state:()=>({}),restore:noop,setParcelCenter:noop,setEditing:noop})",
   labels:
-    'import {Group} from "three";export const nameTag=()=>({sprite:new Group(),update:noop,dispose:noop})',
+    'import {Group} from "three";export const nameTag=()=>({sprite:new Group(),update:noop,dispose:noop});export const actionBar=()=>({sprite:new Group(),show:noop,hide:noop,dispose:noop})',
   socialBubble:
     'import {Group} from "three";export const socialBubble=()=>new Group()',
   socialPose: "export const animatePair=noop",

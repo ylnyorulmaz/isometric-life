@@ -53,7 +53,8 @@ import { addItem, loadItems, removeItem, type Item, type Cell } from "./items";
 import { type Definition } from "./catalog";
 import { controls } from "./camera";
 import { defaultLook, normalizeLook, type Look } from "./look";
-import { nameTag } from "./labels";
+import { actionBar, nameTag } from "./labels";
+import { highlighter } from "./highlight";
 import { openMenu } from "./menu";
 import { openCreator } from "./creator";
 import { openBuild, type BuildTool } from "./build";
@@ -93,6 +94,13 @@ import { openStore } from "./store";
 import { SAVE_VERSION, upgradeSave } from "./saves";
 import { remember, tryActions, type History } from "./ai";
 import { autonomy } from "./autonomy";
+import {
+  clockText,
+  readActivities,
+  type SavedActivity,
+  type SavedDoing,
+  type SavedOrder,
+} from "./resume";
 import {
   activeRate,
   isNight,
@@ -141,6 +149,7 @@ type Person = {
   record: CharacterRecord;
   rig: ReturnType<typeof character>;
   tag: ReturnType<typeof nameTag>;
+  bar: ReturnType<typeof actionBar>;
   route: Cell[];
   // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
   pending?: { item: Item; index: number; remaining: number; elapsed: number };
@@ -315,10 +324,56 @@ export async function start() {
   }
   let wallStroke: Edge | undefined;
 
+  // Hover lights what can be used. On touch the object whose menu is open.
+  const glow = highlighter();
+  let hovered: THREE.Object3D | undefined,
+    menuTarget: THREE.Object3D | undefined;
+  function pointedAt(): THREE.Object3D | undefined {
+    if (people.length > 1) {
+      const hit = ray
+        .intersectObjects(
+          people.map((p) => p.rig.actor),
+          true,
+        )
+        .find((h) => isVisible(h.object));
+      const who = hit && personOf(hit.object);
+      if (who) return who.rig.actor;
+    }
+    const hit = ray
+      .intersectObjects(
+        items.map((i) => i.model),
+        true,
+      )
+      .find((h) => isVisible(h.object));
+    let best: THREE.Object3D | undefined;
+    let distance = hit?.distance ?? Infinity;
+    if (hit) {
+      let node: THREE.Object3D | null = hit.object;
+      while (node && node.parent !== scene) node = node.parent;
+      const item = items.find((i) => i.model === node);
+      if (item?.data.interactions.length) best = item.model;
+    }
+    const animals = pets.map((p) => p.view.root);
+    if (visitorView.root.visible) animals.push(visitorView.root);
+    for (const root of animals) {
+      if (!root.visible) continue;
+      const h = ray.intersectObject(root, true).find((h) => isVisible(h.object));
+      if (h && h.distance < distance) {
+        best = root;
+        distance = h.distance;
+      }
+    }
+    return best;
+  }
+  function pointAt(object: THREE.Object3D | undefined) {
+    hovered = object;
+    canvas.style.cursor = object ? "pointer" : "";
+  }
   canvas.onpointermove = (e) => {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
     const c = pick(e);
+    pointAt(building ? undefined : pointedAt());
     if (building && c && (buildTool === "move" || buildTool === "place")) {
       let w = 1,
         d = 1;
@@ -378,6 +433,7 @@ export async function start() {
     if (c && hover.visible) hover.position.set(c[0] + 0.5, 0.055, c[1] + 0.5);
   };
   const invalidate = () => {
+    pointAt(undefined);
     hover.visible = false;
     ghost.visible = false;
     walls.showEdgePreview(undefined, false);
@@ -438,6 +494,7 @@ export async function start() {
         memory: animal.bond.snapshot,
       })),
       strayTrust: visitor.trust,
+      activities: activities(),
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
       savedAt: Date.now(),
@@ -539,10 +596,13 @@ export async function start() {
     rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
     const tag = nameTag(record.name);
     rig.actor.add(tag.sprite);
+    const bar = actionBar();
+    rig.actor.add(bar.sprite);
     return {
       record,
       rig,
       tag,
+      bar,
       route: [],
       motion: motionState(people.length + 1),
       hold: 0,
@@ -743,7 +803,11 @@ export async function start() {
     catNotePanel.textContent = text;
     catTimer = setTimeout(() => (catNotePanel.textContent = ""), 3200);
   }
+  // Cats napping on a sofa where someone sleeps. See tickNaps.
+  type Nap = { pet: PetEntry; sleeper: Person; item: Item; lap: boolean };
+  const naps: Nap[] = [];
   function settlePets(initial = false) {
+    naps.length = 0;
     visitor.reset();
     visitorView.root.visible = false;
     const reserved: Cell[] = [];
@@ -924,6 +988,91 @@ export async function start() {
     if (selected?.pair === pair) showSocial(pair);
     dirty = true;
   }
+  // The ginger cat's favourite place is the sofa. Now and then, while someone
+  // sleeps there, it climbs on top of the sleeper or curls up in a corner.
+  let napCheck = 20000;
+  const napPoint = new THREE.Vector3();
+  const sofaOf = (p: Person) =>
+    asleep(p) && p.pending!.item.data.model === "sofa"
+      ? p.pending!.item
+      : undefined;
+  function napSpot({ sleeper, item, lap }: Omit<Nap, "pet">) {
+    const heading = (item.rot * Math.PI) / 2;
+    if (lap) {
+      sleeper.rig.actor.updateWorldMatrix(true, true);
+      sleeper.rig.spine.getWorldPosition(napPoint);
+      return { x: napPoint.x, y: napPoint.y + 0.16, z: napPoint.z, heading };
+    }
+    // The cushion at the sleeper's feet, beside the armrest.
+    item.model.updateWorldMatrix(true, false);
+    item.model.localToWorld(napPoint.set(1.42, 1.08, 0.22));
+    return { x: napPoint.x, y: napPoint.y, z: napPoint.z, heading };
+  }
+  function tickNaps() {
+    for (const nap of [...naps]) {
+      const { animal } = nap.pet;
+      const over =
+        !pets.some((p) => p === nap.pet) ||
+        !people.includes(nap.sleeper) ||
+        sofaOf(nap.sleeper) !== nap.item;
+      if (over) animal.leaveNest();
+      else animal.nestAt(napSpot(nap));
+      if (!animal.nesting) naps.splice(naps.indexOf(nap), 1);
+    }
+    if (simMs < napCheck) return;
+    napCheck = simMs + (20 + Math.random() * 40) * 1000;
+    const sleepers = people.filter((p) => {
+      const sofa = sofaOf(p);
+      return sofa && !naps.some((n) => n.item === sofa);
+    });
+    if (!sleepers.length || Math.random() > 0.5) return;
+    const pet = pets.find(
+      (entry) =>
+        !tending.has(entry) &&
+        entry.data.breed === "cat" &&
+        entry.data.coat === "ginger" &&
+        !!entry.animal.cell &&
+        !entry.animal.nesting &&
+        !entry.animal.attended &&
+        !entry.animal.walking &&
+        !naps.some((n) => n.pet.animal === entry.animal),
+    );
+    if (!pet) return;
+    const from = pet.animal.cell!;
+    const sleeper = sleepers[Math.floor(Math.random() * sleepers.length)];
+    const nap = { pet, sleeper, item: sofaOf(sleeper)!, lap: Math.random() < 0.5 };
+    const spot = napSpot(nap);
+    const taken = new Set(
+      [
+        ...people.flatMap((p) => [p.record.cell, ...p.route]),
+        ...petCells(),
+      ].map((c) => c.join()),
+    );
+    const here = from.join();
+    const beside = approachCells(nap.item, from, pathCtx())
+      .filter(
+        (c) =>
+          grid.isWalkableAt(...c) && (c.join() === here || !taken.has(c.join())),
+      )
+      .sort(
+        (a, b) =>
+          Math.hypot(a[0] + 0.5 - spot.x, a[1] + 0.5 - spot.z) -
+          Math.hypot(b[0] + 0.5 - spot.x, b[1] + 0.5 - spot.z),
+      );
+    for (const cell of beside) {
+      const path =
+        cell.join() === here ? [from] : pathTo(grid, from, cell, pathCtx());
+      if (!path.length) continue;
+      const name = pet.data.name,
+        who = sleeper.record.name;
+      const text = nap.lap
+        ? name + ", " + who + " uyurken üstüne çıkıp kıvrıldı."
+        : name + ", " + who + " uyurken kanepenin köşesine kıvrıldı.";
+      const stay = (nap.lap ? 40 : 60) + Math.random() * (nap.lap ? 40 : 60);
+      if (pet.animal.nestle(path.slice(1), spot, stay, text)) naps.push(nap);
+      return;
+    }
+  }
   // Care for household pets. Only one resident tends a pet at a time.
   const tending = new Map<PetEntry, Person>();
   function careReach(pet: PetEntry, from: Cell) {
@@ -1024,6 +1173,7 @@ export async function start() {
   }
   function showCareChoices(person: Person, pet: PetEntry) {
     choosing = undefined;
+    menuTarget = pets.find((p) => p === pet)?.view.root;
     actions.replaceChildren();
     actions.hidden = false;
     status.textContent =
@@ -1085,6 +1235,137 @@ export async function start() {
         nearby.data.name +
         " birlikte vakit geçirdi.",
     );
+  }
+
+  // Saved so that a reload continues the running action and the plan.
+  const stampOf = (p: Person) => p.record.createdAt;
+  function byStamp(value: number) {
+    const found = people.filter((p) => stampOf(p) === value);
+    return found.length === 1 ? found[0] : undefined;
+  }
+  const petOf = (name: string) => pets.find((p) => p.data.name === name);
+  function saveOrder(c: Command): SavedOrder | undefined {
+    switch (c.type) {
+      case "need":
+        return { type: "need", label: c.label, need: c.need, animation: c.animation };
+      case "item":
+        return { type: "item", label: c.label, uid: c.item.uid, index: c.index };
+      case "walk":
+        return { type: "walk", label: c.label, goal: [...c.goal] };
+      case "social":
+        if (!byStamp(stampOf(c.other))) return;
+        return { type: "social", label: c.label, with: stampOf(c.other), kind: c.kind };
+      case "pet":
+        return { type: "pet", label: c.label, pet: c.pet.data.name, kind: c.kind };
+    }
+  }
+  function loadOrder(o: SavedOrder): Command | undefined {
+    switch (o.type) {
+      case "need":
+        return o;
+      case "item": {
+        const item = items.find((i) => i.uid === o.uid);
+        if (!item || !item.data.interactions[o.index]) return;
+        return { type: "item", label: o.label, item, index: o.index };
+      }
+      case "walk":
+        return o;
+      case "social": {
+        const other = byStamp(o.with);
+        return other && { type: "social", label: o.label, other, kind: o.kind };
+      }
+      case "pet": {
+        const pet = petOf(o.pet);
+        return pet && { type: "pet", label: o.label, pet, kind: o.kind };
+      }
+    }
+  }
+  function saveDoing(p: Person): SavedDoing | undefined {
+    if (p.pending) {
+      const { item, index, remaining, elapsed } = p.pending;
+      return { type: "item", uid: item.uid, index, remaining, elapsed };
+    }
+    // The pair is saved once, by the resident who started it.
+    if (p.pair?.a === p && byStamp(stampOf(p.pair.b)))
+      return {
+        type: "social",
+        with: stampOf(p.pair.b),
+        kind: p.pair.event.kind,
+        remaining: p.pair.event.remaining,
+      };
+    if (p.care)
+      return {
+        type: "pet",
+        pet: p.care.pet.data.name,
+        kind: p.care.kind,
+        elapsed: p.care.elapsed,
+      };
+  }
+  function activities(): SavedActivity[] {
+    const out: SavedActivity[] = [];
+    for (const p of people) {
+      if (!byStamp(stampOf(p))) continue;
+      const doing = saveDoing(p);
+      const plan: SavedOrder[] = [];
+      let queued = p.queue.active && !!doing;
+      for (const [i, { command }] of p.queue.list.entries()) {
+        const order = saveOrder(command);
+        if (order) plan.push(order);
+        else if (i === 0) queued = false;
+      }
+      if (doing || plan.length)
+        out.push({ who: stampOf(p), doing, queued, plan });
+    }
+    return out;
+  }
+  function resumeDoing(p: Person, d: SavedDoing) {
+    switch (d.type) {
+      case "item": {
+        const item = items.find((i) => i.uid === d.uid);
+        if (!item || !item.data.interactions[d.index]) return false;
+        if (!useItem(p, item, d.index) || !p.pending) return false;
+        p.pending.remaining = Math.min(
+          d.remaining,
+          item.data.interactions[d.index].duration,
+        );
+        p.pending.elapsed = d.elapsed;
+        return true;
+      }
+      case "social": {
+        const other = byStamp(d.with);
+        if (!other || other === p || busy(other)) return false;
+        if (!startSocial(p, other, d.kind) || !p.pair) return false;
+        p.pair.event.remaining = d.remaining;
+        return true;
+      }
+      case "pet": {
+        const pet = petOf(d.pet);
+        if (!pet || startCare(p, pet, d.kind) !== "started" || !p.care)
+          return false;
+        p.care.elapsed = d.elapsed;
+        return true;
+      }
+    }
+  }
+  function resume(list: SavedActivity[]) {
+    for (const a of list) {
+      const p = byStamp(a.who);
+      if (!p) continue;
+      const started = !!a.doing && resumeDoing(p, a.doing);
+      const plan: Command[] = [];
+      for (const [i, order] of a.plan.entries()) {
+        const command = loadOrder(order);
+        if (command) plan.push(command);
+        // The running order is gone. Start the rest afresh.
+        else if (i === 0 && a.queued) a.queued = false;
+      }
+      if (plan.length && p.queue.append(plan, ticket)) {
+        ticket += plan.length;
+        if (a.queued && started) p.queue.resume();
+      }
+      p.grace = grace(15);
+    }
+    refreshUi();
   }
 
   function clearPending(person: Person) {
@@ -1336,6 +1617,7 @@ export async function start() {
     if (!item.data.interactions.length) return notice(item.data.name);
     if (item.data.interactions.length === 1) return order(0);
     choosing = item;
+    menuTarget = item.model;
     actions.replaceChildren();
     actions.hidden = false;
     status.textContent = item.data.name;
@@ -1442,6 +1724,37 @@ export async function start() {
       (person.route.length ? " …" : "");
     refreshUi();
     return true;
+  }
+  // How much of the running action is left, for the bar above the head.
+  function countdown(p: Person): { fill: number; text: string } | undefined {
+    if (p.route.length) return;
+    if (p.pending) {
+      const action = p.pending.item.data.interactions[p.pending.index];
+      if (isSleep(action)) {
+        const minutes = sleepMinutesLeft(p.record.needs, action);
+        return {
+          fill: 1 - p.record.needs.energy / 100,
+          text: minutes > 0 ? formatMinutes(minutes) : "Sabahı bekliyor",
+        };
+      }
+      return {
+        fill: p.pending.remaining / action.duration,
+        text: clockText(p.pending.remaining),
+      };
+    }
+    const pair = p.pair;
+    if (pair && !pair.a.route.length && !pair.b.route.length) {
+      const { kind, remaining } = pair.event;
+      return {
+        fill: remaining / socials[kind].duration,
+        text: clockText(remaining),
+      };
+    }
+    if (p.care && p.care.elapsed > 0) {
+      const { duration } = careKinds[p.care.kind];
+      const left = Math.max(0, duration - p.care.elapsed);
+      return { fill: left / duration, text: clockText(left) };
+    }
   }
   function showProgress({ record, pending }: Person) {
     if (!pending) return;
@@ -1656,6 +1969,7 @@ export async function start() {
     scene.remove(person.rig.actor);
     person.rig.dispose();
     person.tag.dispose();
+    person.bar.dispose();
     people.splice(people.indexOf(person), 1);
     selected = undefined;
     select(people[0]);
@@ -1876,6 +2190,7 @@ export async function start() {
     notice("Ev bir sıra büyüdü.");
   };
   shuffle.disabled = false;
+  resume(readActivities(saved.world?.activities));
 
   last = performance.now();
   document.addEventListener("visibilitychange", () => {
@@ -1965,8 +2280,9 @@ export async function start() {
         showCatNote(note);
         saveSoon();
       }
-      if (animal.walking) dirty = true;
+      if (animal.walking || animal.nesting) dirty = true;
     }
+    tickNaps();
     visitor.update(tick.dt, grid, worldState, people, (c) =>
       pets.some(
         ({ animal: { cell, next } }) =>
@@ -2011,12 +2327,24 @@ export async function start() {
     showClock();
     const position = selected?.rig.actor.position;
     if (position) cam.track(position.x, position.z);
-    for (const p of people)
-      p.tag.sprite.visible = !(
-        building &&
-        buildTool === "roof" &&
-        worldState.roof !== "none"
-      );
+    const lit =
+      building || loadingEdit
+        ? undefined
+        : hovered && isVisible(hovered)
+          ? hovered
+          : actions.hidden
+            ? undefined
+            : menuTarget;
+    if (glow.set(lit)) dirty = true;
+    const roofed =
+      building && buildTool === "roof" && worldState.roof !== "none";
+    for (const p of people) {
+      p.tag.sprite.visible = !roofed;
+      // Stay just above the name tag, which moves during a conversation.
+      p.bar.sprite.position.y = p.tag.sprite.position.y + 0.4;
+      const left = !roofed && !building ? countdown(p) : undefined;
+      if (left ? p.bar.show(left.fill, left.text) : p.bar.hide()) dirty = true;
+    }
     if (dirty)
       for (const { animal, view } of pets)
         if (view.root.visible) view.draw(animal.pose, camera);
@@ -2063,6 +2391,14 @@ export async function start() {
       setBuilding,
       removeSelected,
       createPerson,
+      // What a reload would read back, as plain data.
+      snapshot: () =>
+        JSON.parse(
+          JSON.stringify({
+            world: world(),
+            characters: people.map((p) => p.record),
+          }),
+        ),
       get clock() {
         return clock;
       },

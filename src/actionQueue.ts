@@ -38,6 +38,12 @@ export function actionQueue<T>() {
       return true;
     },
     remove,
+    // After a reload the first order is already running again.
+    resume() {
+      if (!entries.length) return;
+      running = true;
+      since = undefined;
+    },
     clear() {
       remove(0);
       entries.length = 0;
