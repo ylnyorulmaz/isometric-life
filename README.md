@@ -8,7 +8,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 | --- | --- |
 | Neighborhood preview | M or Menü → Mahalle haritası. Select a plot to inspect it. Escape or M returns home. |
 | Extend the front wall | İnşaat → Parsel → Evi yola doğru +1 büyüt. Clear the next row first. |
-| Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. |
+| Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. Birds land on the grass, trees and wall tops, fly off the map and make way for others. |
 | Walk or use furniture | Click or tap |
 | Select a character | Tap the name tag or use Kontrolü devral in the social dialog |
 | Social interaction | Tap another resident’s body or use Menü → Sosyalleş |

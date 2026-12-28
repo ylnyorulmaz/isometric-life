@@ -1537,7 +1537,17 @@ export async function start() {
     () => building || loadingEdit || adoption.active || socialPanel.open,
     () => menu.close(),
   );
-  const fly = gardenBirds(scene, worldState);
+  const fly = gardenBirds(
+    scene,
+    camera,
+    worldState,
+    items,
+    walls.roofline,
+    () => [
+      ...people.map((p) => p.rig.actor.position),
+      ...pets.map((p) => p.view.root.position),
+    ],
+  );
   buildUi = openBuild({
     isActive: () => building,
     setActive: (active) => {
