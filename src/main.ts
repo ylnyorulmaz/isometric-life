@@ -1244,10 +1244,18 @@ export async function start() {
     );
     refreshUi();
   }
-  // Care in progress or queued for this pet ends on its next tick.
+  // End care in progress and drop orders for this pet before it is saved,
+  // so a reload cannot point them at another pet with the same name.
   function removePet(pet: PetEntry) {
     const i = pets.findIndex((p) => p === pet);
     if (i < 0) return;
+    for (const person of people) {
+      if (person.care?.pet === pet) endCare(person, false);
+      for (let j = person.queue.list.length - 1; j >= 0; j--) {
+        const c = person.queue.list[j].command;
+        if (c.type === "pet" && c.pet === pet) person.queue.remove(j);
+      }
+    }
     const [entry] = pets.splice(i, 1);
     tending.delete(pet);
     entry.view.dispose();
@@ -2554,6 +2562,7 @@ export async function start() {
       stop,
       setBuilding,
       removeSelected,
+      removePet,
       createPerson,
       // What a reload would read back, as plain data.
       snapshot: () =>

@@ -103,3 +103,25 @@ test("countdown text reads minutes and seconds", () => {
   assert.equal(clockText(9), "0:09");
   assert.equal(clockText(-1), "0:00");
 });
+
+test("a pet that leaves takes its care with it, running and queued", async () => {
+  const h = await household(5);
+  const [p, q] = h.people,
+    pet = h.pets[0];
+  h.enqueue(p, { type: "pet", pet, kind: "play3", label: "Uzun oyna" });
+  until(h, () => p.care);
+  const fridge = h.items.find((x) => x.data.id === "fridge");
+  h.enqueue(q, { type: "item", item: fridge, index: 0, label: "Yemek ye" });
+  h.enqueue(q, { type: "pet", pet, kind: "play", label: "Oyna" });
+  h.removePet(pet);
+  assert.equal(p.care, undefined);
+  assert.equal(h.pets.length, 0);
+  for (const r of [p, q])
+    assert.ok(r.queue.list.every((o) => o.command.type !== "pet"));
+  const saved = h.snapshot();
+  assert.equal(saved.world.pets.length, 0);
+  assert.ok(
+    !JSON.stringify(saved.world.activities ?? []).includes('"pet"'),
+    "no pet orders are saved",
+  );
+});
