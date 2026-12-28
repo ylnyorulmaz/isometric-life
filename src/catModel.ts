@@ -5,7 +5,11 @@ import type { CatPose } from "./cat.ts";
 
 // Local +Z points toward the nose. All joints rotate about their attachment points.
 const ear = new THREE.ConeGeometry(1, 1, 4);
-export function gingerCat(scene: THREE.Scene, pet: Pet = tarcin) {
+export function gingerCat(
+  scene: THREE.Scene,
+  pet: Pet = tarcin,
+  collar = true,
+) {
   const dog = pet.breed !== "cat",
     long = pet.breed === "dachshund",
     corgi = pet.breed === "corgi";
@@ -102,8 +106,10 @@ export function gingerCat(scene: THREE.Scene, pet: Pet = tarcin) {
         0.037,
       );
     }
-  ball(body, dog ? 0xbf4334 : 0x126960, 0, 0.56, 0.257, 0.241, 0.072, 0.207);
-  ball(body, 0xffc442, 0, 0.495, 0.454, 0.049, 0.054, 0.041);
+  if (collar) {
+    ball(body, dog ? 0xbf4334 : 0x126960, 0, 0.56, 0.257, 0.241, 0.072, 0.207);
+    ball(body, 0xffc442, 0, 0.495, 0.454, 0.049, 0.054, 0.041);
+  }
 
   const tail = group(body, 0, 0.38, -0.318);
   let tip = tail;

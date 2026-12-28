@@ -39,6 +39,7 @@ export type WorldRecord = {
   pets?: PetRecord[];
   catCell?: Cell;
   catMemory?: CatMemory;
+  strayTrust?: number;
   key: "world";
   layout: Record<string, Cell>;
   camera: CameraState;
