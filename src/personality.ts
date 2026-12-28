@@ -83,6 +83,8 @@ export function personalDecay(mods: DecayModifiers, p?: Personality) {
 }
 export const walkPace = (p: Personality) =>
   ({ slow: 0.85, steady: 1, brisk: 1.15 })[p.pace];
+// A run order covers ground this many times faster than walking.
+export const RUN_PACE = 2.2;
 export function preference(a: Action, p: Personality) {
   if (a.animation === "read" && p.leisure === "books") return 1.6;
   if (a.animation === "call")

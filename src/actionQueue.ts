@@ -38,6 +38,16 @@ export function actionQueue<T>() {
       return true;
     },
     remove,
+    // Removes every order that matches. Reports whether the running one went.
+    drop(match: (command: T) => boolean) {
+      let head = false;
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (!match(entries[i].command)) continue;
+        if (i === 0) head = running;
+        remove(i);
+      }
+      return head;
+    },
     // After a reload the first order is already running again.
     resume() {
       if (!entries.length) return;
