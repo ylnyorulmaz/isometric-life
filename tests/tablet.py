@@ -4,7 +4,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 URL = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
-SIZES = [(768,1024),(1024,768),(820,1180),(1180,820),(800,1280),(1280,800),(600,960),(960,600),(390,844)]
+# iPad 9th gen, iPad mini, iPad Air, iPad Pro 11 and 12.9, Samsung Galaxy Tab 16:10 sizes, a small
+# Android tablet and one phone, in both orientations (CSS pixels).
+SIZES = [(768,1024),(1024,768),(744,1133),(1133,744),(820,1180),(1180,820),(834,1194),(1194,834),
+         (1024,1366),(1366,1024),(800,1280),(1280,800),(600,960),(960,600),(390,844)]
 
 def layout(page):
     # The camera and time controls must remain tappable after orientation changes.
