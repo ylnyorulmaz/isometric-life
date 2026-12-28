@@ -13,6 +13,8 @@ export type Yard = PathContext & {
   fence: boolean;
 };
 export const FRIEND = 3;
+// Distance at which a wary street cat runs from a resident, in tiles.
+export const SHY = 3.2;
 export const stray: Pet = {
   name: "Sokak kedisi",
   breed: "cat",
@@ -48,6 +50,9 @@ export function strayCat(random = Math.random, savedTrust?: unknown) {
     longing: 0,
     spin: 0,
     bounce: 0,
+    play: 0,
+    crouch: 0.6,
+    hiss: 0,
   };
 
   // Building and shuffling can put furniture anywhere, so the visit ends.
@@ -146,6 +151,10 @@ export function strayCat(random = Math.random, savedTrust?: unknown) {
     }
     pose.time += dt;
     pose.affection = Math.max(0, pose.affection - dt);
+    pose.hiss = Math.max(0, pose.hiss - dt);
+    // A street cat keeps low until it trusts the household.
+    const low = trust >= FRIEND ? 0.15 : 0.6;
+    pose.crouch += (low - pose.crouch) * (1 - Math.exp(-3 * dt));
     const inGarden = pose.z < yard.lotD;
     if (state === "visit" && inGarden) {
       const scared =
@@ -153,7 +162,7 @@ export function strayCat(random = Math.random, savedTrust?: unknown) {
         people.some(
           ({ record: { cell: c } }) =>
             outdoors(yard, c) &&
-            Math.hypot(c[0] + 0.5 - pose.x, c[1] + 0.5 - pose.z) < 2.2,
+            Math.hypot(c[0] + 0.5 - pose.x, c[1] + 0.5 - pose.z) < SHY,
         );
       if (scared || timer <= 0) {
         state = "leave";
@@ -161,7 +170,10 @@ export function strayCat(random = Math.random, savedTrust?: unknown) {
         wait = 0;
         // Finish the current step, then turn towards the street.
         route = route.slice(0, 1);
-        if (scared) note = "Sokak kedisi ürküp kaçtı.";
+        if (scared) {
+          pose.hiss = 1.2;
+          note = "Sokak kedisi tıslayıp kaçtı.";
+        }
       }
     }
     if (route[0] && !same(route[0], cell) && blocked(route[0])) {
@@ -219,11 +231,13 @@ export function strayCat(random = Math.random, savedTrust?: unknown) {
   // One step of trust per visit. After three visits it accepts affection.
   function greet() {
     if (trust < FRIEND) {
-      if (greeted) return "Sokak kedisi seni uzaktan izliyor.";
+      pose.hiss = 1;
+      if (greeted) return "Sokak kedisi tıslıyor, seni uzaktan izliyor.";
       greeted = true;
       trust++;
       if (trust < FRIEND)
-        return "Sokak kedisi çekingen · Güven " + trust + "/" + FRIEND;
+        return "Sokak kedisi tısladı ama kaçmadı · Güven " + trust + "/" + FRIEND;
+      pose.hiss = 0;
       note = "";
       pose.affection = 1.6;
       return "Sokak kedisi artık sana güveniyor!";

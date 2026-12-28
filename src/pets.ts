@@ -1,6 +1,7 @@
 import type { Cell } from "./catalog.ts";
 import type { CatMemory } from "./catMemory.ts";
 import { isCell, sanitizeName, type WorldRecord } from "./state.ts";
+import { readBond } from "./petCare.ts";
 
 export const MAX_PETS = 6;
 export const breeds = {
@@ -28,7 +29,8 @@ export type Pet = {
   coat: keyof typeof coats;
   temper: keyof typeof temperaments;
 };
-export type PetRecord = Pet & { cell?: Cell; memory?: CatMemory };
+// bond grows when residents pet and play with the animal (0–100).
+export type PetRecord = Pet & { cell?: Cell; memory?: CatMemory; bond?: number };
 export const tarcin: Pet = {
   name: "Tarçın",
   breed: "cat",
@@ -57,6 +59,7 @@ export function readPets(world?: WorldRecord): PetRecord[] {
         temper: p.temper,
         cell: isCell(p.cell) ? p.cell : undefined,
         memory: p.memory,
+        ...(readBond(p.bond) ? { bond: readBond(p.bond) } : {}),
       });
     }
   return result.length

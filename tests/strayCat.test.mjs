@@ -85,7 +85,7 @@ test("a resident nearby scares a stranger but not a friend", () => {
       route: [],
     };
     cat.update(dt, grid, world, [person]);
-    assert.equal(cat.takeNote() === "Sokak kedisi ürküp kaçtı.", flees);
+    assert.equal(cat.takeNote() === "Sokak kedisi tıslayıp kaçtı.", flees);
     if (flees) assert.ok(until(cat, () => !cat.present, [person]) < 30);
   }
 });
