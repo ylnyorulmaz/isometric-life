@@ -349,5 +349,21 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     return night;
   }
 
-  return { setView, update, sync, center: { x: cx, z: cz }, showEdgePreview };
+  // Tops of the outer walls that are currently drawn at full height. The roof
+  // itself is only shown while choosing one in build mode.
+  function roofline() {
+    const r = world.garden;
+    if (!r?.w) return [];
+    return buildRoot.children
+      .filter(({ position: p, scale, userData }) =>
+        scale.y !== 1
+          ? false
+          : userData.vertical
+            ? (p.x === r.x || p.x === r.x + r.w) && inside(r, r.x, p.z)
+            : (p.z === r.z || p.z === r.z + r.d) && inside(r, p.x, r.z),
+      )
+      .map(({ position: p }) => ({ x: p.x, y: 2.24, z: p.z }));
+  }
+
+  return { roofline, setView, update, sync, center: { x: cx, z: cz }, showEdgePreview };
 }

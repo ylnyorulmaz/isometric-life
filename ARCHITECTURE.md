@@ -27,6 +27,10 @@ Run `node --test tests/simulation.test.mjs` without a browser. The simulation mo
 
 Furniture and social actions take over the rig through `poses.ts` and `socialPose.ts`. Clear joint offsets, expressions and props in `resetPose` when an action ends or is interrupted. Keep navigation coordinates and animation offsets separate.
 
+## Garden birds
+
+`flock.ts` decides when a bird arrives, wanders, lands and leaves. It knows nothing about the DOM or Three.js. `birds.ts` draws the birds, plays their calls and reports landing spots and the edge of the screen. Up to three of the five birds visit at a time. They leave at night. Birds are decoration and are never saved.
+
 ## Technical names
 
 The game is called SUDE. The IndexedDB database `avlu` and the bundle avlu.js keep their original names. Renaming the database would hide existing saves.
