@@ -2389,6 +2389,13 @@ export async function start() {
     }
     last = now;
     if (HEADLESS) return;
+    if (
+      walls.swingDoors(
+        people.map((p) => p.rig.actor.position),
+        Math.min(seconds, 0.1),
+      )
+    )
+      dirty = true;
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
       elapsed = 0;
