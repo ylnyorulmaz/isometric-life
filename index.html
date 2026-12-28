@@ -750,6 +750,18 @@
       #cat-note {position:fixed;bottom:calc(130px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:9px 15px;background:#214d41;color:#fffaf0;border-radius:16px;font:600 13px system-ui;pointer-events:none;z-index:8;text-align:center}
       #cat-note:empty,body.editing #cat-note {display:none}
       @media(max-height:519px){#cat-note{bottom:65px}}
+      #task{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;box-sizing:border-box}
+      #task:has(#plan:not([hidden])){width:max-content;border-radius:18px}
+      #plan{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+      #steps{display:flex;align-items:center;overflow-x:auto;gap:5px;scrollbar-width:thin;max-width:min(calc(100vw - 132px),480px)}
+      #plan button{position:static;box-shadow:none;min-height:34px;font-size:12px;padding:6px 10px;flex:none;border-radius:13px}
+      #steps button{padding-inline:8px;background:#edeada;color:#214d41}
+      #steps button:first-child{background:#214d41;color:white}
+      #steps button[data-wait]{background:#ffdfa6;color:#623d0c}
+      #plan #clear-plan{background:transparent;color:#923d2b}
+      #task:has(#plan:not([hidden])) #cancel{display:none}
+      #task:has(#plan:not([hidden])):has(#actions:not([hidden])) #cancel{display:flex}
+      body:has(#plan:not([hidden])) #cat-note{bottom:calc(var(--safe) + 192px)}
     </style>
   </head>
   <body>
@@ -784,6 +796,7 @@
     </button>
     <div id="menu" hidden>
       <b>Menü</b>
+      <button id="evening">Akşam rutini · Yemek, yıkan, uyu</button>
       <button id="socialize">Sosyalleş</button>
       <button id="new-character">Yeni karakter</button>
       <button id="new-pet">Yeni evcil hayvan</button>
@@ -884,6 +897,10 @@
       </form>
     </dialog>
     <div id="task">
+      <div id="plan" hidden>
+        <div id="steps" role="group" aria-label="Eylem sırası"></div>
+        <button id="clear-plan" type="button" aria-label="Tüm eylemleri iptal et">Temizle</button>
+      </div>
       <span id="social-status" hidden></span>
       <div id="actions" hidden></div>
       <button id="cancel" hidden>İptal</button>
