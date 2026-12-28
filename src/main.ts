@@ -1,3 +1,5 @@
+import { petCreator } from "./petCreator";
+import { readPets, MAX_PETS, temperaments, type PetRecord } from "./pets";
 import { motionState, locomotion } from "./motion";
 import { socialBubble } from "./socialBubble";
 import {
@@ -330,8 +332,11 @@ async function start() {
     syncInstances();
     return serializeWorld(worldState, {
       companionSeeded: true,
-      catCell: cat.cell,
-      catMemory: cat.bond.snapshot,
+      pets: pets.map(({ data, animal }) => ({
+        ...data,
+        cell: animal.cell,
+        memory: animal.bond.snapshot,
+      })),
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
       savedAt: Date.now(),
@@ -465,9 +470,23 @@ async function start() {
     saveSoon();
   }
 
-  const cat = houseCat(Math.random, saved.world?.catMemory),
-    tabby = gingerCat(scene);
-
+  function spawnPet(data: PetRecord) {
+    return {
+      data,
+      animal: houseCat(Math.random, data.memory, data),
+      view: gingerCat(scene, data),
+    };
+  }
+  const pets = readPets(saved.world).map(spawnPet);
+  // Include destinations while an animal is between tiles.
+  function petCells() {
+    const taken: Cell[] = [];
+    for (const { animal } of pets) {
+      if (animal.cell) taken.push(animal.cell);
+      if (animal.next) taken.push(animal.next);
+    }
+    return taken;
+  }
   const catNotePanel = document.querySelector<HTMLElement>("#cat-note")!;
   let catTimer: number;
   function showCatNote(text: string) {
@@ -475,11 +494,44 @@ async function start() {
     catNotePanel.textContent = text;
     catTimer = setTimeout(() => (catNotePanel.textContent = ""), 3200);
   }
-  function settleCat(cell: unknown = cat.cell) {
-    if (!building) cat.reset(cell, grid, pathCtx(), people, items);
-    tabby.root.visible = !!cat.cell && !building;
-    dirty = true;
+  function settlePets(initial = false) {
+    const reserved: Cell[] = [];
+    for (const { animal, view, data } of pets) {
+      if (!building)
+        animal.reset(
+          initial ? data.cell : animal.cell,
+          grid,
+          pathCtx(),
+          people,
+          items,
+          reserved,
+        );
+      if (animal.cell) reserved.push(animal.cell);
+      view.root.visible = !!animal.cell && !building;
+    }
   }
+  const adoption = petCreator((data) => {
+    if (pets.length >= MAX_PETS) return "Evde yer kalmadı.";
+    if (
+      pets.some(
+        (p) =>
+          p.data.name.toLocaleLowerCase("tr") ===
+          data.name.toLocaleLowerCase("tr"),
+      )
+    )
+      return "Bu isim evde kullanılıyor.";
+    const p = spawnPet(data);
+    p.animal.reset(undefined, grid, pathCtx(), people, items, petCells());
+    if (!p.animal.cell) {
+      p.view.dispose();
+      return "Evde boş bir kare gerekli.";
+    }
+    pets.push(p);
+    dirty = true;
+    saveSoon();
+    showCatNote(data.name + " eve geldi!");
+    return undefined;
+  });
   const taken: Cell[] = [];
   const records = saved.characters.length
     ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
@@ -513,14 +565,14 @@ async function start() {
     saved.world?.companionSeeded === true,
     grid,
     pathCtx(),
-    saved.world?.catCell,
+    pets[0]?.data.cell,
   );
   if (extra) {
     const newcomer = spawn(extra);
     newcomer.hold = activeMs + 15000;
     people.push(newcomer);
   }
-  settleCat(saved.world?.catCell);
+  settlePets(true);
   select(
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
   );
@@ -690,20 +742,24 @@ async function start() {
       );
       if (!started) {
         person.hold = now + 1500;
-        const { leisure } = person.record.personality;
         if (
-          leisure === "care" &&
-          cat.cell &&
-          !cat.walking &&
-          now - lastPet >= 30000 &&
-          canCross(
-            person.record.cell,
-            cat.cell,
-            worldState.lotW,
-            worldState.lotD,
-            worldState.structure,
-          )
+          person.record.personality.leisure === "care" &&
+          now - lastPet >= 30000
         ) {
+          const nearby = pets.find(
+            ({ animal }) =>
+              animal.cell &&
+              !animal.walking &&
+              canCross(
+                person.record.cell,
+                animal.cell,
+                worldState.lotW,
+                worldState.lotD,
+                worldState.structure,
+              ),
+          );
+          if (!nearby) return;
+          const cat = nearby.animal;
           const pos = person.rig.actor.position;
           person.rig.actor.rotation.y = Math.atan2(
             cat.pose.x - pos.x,
@@ -712,7 +768,12 @@ async function start() {
           cat.pet();
           lastPet = now;
           dirty = true;
-          notice(person.record.name + " Tarçın’ı sevdi.");
+          notice(
+            person.record.name +
+              " ve " +
+              nearby.data.name +
+              " birlikte vakit geçirdi.",
+          );
         }
       }
       return;
@@ -748,7 +809,7 @@ async function start() {
   function refreshWorld() {
     dirty = true;
     grid = rebuildGrid();
-    settleCat();
+    settlePets();
     walls.sync();
     syncInstances();
   }
@@ -905,14 +966,25 @@ async function start() {
       items.map((i) => i.model),
       true,
     );
-    const fur =
-      tabby.root.visible &&
-      ray
-        .intersectObject(tabby.root, true)
-        .find((hit) => isVisible(hit.object));
-    if (fur && fur.distance < (hits[0]?.distance ?? Infinity)) {
-      cat.pet();
-      showCatNote(cat.bond.description);
+    let nearest: (typeof pets)[number] | undefined;
+    let distance = hits[0]?.distance ?? Infinity;
+    for (const pet of pets) {
+      if (!pet.view.root.visible) continue;
+      const hit = ray
+        .intersectObject(pet.view.root, true)
+        .find((h) => isVisible(h.object));
+      if (hit && hit.distance < distance) {
+        nearest = pet;
+        distance = hit.distance;
+      }
+    }
+    if (nearest) {
+      nearest.animal.pet();
+      showCatNote(
+        nearest.animal.bond.description +
+          " · " +
+          temperaments[nearest.data.temper],
+      );
       dirty = true;
       return;
     }
@@ -1166,7 +1238,7 @@ async function start() {
     const reserved = people.flatMap((p) =>
       [p.record.cell, p.route.at(-1)].filter((cell): cell is Cell => !!cell),
     );
-    if (cat.cell) reserved.push(cat.cell);
+    reserved.push(...petCells());
     const cell =
       people.length < MAX_CHARACTERS
         ? freeCell(
@@ -1221,7 +1293,7 @@ async function start() {
     if (loadingEdit) return;
     building = active;
     catNotePanel.textContent = "";
-    settleCat();
+    settlePets();
     document.body.classList.toggle("editing", active);
     cam.setEditing(active);
     if (active) {
@@ -1259,6 +1331,9 @@ async function start() {
       persistent: store.persistent,
     }),
     create: () => creator.open(),
+    pets: () => pets.length,
+    maxPets: MAX_PETS,
+    addPet: () => adoption.open(),
     edit: () => {
       const record = selected?.record;
       if (record)
@@ -1355,7 +1430,7 @@ async function start() {
       syncParcelCamera();
       refreshWorld();
       repositionPeople();
-      settleCat();
+      settlePets();
       saveSoon();
       buildUi.refresh();
       notice("Parsel güncellendi.");
@@ -1404,7 +1479,7 @@ async function start() {
         speed,
         paused,
         building,
-        hidden: document.hidden || socialPanel.open,
+        hidden: document.hidden || socialPanel.open || adoption.active,
         calendarStart: worldState.calendarStart,
       },
       people,
@@ -1448,14 +1523,22 @@ async function start() {
       // One shared clock per pair, after both walks have advanced.
       for (const person of people)
         if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
-      cat.update(tick.movementDt, grid, pathCtx(), people);
-      const catNote = cat.bond.takeMessage();
-      if (catNote) {
-        showCatNote(catNote);
-        saveSoon();
+      for (const { animal } of pets) {
+        animal.update(tick.movementDt, grid, pathCtx(), people, (c) =>
+          pets.some(
+            ({ animal: other }) =>
+              other !== animal &&
+              ((other.cell?.[0] === c[0] && other.cell[1] === c[1]) ||
+                (other.next?.[0] === c[0] && other.next[1] === c[1])),
+          ),
+        );
+        const note = animal.takeNote();
+        if (note) {
+          showCatNote(note);
+          saveSoon();
+        }
+        if (animal.walking) dirty = true;
       }
-      // Cap idle animation cost on mobile while keeping walking smooth.
-      if (cat.walking) dirty = true;
     }
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
@@ -1471,7 +1554,9 @@ async function start() {
         buildTool === "roof" &&
         worldState.roof !== "none"
       );
-    if (dirty && tabby.root.visible) tabby.draw(cat.pose, camera);
+    if (dirty)
+      for (const { animal, view } of pets)
+        if (view.root.visible) view.draw(animal.pose, camera);
     render({
       now,
       clock,

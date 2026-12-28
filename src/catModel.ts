@@ -1,45 +1,71 @@
+import { coats, tarcin, type Pet } from "./pets.ts";
 import * as THREE from "three";
 import { group, ball, box, shape } from "./shapes.ts";
 import type { CatPose } from "./cat.ts";
 
 // Local +Z points toward the nose. All joints rotate about their attachment points.
-export function gingerCat(scene: THREE.Scene) {
-  const orange = 0xf47b19,
-    stripe = 0xb44411,
-    milk = 0xffefd3,
+const ear = new THREE.ConeGeometry(1, 1, 4);
+export function gingerCat(scene: THREE.Scene, pet: Pet = tarcin) {
+  const dog = pet.breed !== "cat",
+    long = pet.breed === "dachshund",
+    corgi = pet.breed === "corgi";
+  const [, orange, stripe] = coats[pet.coat];
+  const milk = 0xffefd3,
     ink = 0x372021;
   const root = group(scene),
     body = group(root),
     head = group(body, 0, 0.64, 0.28);
-  root.name = "Tarçın";
+  root.name = pet.name;
   root.scale.setScalar(1.12);
   const torso = ball(body, orange, 0, 0.4, 0, 0.26, 0.27, 0.44);
   ball(body, milk, 0, 0.4, 0.27, 0.2, 0.24, 0.16);
   const legs: { leg: THREE.Group; end: number; side: number }[] = [],
     eyes: THREE.Group[] = [];
-  const ear = new THREE.ConeGeometry(1, 1, 4);
+  if (dog) {
+    root.scale.setScalar(long ? 0.98 : corgi ? 1.05 : 1.22);
+    body.scale.set(1, long ? 0.74 : corgi ? 0.85 : 1, long ? 1.45 : 1.1);
+    head.scale.set(1, long ? 1.24 : 1, long ? 0.83 : 1);
+  }
   ball(head, orange, 0, 0, 0, 0.347, 0.3, 0.302);
   for (const side of [-1, 1]) {
-    const pinna = group(head, side * 0.218, 0.242, 0);
-    pinna.rotation.z = -side * 0.28;
-    shape(pinna, ear, orange, 0, 0, 0, 0.154, 0.332, 0.149);
-    shape(pinna, ear, 0xffaa87, 0, 0.02, 0.072, 0.092, 0.2, 0.082);
-    const eye = group(head, side * 0.137, 0.04, 0.273);
+    if (dog && !corgi) {
+      const flap = ball(
+        head,
+        stripe,
+        side * 0.31,
+        -0.032,
+        0.015,
+        0.114,
+        long ? 0.31 : 0.225,
+        0.15,
+      );
+      flap.rotation.z = side * 0.17;
+    } else {
+      const pinna = group(head, side * 0.218, 0.242, 0);
+      pinna.rotation.z = -side * 0.28;
+      shape(pinna, ear, orange, 0, 0, 0, 0.154, 0.332, 0.149);
+      shape(pinna, ear, 0xffaa87, 0, 0.02, 0.072, 0.092, 0.2, 0.082);
+      if (corgi) pinna.scale.set(1.5, 1.35, 1.4);
+    }
+    if (pet.coat === "black")
+      ball(head, 0xe7bf60, side * 0.137, 0.04, 0.265, 0.065, 0.079, 0.025);
+    const eye = group(head, side * 0.137, 0.04, 0.284);
     eyes.push(eye);
     ball(eye, ink, 0, 0, 0, 0.043, 0.062, 0.026);
     ball(eye, milk, -0.011, 0.024, 0.02, 0.013, 0.014, 0.009);
     ball(head, milk, side * 0.068, -0.065, 0.265, 0.104, 0.085, 0.077);
-    for (const y of [-0.04, 0.02])
-      box(
-        head,
-        milk,
-        side * 0.24,
-        y - 0.06,
-        0.269,
-        0.2,
-        0.012,
-        0.012,
-      ).rotation.z = side * y * 4;
+    if (!dog)
+      for (const y of [-0.04, 0.02])
+        box(
+          head,
+          milk,
+          side * 0.24,
+          y - 0.06,
+          0.269,
+          0.2,
+          0.012,
+          0.012,
+        ).rotation.z = side * y * 4;
     for (const end of [-1, 1]) {
       const leg = group(body, side * 0.146, 0.36, end * 0.218);
       ball(leg, orange, 0, -0.105, 0, 0.095, 0.18, 0.095);
@@ -47,31 +73,46 @@ export function gingerCat(scene: THREE.Scene) {
       legs.push({ leg, end, side });
     }
   }
-  ball(head, 0x863929, 0, -0.018, 0.34, 0.045, 0.029, 0.024);
-  for (const s of [-1, 0, 1]) {
-    ball(
-      head,
-      stripe,
-      s * 0.087,
-      0.209,
-      0.179,
-      0.026,
-      s ? 0.065 : 0.096,
-      0.047,
-    ).rotation.x = -0.76;
-    ball(body, stripe, 0, 0.637 - s * s * 0.032, s * 0.135, 0.151, 0.04, 0.037);
-  }
-  ball(body, 0x126960, 0, 0.56, 0.257, 0.241, 0.072, 0.207);
+  if (dog) {
+    ball(head, milk, 0, -0.085, 0.336, 0.176, 0.114, long ? 0.2 : 0.147);
+    ball(head, ink, 0, -0.026, long ? 0.508 : 0.457, 0.087, 0.058, 0.061);
+    ball(head, 0xeb747a, 0, -0.182, 0.401, 0.06, 0.075, 0.03);
+    if (corgi) ball(head, milk, 0, 0.098, 0.265, 0.054, 0.166, 0.038);
+  } else ball(head, 0x863929, 0, -0.018, 0.34, 0.045, 0.029, 0.024);
+  if (!dog && pet.coat !== "snow")
+    for (const s of [-1, 0, 1]) {
+      ball(
+        head,
+        stripe,
+        s * 0.087,
+        0.209,
+        0.179,
+        0.026,
+        s ? 0.065 : 0.096,
+        0.047,
+      ).rotation.x = -0.76;
+      ball(
+        body,
+        stripe,
+        0,
+        0.637 - s * s * 0.032,
+        s * 0.135,
+        0.151,
+        0.04,
+        0.037,
+      );
+    }
+  ball(body, dog ? 0xbf4334 : 0x126960, 0, 0.56, 0.257, 0.241, 0.072, 0.207);
   ball(body, 0xffc442, 0, 0.495, 0.454, 0.049, 0.054, 0.041);
 
   const tail = group(body, 0, 0.38, -0.318);
   let tip = tail;
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (corgi ? 2 : dog ? 5 : 7); i++) {
     tip = group(tip, 0, i ? 0.112 : 0, 0);
     tip.rotation.x = [-0.82, -0.36, 0.58, 0.57, 0.19, 0.04, 0.05][i];
     ball(
       tip,
-      i === 6 ? milk : i % 2 ? stripe : orange,
+      dog ? orange : i === 6 ? milk : i % 2 ? stripe : orange,
       0,
       0.056,
       0,
@@ -95,8 +136,8 @@ export function gingerCat(scene: THREE.Scene) {
   heart.visible = false;
   function draw(p: CatPose, camera: THREE.Camera) {
     const { time: t, sit, stride, affection, sleep, longing } = p;
-    root.position.set(p.x, 0.012, p.z);
-    root.rotation.y = p.heading;
+    root.position.set(p.x, 0.012 + p.bounce, p.z);
+    root.rotation.y = p.heading + p.spin;
     torso.rotation.x = -sit * 0.53;
     torso.position.y = 0.4 - 0.048 * sit;
     head.position.set(
@@ -128,6 +169,11 @@ export function gingerCat(scene: THREE.Scene) {
       0.35 * (1 - 0.88 * sleep) * Math.sin(t * (affection ? 6 : 2.3)) +
       0.52 * sit;
     tail.rotation.x = -0.12 - 0.24 * sit;
+    if (dog)
+      tail.rotation.z =
+        (1 - sleep) *
+        (affection ? 0.95 : 0.52) *
+        Math.sin(t * (affection ? 18 : 8));
     heart.visible = affection > 0;
     if (heart.visible) {
       heart.position.y = 1.24 + (1.6 - affection) * 0.34;
@@ -138,5 +184,17 @@ export function gingerCat(scene: THREE.Scene) {
         .multiply(camera.quaternion);
     }
   }
-  return { root, draw };
+  return {
+    root,
+    draw,
+    dispose() {
+      root.removeFromParent();
+      // Other geometry and materials belong to the shared shape cache.
+      for (const child of heart.children)
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose();
+          child.material.dispose();
+        }
+    },
+  };
 }

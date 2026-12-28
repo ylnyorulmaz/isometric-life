@@ -740,6 +740,13 @@
         #creator .swatches button {padding:6px 8px}
       }
       @media(max-height:500px){#creator .creator-options {max-height:none;overflow:visible}}
+      #pet-creator {width:390px;padding:18px}
+      #pet-creator canvas {width:100%;height:134px;object-fit:contain;border-radius:16px;background:radial-gradient(ellipse at 50% 87%,#e5d7b8 0%,#f6ecd7 32%,#f4eddf);margin-top:12px}
+      #pet-creator label {display:flex;align-items:center;gap:6px;justify-content:space-between;margin-top:9px;font-weight:600;font-size:14px}
+      #pet-creator :is(select,input) {box-sizing:border-box;width:67%;border-radius:12px;padding:10px 7px;font:16px system-ui;color:#214d41;background:white;border:1px solid #dfd6bf}
+      #pet-creator p {font-size:14px;min-height:3em}
+      #pet-cancel {color:#254539;background:#f1ead9}
+      @media(max-height:630px){#pet-creator canvas{height:86px}}
       #cat-note {position:fixed;bottom:calc(130px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:9px 15px;background:#214d41;color:#fffaf0;border-radius:16px;font:600 13px system-ui;pointer-events:none;z-index:8;text-align:center}
       #cat-note:empty,body.editing #cat-note {display:none}
       @media(max-height:519px){#cat-note{bottom:65px}}
@@ -779,6 +786,7 @@
       <b>Menü</b>
       <button id="socialize">Sosyalleş</button>
       <button id="new-character">Yeni karakter</button>
+      <button id="new-pet">Yeni evcil hayvan</button>
       <button id="edit-personality">Kişiliği düzenle</button>
       <button id="decorate-menu" aria-pressed="false">İnşaat modu</button>
     <button id="shuffle" disabled>
@@ -793,6 +801,21 @@
       <button id="new-game">Yeni oyun</button>
       <small id="menu-note"></small>
     </div>
+    <dialog id="pet-creator" aria-labelledby="pet-title">
+      <form method="dialog">
+        <b id="pet-title">Yeni evcil hayvan</b>
+        <canvas aria-label="Evcil hayvan önizlemesi"></canvas>
+        <label>Tür / cins<select id="pet-breed" autofocus></select></label>
+        <label>Renk<select id="pet-coat"></select></label>
+        <label>Karakter<select id="pet-temper"></select></label>
+        <label>İsim<input id="pet-name" placeholder="İsim ver" maxlength="20" autocomplete="off" required></label>
+        <p role="status"></p>
+        <div class="dialog-actions">
+          <button type="button" id="pet-cancel">Vazgeç</button>
+          <button type="submit" id="pet-save">Eve ekle</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="creator" aria-labelledby="creator-title">
       <form id="creator-form" method="dialog">
         <b id="creator-title">Yeni karakter</b>

@@ -1,3 +1,4 @@
+import type { PetRecord } from "./pets.ts";
 import type { CatMemory } from "./catMemory.ts";
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
 import {
@@ -33,6 +34,7 @@ export type CameraState = {
 
 export type WorldRecord = {
   companionSeeded?: boolean;
+  pets?: PetRecord[];
   catCell?: Cell;
   catMemory?: CatMemory;
   key: "world";
