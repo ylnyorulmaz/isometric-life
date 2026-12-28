@@ -117,7 +117,8 @@ type Person = {
 };
 
 type Pair = { a: Person; b: Person; event: Encounter; bubble: THREE.Sprite };
-async function start() {
+declare const HEADLESS: boolean;
+export async function start() {
   const store = await openStore();
   const saved = await store.load();
   const warning = document.querySelector<HTMLElement>("#save-warning")!;
@@ -752,7 +753,11 @@ async function start() {
     const reserved = grid.clone();
     for (const other of people) {
       if (other === person) continue;
-      for (const cell of [other.record.cell, other.route.at(-1)])
+      for (const cell of [
+        other.record.cell,
+        other.route[0],
+        other.route.at(-1),
+      ])
         if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
     }
     return reserved;
@@ -761,7 +766,7 @@ async function start() {
     people.some(
       (other) =>
         other !== person &&
-        [other.record.cell, other.route.at(-1)].some(
+        [other.record.cell, other.route[0], other.route.at(-1)].some(
           (cell) => cell && cell[0] === x && cell[1] === z,
         ),
     );
@@ -1768,12 +1773,13 @@ async function start() {
         if (animal.walking) dirty = true;
       }
     }
+    last = now;
+    if (HEADLESS) return;
     if (elapsed >= 0.2 && selected) {
       update(selected.record.needs);
       elapsed = 0;
     }
     showClock();
-    last = now;
     const position = selected?.rig.actor.position;
     if (position) cam.track(position.x, position.z);
     for (const p of people)
@@ -1807,9 +1813,34 @@ async function start() {
   document.querySelector<HTMLElement>("#time")!.hidden = false;
   syncSpeed();
   showClock();
+  // Only the Node integration build drives this loop with an explicit clock.
+  if (HEADLESS) {
+    return {
+      people,
+      pets,
+      items,
+      owner,
+      grid,
+      worldState,
+      enqueue,
+      select,
+      stop,
+      setBuilding,
+      removeSelected,
+      createPerson,
+      get clock() {
+        return clock;
+      },
+      setSpeed(rate: Speed) {
+        speed = rate;
+      },
+      pause(value: boolean) {
+        paused = value;
+      },
+      step(ms: number) {
+        frame(last + ms);
+      },
+    };
+  }
   frame(last);
 }
-start().catch((error) => {
-  console.error(error);
-  hint.textContent = "Oda veya kayıt yüklenemedi. Kayıt üzerine yazılmadı.";
-});
