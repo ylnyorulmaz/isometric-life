@@ -13,15 +13,38 @@ import { priority } from "../src/ai.ts";
 import { stepAction, stepSimulation } from "../src/simulation.ts";
 import { openStore } from "../src/store.ts";
 
-test("all presets and generated allocations use exactly 25 integer points", () => {
+test("all presets and all 36 independent combinations work", () => {
   for (const p of Object.values(profiles)) assert.ok(validPersonality(p));
   const results = new Set();
-  for (let i = 0; i <= 1000; i++) {
-    const p = randomPersonality(() => i / 1001);
-    assert.ok(validPersonality(p));
-    results.add(JSON.stringify(p));
-  }
-  assert.equal(results.size, 1001);
+  for (let a = 0; a < 4; a++)
+    for (let b = 0; b < 3; b++)
+      for (let c = 0; c < 3; c++) {
+        const values = [a / 4, b / 3, c / 3];
+        const p = randomPersonality(() => values.shift());
+        assert.ok(validPersonality(p));
+        results.add(JSON.stringify(p));
+      }
+  assert.equal(results.size, 36);
+});
+test("legacy save migrates without changing the resident or the household", () => {
+  const old = { neat: 3, outgoing: 8, active: 4, playful: 6, kind: 4 };
+  const record = sanitizeRecord(
+    { id: 42, name: "Deniz", personality: old, cell: [3, 0] },
+    0,
+  );
+  assert.deepEqual(record.personality, {
+    leisure: "company",
+    bond: "joke",
+    pace: "slow",
+  });
+  assert.deepEqual(
+    sanitizeRecord({ ...record, personality: balanced() }, 0).originalScores,
+    old,
+  );
+  assert.equal(record.id, 42);
+  assert.equal(record.name, "Deniz");
+  assert.deepEqual(record.cell, [3, 0]);
+  assert.deepEqual(sanitizeRecord(record, 0).personality, record.personality);
 });
 test("invalid and legacy records recover independent neutral personalities", () => {
   const neutral = balanced();
@@ -29,14 +52,14 @@ test("invalid and legacy records recover independent neutral personalities", () 
     null,
     undefined,
     {},
-    { ...neutral, kind: 4 },
+    { ...neutral, pace: "invalid" },
     { ...neutral, active: 11, kind: -1 },
     { ...neutral, kind: 4.5, active: 5.5 },
     { ...neutral, neat: "5" },
   ]) {
     const p = sanitizeRecord({ personality: raw }, 0).personality;
     assert.deepEqual(p, neutral);
-    p.active = 0;
+    p.pace = "slow";
   }
   assert.deepEqual(sanitizeRecord({}, 0).personality, neutral);
 });
@@ -89,7 +112,7 @@ test("same needs produce different autonomous choices and movement rates", () =>
     call = { animation: "call", social: 40, fun: 8 },
     wash = { animation: "wash", hygiene: 45 };
   const score = (a, p) => priority(a, needs, false, p);
-  assert.ok(score(wash, quiet) > 0);
+  assert.ok(score(wash, profiles["Hayvan dostu"]) > 0);
   assert.equal(score(wash, bold), 0);
   assert.ok(score(read, quiet) > score(call, quiet));
   assert.ok(score(read, bold) < score(call, bold));
@@ -97,11 +120,11 @@ test("same needs produce different autonomous choices and movement rates", () =>
   assert.equal(walkPace(balanced()), 1);
   assert.equal(score(read, balanced()), score(read, undefined));
 });
-test("kindness affects completed calls once, with no mutation of catalog or other needs", () => {
+test("company preference affects completed calls once, with no mutation of catalog or other needs", () => {
   const action = Object.freeze({ animation: "call", social: 40, fun: 8 });
   const needs = initialNeeds(),
     pending = { remaining: 2 };
-  const p = profiles["Hayvan dostu"];
+  const p = profiles["Parti yıldızı"];
   stepAction(needs, action, pending, 1, p);
   assert.deepEqual(needs, initialNeeds());
   stepAction(needs, action, pending, 1, p);

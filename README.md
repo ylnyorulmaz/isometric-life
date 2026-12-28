@@ -1,4 +1,4 @@
-# Avlu
+# SUDE
 
 [Play in your browser](https://ylnyorulmaz.com/isometric-life/)
 
@@ -43,26 +43,20 @@ Choose a partner and an action. Both residents finish their current step, meet o
 
 | Action | Duration | Effect on both residents |
 | --- | --- | --- |
-| Konuş | 4 s | Social and fun, with a larger social gain for outgoing residents |
-| Şakalaş | 3 s | Social and fun, with a larger fun gain for playful residents |
+| Konuş | 4 s | Social and fun, with a larger social gain for residents who prefer conversation |
+| Şakalaş | 3 s | Social and fun, with a larger fun gain for residents who prefer jokes |
 | Tartış | 4 s | Reduces social, fun and energy |
-| Sarıl | 3 s | Social and fun, with larger gains for kind residents |
+| Sarıl | 3 s | Social and fun, with larger gains for residents who prefer hugs |
 
 During the day, idle residents can initiate friendly interactions based on their personalities and needs. Arguments require a player command. These actions affect current needs. Long-term relationships are outside this release.
 
 ## Personality
 
-Open **Menü → Yeni karakter → Kişilik** to choose a preset, roll a random profile or set five integer sliders from 0 to 10. Save requires exactly 25 points. **Menü → Kişiliği düzenle** edits the selected resident. Cancel discards the draft. Legacy or invalid profiles default to 5 on each axis.
+In **Menü → Yeni karakter → Kişilik**, choose how the resident spends free time, expresses affection and moves around the home. The three answers are independent. Presets and random selection are optional. **Menü → Kişiliği düzenle** edits a resident. Cancel discards the draft.
 
-| Axis | Behavior from 0 to 10 |
-| --- | --- |
-| Neatness | Starts considering hygiene actions below 40 to 70 satisfaction |
-| Outgoing | Social decay ranges from 60% to 140% of the seasonal rate. Outgoing residents favor calls. |
-| Activity | Walking speed ranges from 3.2 to 4.8 tiles per simulation second |
-| Playfulness | Fun decay ranges from 70% to 130%. Serious residents favor reading. |
-| Kindness | Influences call and plant care priorities and social gains from calls. At 7 or higher an idle resident may pet Tarçın on an adjacent accessible tile. |
+Reading and calling affect autonomous choices. Care favors watering, raises the hygiene threshold and lets idle residents pet nearby Tarçın. Both residents must prefer hugs for spontaneous hugs. Pace changes movement speed and arm swing.
 
-Edit [profiles.json](src/profiles.json) to add a preset. Simulation uses the saved scores, so changing a preset leaves existing households intact.
+Existing saves in the original IndexedDB database are read directly. Old scores map to the nearest preferences on load, and the original scores stay on the resident as a backup. Missing or invalid data gets neutral defaults. Edit [profiles.json](src/profiles.json) to add presets.
 
 ## Development
 

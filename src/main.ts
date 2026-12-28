@@ -682,9 +682,9 @@ async function start() {
       );
       if (!started) {
         person.hold = now + 1500;
-        const { kind } = person.record.personality;
+        const { leisure } = person.record.personality;
         if (
-          kind >= 7 &&
+          leisure === "care" &&
           cat.cell &&
           !cat.walking &&
           now - lastPet >= 30000 &&

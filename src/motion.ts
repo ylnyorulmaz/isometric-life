@@ -1,7 +1,7 @@
 import type { character } from "./actor.ts";
 import { THIGH_LENGTH as thigh, SHIN_LENGTH as shin } from "./anatomy.ts";
 import { moodScore, type Needs } from "./needs.ts";
-import type { Personality } from "./personality.ts";
+import { walkPace, type Personality } from "./personality.ts";
 
 type Rig = ReturnType<typeof character>;
 const tau = 2 * Math.PI;
@@ -96,7 +96,7 @@ export function locomotion(
     0.11 * turn + idle * 0.34 * Math.sin(t * 0.79) ** 5,
     0.04 * idle * Math.sin(t * 1.35) + 0.07 * stress,
   );
-  const vigor = 1 + (traits.active - 5) * 0.045 - 0.33 * tired;
+  const vigor = walkPace(traits) - 0.33 * tired;
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1;
     arms[i].rotation.set(
