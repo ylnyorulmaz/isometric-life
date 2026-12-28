@@ -1,6 +1,6 @@
 # Art direction
 
-Avlu is a warm, sunlit miniature home. Keep each object recognizable at the default phone zoom, even when most of its detail disappears.
+SUDE is a warm, sunlit miniature home. Keep each object recognizable at the default phone zoom, even when most of its detail disappears.
 
 - Start with a clear silhouette. A reading chair needs a high back and arms. A stool needs a low, uninterrupted seat. Check both from behind.
 - Use honey wood (#EEC597), sage (#99BDAA) and cream (#FFEFD2) for large surfaces. Use terracotta or turquoise for accents. Reserve bright green for a valid target and red for blocked placement.

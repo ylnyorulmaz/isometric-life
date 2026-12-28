@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem in Avlu
+description: Report a reproducible problem in SUDE
 body:
   - type: input
     id: environment
