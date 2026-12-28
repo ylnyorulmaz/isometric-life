@@ -29,9 +29,23 @@ export function houseCat(
 
   let trip: ReturnType<typeof bond.plan>;
   let explore = false;
+  // Climbing onto a sofa where someone sleeps: walk beside it, hop up and
+  // curl up on the sleeper or in a corner, then hop down again.
+  type Nest = {
+    path: Cell[];
+    up: number;
+    stay: number;
+    leaving: boolean;
+    note: string;
+    spot: { x: number; y: number; z: number; heading: number };
+    base: { x: number; z: number };
+  };
+  let nest: Nest | undefined;
   function abandon() {
     trip = undefined;
     bond.stop();
+    if (nest && nest.up > 0) nest.leaving = true;
+    else nest = undefined;
   }
 
   let cell: Cell | undefined,
@@ -55,6 +69,24 @@ export function houseCat(
     play: 0,
     crouch: 0,
     hiss: 0,
+  } as {
+    x: number;
+    z: number;
+    heading: number;
+    time: number;
+    stride: number;
+    sit: number;
+    affection: number;
+    sleep: number;
+    longing: number;
+    spin: number;
+    bounce: number;
+    play: number;
+    crouch: number;
+    hiss: number;
+    // Height above the floor and a curled-up blend while on a sofa.
+    lift?: number;
+    curl?: number;
   };
   // While a resident tends the pet it stays put and faces them.
   let held = 0,
@@ -69,6 +101,8 @@ export function houseCat(
     reserved: Cell[] = [],
   ) {
     abandon();
+    nest = undefined;
+    pose.lift = pose.curl = 0;
     explore = false;
     bond.layout(seats, ctx);
     burst = pose.spin = pose.bounce = 0;
@@ -105,6 +139,45 @@ export function houseCat(
       pose.z = cell[1] + 0.5;
     }
   }
+  const smooth = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    return c * c * (3 - 2 * c);
+  };
+  // A short hop up onto the cushion, a curl, and the same way back down.
+  function climb(n: Nest, dt: number) {
+    const before = n.up;
+    if (n.leaving) n.up = Math.max(0, n.up - dt / 0.7);
+    else {
+      n.up = Math.min(1, n.up + dt / 0.8);
+      if (n.up >= 1) {
+        n.stay -= dt;
+        if (n.stay <= 0) n.leaving = true;
+      }
+    }
+    if (before < 1 && n.up >= 1 && n.note) {
+      note = n.note;
+      n.note = "";
+    }
+    const f = smooth(n.up);
+    pose.x = n.base.x + (n.spot.x - n.base.x) * f;
+    pose.z = n.base.z + (n.spot.z - n.base.z) * f;
+    pose.lift = n.spot.y * f + 0.32 * Math.sin(Math.PI * Math.min(1, n.up));
+    const turn = n.spot.heading - pose.heading;
+    pose.heading +=
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-6 * dt));
+    const curl = smooth((n.up - 0.55) / 0.45);
+    pose.curl = curl;
+    pose.sit = 1 - curl;
+    pose.bounce = 0;
+    if (n.up <= 0 && n.leaving) {
+      nest = undefined;
+      pose.lift = pose.curl = 0;
+      pose.x = n.base.x;
+      pose.z = n.base.z;
+      wait = 3;
+      steps = 0;
+    }
+  }
   function update(
     dt: number,
     grid: Grid,
@@ -122,8 +195,11 @@ export function houseCat(
       explore = false;
     }
     const blend = 1 - Math.exp(-5 * dt);
+    const curled = !!nest && nest.up >= 1 && !nest.leaving;
     pose.sleep +=
-      ((bond.sleeping && pose.affection <= 0 ? 1 : 0) - pose.sleep) * blend;
+      (((bond.sleeping || curled) && pose.affection <= 0 ? 1 : 0) -
+        pose.sleep) *
+      blend;
     pose.longing += ((bond.waiting ? 1 : 0) - pose.longing) * blend;
     pose.affection = Math.max(0, pose.affection - dt);
     if (held > 0) held = Math.max(0, held - dt);
@@ -139,6 +215,11 @@ export function houseCat(
       abandon();
       burst = pose.spin = pose.bounce = 0;
     }
+    if (nest && nest.up > 0) {
+      if (held || yieldWay) nest.leaving = true;
+      climb(nest, dt);
+      return;
+    }
     if (held > 0 && !next && !yieldWay) {
       // Finish any step first (or step aside for a resident), then settle and face the resident.
       const turn =
@@ -153,6 +234,7 @@ export function houseCat(
     // uses the ordinary wall, furniture and household collision checks.
     if (
       ginger &&
+      !nest &&
       !bond.sleeping &&
       !bond.waiting &&
       !pose.affection &&
@@ -189,6 +271,17 @@ export function houseCat(
       abandon();
       next = cell;
       steps = 0;
+    }
+    if (nest && !next) {
+      const target = nest.path.shift();
+      if (!target) {
+        // Beside the sofa: hop up next tick.
+        nest.base = { x: pose.x, z: pose.z };
+        climb(nest, dt);
+        return;
+      }
+      if (blocked(target)) nest = undefined;
+      else next = target;
     }
     if (!next) {
       wait -= dt;
@@ -285,6 +378,36 @@ export function houseCat(
     },
     get attended() {
       return held > 0;
+    },
+    /** Walks the path beside the sofa, then hops up to spot. */
+    nestle(path: Cell[], spot: Nest["spot"], stay: number, text = "") {
+      if (!cell || nest || held) return false;
+      abandon();
+      burst = pose.spin = pose.bounce = 0;
+      steps = 0;
+      nest = {
+        path: [...path],
+        up: 0,
+        stay,
+        leaving: false,
+        note: text,
+        spot: { ...spot },
+        base: { x: pose.x, z: pose.z },
+      };
+      return true;
+    },
+    /** The sleeper breathes and shifts. Keep the cat on top of them. */
+    nestAt(spot: Nest["spot"]) {
+      if (nest) Object.assign(nest.spot, spot);
+    },
+    /** Hop down, for instance when the sleeper wakes up. */
+    leaveNest() {
+      if (!nest) return;
+      if (nest.up > 0) nest.leaving = true;
+      else nest = undefined;
+    },
+    get nesting() {
+      return !nest ? undefined : nest.up > 0 ? "up" : "walk";
     },
     pet() {
       abandon();

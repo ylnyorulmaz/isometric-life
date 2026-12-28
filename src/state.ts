@@ -41,6 +41,8 @@ export type WorldRecord = {
   catCell?: Cell;
   catMemory?: CatMemory;
   strayTrust?: number;
+  // Running actions and plans, restored after a reload. See resume.ts.
+  activities?: import("./resume.ts").SavedActivity[];
   key: "world";
   layout: Record<string, Cell>;
   camera: CameraState;
