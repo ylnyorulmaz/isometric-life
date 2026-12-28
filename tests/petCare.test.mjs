@@ -35,14 +35,15 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
   ]);
   assert.equal(careKinds.play2.duration, 120);
   assert.equal(careKinds.play3.duration, 180);
-  // Longer play is more fun and more tiring.
+  // Longer play is more fun, and playing with a pet lifts energy too.
   assert.ok(careKinds.play3.gains.fun > careKinds.play2.gains.fun);
-  assert.ok(careKinds.play3.gains.energy < careKinds.play.gains.energy);
+  assert.ok(careKinds.play.gains.energy > 0);
+  assert.ok(careKinds.play3.gains.energy > careKinds.play.gains.energy);
   for (const kind of careOrder) {
     assert.ok(careKinds[kind].gains.fun > 0 && careKinds[kind].gains.social > 0);
     assert.match(careSummary(kind), /Bağ ↑$/);
   }
-  assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↓ · Bağ ↑");
+  assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↑ · Bağ ↑");
   assert.equal(careSentence("Ada", "Tarçın", "play"), "Ada, Tarçın ile oynadı.");
 });
 
@@ -149,4 +150,26 @@ test("a wary street cat hisses on a first greeting but not once it trusts", asyn
   assert.ok(shy.pose.hiss > 0);
   const friend = strayCat(() => 0.5, FRIEND);
   assert.equal(friend.pose.hiss, 0);
+});
+
+test("playing with a pet leaves the Sude with more energy and a better mood", async () => {
+  const { household } = await import("./support/household.mjs");
+  const { moodScore } = await import("../src/needs.ts");
+  for (const kind of ["play", "play2", "play3"]) {
+    const h = await household(5);
+    const p = h.people[0],
+      pet = h.pets[0];
+    h.enqueue(p, { type: "pet", pet, kind, label: "Oyna" });
+    let i = 0;
+    while (!p.care && i++ < 4000) h.step(50);
+    assert.ok(p.care, "play started");
+    const energy = p.record.needs.energy,
+      mood = moodScore(p.record.needs).score;
+    while (p.care && i++ < 20000) h.step(50);
+    assert.ok(!p.care, "play finished");
+    assert.ok(p.record.needs.energy > energy, kind + " energy");
+    // Long play also leaves time to get hungry, which can weigh on mood.
+    if (kind === "play")
+      assert.ok(moodScore(p.record.needs).score > mood, kind + " mood");
+  }
 });
