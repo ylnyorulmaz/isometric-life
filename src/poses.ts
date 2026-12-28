@@ -4,7 +4,12 @@ import type { character } from "./actor.ts";
 import type { Animation, Rect } from "./catalog.ts";
 import type { Parts } from "./models.ts";
 type Rig = ReturnType<typeof character>;
-type Item = Rect & { rot?: 0 | 1; data: { model?: string }; parts?: Parts };
+type Item = Rect & {
+  rot?: 0 | 1;
+  data: { model?: string };
+  parts?: Parts;
+  model?: { rotation: { y: number } };
+};
 
 import { HIP, phoneAnchor as EAR } from "./anatomy.ts";
 const point = new THREE.Vector3(),
@@ -239,6 +244,21 @@ export function pose(
       arm.rotation.x = -(plant ? 0.9 : 1.48 + (i ? 1 : -1) * 0.14 * beat) * f;
       arm.rotation.y = (plant ? 0 : i ? -0.45 : 0.45) * f;
     }
+  } else if (animation === "look") {
+    // Standing back a little with the hands loosely behind, the head tipped
+    // up to the wall and slowly taking it in. Right under the decoration,
+    // turn to the wall it hangs on.
+    if (Math.hypot(dx, dz) < 0.3 && item.model)
+      angle = item.model.rotation.y + Math.PI;
+    rig.spine.rotation.x = -0.05 * f;
+    rig.head.rotation.x = -0.14 * f;
+    rig.head.rotation.y = 0.16 * Math.sin(t * 0.8) * f;
+    rig.head.rotation.z = 0.05 * Math.sin(t * 0.5) * f;
+    for (const [i, arm] of arms.entries()) {
+      arm.rotation.x = 0.42 * f;
+      arm.rotation.z = (i ? -0.12 : 0.12) * f;
+    }
+    for (const elbow of elbows) elbow.rotation.x = -0.85 * f;
   } else arms[1].rotation.x = -(1 + 0.25 * beat) * f;
 
   // Uzanırken gövde eşyaya doğru hafifçe yaklaşır.

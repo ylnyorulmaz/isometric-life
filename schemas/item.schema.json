@@ -9,6 +9,7 @@
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
     "name": { "type": "string", "pattern": "\\S" },
     "outdoor": { "type": "boolean" },
+    "wall": { "type": "boolean" },
     "price": { "type": "number", "minimum": 0 },
     "size": {
       "type": "array",
@@ -46,7 +47,8 @@
               "wash",
               "eat",
               "run",
-              "paint"
+              "paint",
+              "look"
             ]
           },
           "hunger": { "type": "number" },

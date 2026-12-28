@@ -11,6 +11,7 @@ export const animations = [
   "eat",
   "run",
   "paint",
+  "look",
 ] as const;
 export type Animation = (typeof animations)[number];
 export type Action = {
@@ -25,6 +26,8 @@ export type Definition = {
   size: Cell;
   position?: Cell;
   outdoor?: boolean;
+  // Hangs on a wall edge of its cell and does not block walking.
+  wall?: boolean;
   model?: string;
   color?: string;
   interactions: Action[];
@@ -74,7 +77,7 @@ export function layout(definitions: Definition[]) {
           fail(key);
       }
     }
-    if (data.outdoor) continue;
+    if (data.outdoor || data.wall) continue;
     const [w, d] = size;
     const fits = ([x, z]: Cell) =>
       x >= 0 &&

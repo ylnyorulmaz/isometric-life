@@ -108,7 +108,9 @@ function parseInstances(
   lotD: number,
 ) {
   const defs = new Map(catalog.map((d) => [d.id, d]));
-  const placed: { x: number; z: number; w: number; d: number }[] = [];
+  // Wall decorations only collide with each other, not with furniture.
+  const floor: { x: number; z: number; w: number; d: number }[] = [];
+  const hung: typeof floor = [];
   const ids = new Set<string>();
   const result: FurnitureInstance[] = [];
   for (const row of value) {
@@ -119,6 +121,7 @@ function parseInstances(
     const rotation = rot === 1 ? 1 : 0;
     const [w, d] = footprint(def, rotation);
     const rect = { x, z, w, d };
+    const placed = def.wall ? hung : floor;
     if (!fits(rect, placed, { lotW, lotD })) continue;
     let key = typeof uid === "string" && uid ? uid : defId;
     while (ids.has(key)) key += "-copy";

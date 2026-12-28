@@ -1,0 +1,17 @@
+{
+  "id": "photos",
+  "name": "Fotoğraf çerçeveleri",
+  "price": 40,
+  "size": [1, 1],
+  "wall": true,
+  "model": "photos",
+  "interactions": [
+    {
+      "action": "Fotoğraflara bak",
+      "duration": 4,
+      "fun": 4,
+      "social": 6,
+      "animation": "look"
+    }
+  ]
+}

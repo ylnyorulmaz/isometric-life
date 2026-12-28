@@ -104,6 +104,11 @@ const furniture: [string, number, number][] = [
   ["table", 13, 12],
   ["treadmill", 19, 13],
   ["easel", 22, 10],
+  // Hung on the walls; each picks the wall beside its cell.
+  ["painting", 0, 14],
+  ["photos", 6, 7],
+  ["mirror", 10, 0],
+  ["painting", 16, 9],
 ];
 
 export function roomyHome(catalog: Definition[]) {
