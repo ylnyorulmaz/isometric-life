@@ -744,6 +744,11 @@
       #social [data-social=argue] {color:#9c3922;background:#f9e6db}
       #social-close,#switch-person {background:#f1ead9;color:#254539}
       #social .dialog-actions {justify-content:space-between}
+      #habits {width:410px}
+      #habits ul {padding:0;list-style:none}
+      #habits li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #ded7c9;overflow-wrap:anywhere}
+      #habits small {display:block;color:#487361;margin-top:4px}
+      #habits li button {position:static;background:#f4ecde;color:#884629;box-shadow:none;padding:10px 14px;border-radius:12px;min-height:44px;font-size:14px}
       #connections {background:#f4efdf;border-radius:14px;margin:12px 0 0;padding:10px 14px;font-size:14px;font-variant-numeric:tabular-nums}
       #connections>div+div {border-top:1px solid #dccfb6;padding-top:8px;margin-top:8px}
       #connections small {display:block;color:#445b4d;margin-top:3px;font-size:13px;white-space:pre-wrap}
@@ -966,6 +971,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="Seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · Yemek, yıkan, uyu</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-habits">Alışkanlıklar</button>
       <span class="menu-heading">Hane</span>
       <button id="new-character">Yeni karakter</button>
       <button id="new-pet">Yeni evcil hayvan</button>
@@ -1055,6 +1061,14 @@
         <button type="button" id="confirm-no">Vazgeç</button>
         <button type="button" id="confirm-yes">Evet</button>
       </div>
+    </dialog>
+    <dialog id="habits" aria-labelledby="habits-title">
+      <form method="dialog">
+        <b id="habits-title">Alışkanlıklar</b>
+        <p>Üç gün aynı vakitte aynı etkinliği tekrarla. Örneğin her sabah aynı kitaplıktan kitap oku. Atladığın her gün ilerlemen bir adım azalır.</p>
+        <ul></ul>
+        <div class="dialog-actions"><button autofocus>Kapat</button></div>
+      </form>
     </dialog>
     <dialog id="social" aria-labelledby="social-title">
       <form method="dialog">

@@ -1,3 +1,5 @@
+import { due, itemActivity, learn, periods, petActivity } from "./habits.ts";
+import { showHabits } from "./habitsView.ts";
 import { reactTogether, reactToPet } from "./emotions.ts";
 import { identify, refusesHug, rememberEncounter } from "./relationships";
 import { readJournal, recordMoment } from "./journal";
@@ -502,6 +504,12 @@ export async function start() {
       label: socials[kind].label + " · " + other.record.name,
     }),
   );
+  const habitsPanel = document.querySelector<HTMLDialogElement>("#habits")!;
+  document.querySelector<HTMLButtonElement>("#show-habits")!.onclick = () => {
+    menu.close();
+    if (selected)
+      showHabits(habitsPanel, selected.record, map.active, clock, saveSoon);
+  };
   socialize.onclick = () => {
     menu.close();
     if (selected)
@@ -855,7 +863,10 @@ export async function start() {
     saveSoon();
   }
 
+  let petSerial = 0;
   function spawnPet(data: PetRecord) {
+    data.petKey ??=
+      "pet-" + (globalThis.crypto?.randomUUID?.() ?? Date.now() + "-" + ++petSerial);
     return {
       data,
       animal: houseCat(Math.random, data.memory, data),
@@ -977,8 +988,45 @@ export async function start() {
     taken: (item) => owner.has(item),
     useItem,
     socialize: startSocial,
+    routine: tryRoutine,
     idle: petNearby,
   });
+  function practice(p: Person, started: number, activity: ReturnType<typeof itemActivity>) {
+    const habit = learn(p.record, map.active, started, activity);
+    if (!habit) return;
+    const text = p.record.name + " yeni bir alışkanlık edindi. " +
+      periods[habit.period] + " · " + habit.label;
+    log(text);
+    showCatNote(text);
+  }
+  // Limit retries when a favourite is occupied or the player cancelled.
+  const nextRoutine = new WeakMap<Person, number>();
+  function tryRoutine(p: Person) {
+    if (clock < (nextRoutine.get(p) ?? 0)) return false;
+    const options = due(p.record, map.active, clock);
+    if (!options.length) return false;
+    nextRoutine.set(p, clock + 15);
+    function started(label: string) {
+      if (p === selected) showCatNote("Günlük rutin · " + label);
+      return true;
+    }
+    for (const habit of options) {
+      for (const item of items) {
+        if (owner.has(item)) continue;
+        const i = item.data.interactions.findIndex((_, index) =>
+          itemActivity(item, index)?.key === habit.key);
+        if (i >= 0 && useItem(p, item, i)) return started(habit.label);
+      }
+      for (const pet of pets) {
+        if (tending.has(pet) || !pet.animal.cell) continue;
+        for (const kind of ["pet", "scratch", "play"] as const) {
+          if (petActivity(pet.data, kind).key !== habit.key) continue;
+          if (startCare(p, pet, kind) === "started") return started(habit.label);
+        }
+      }
+    }
+    return false;
+  }
   function showSocial(pair: Pair) {
     const { a, b, event } = pair;
     const text =
@@ -1213,6 +1261,7 @@ export async function start() {
       const { pet, kind } = care;
       apply(p.record.needs, careKinds[kind].gains);
       pet.data.bond = addBond(pet.data.bond, kind);
+      practice(p, clock - care.elapsed, petActivity(pet.data, kind));
       reactToPet(p.record, pet.data.name, careKinds[kind].play);
       pet.animal.pet();
       remember(p.recent, "pet:" + kind, simMs);
@@ -2011,6 +2060,8 @@ export async function start() {
       const event = events[pending.item.data.id];
       if (event) log(person.record.name + " " + event + ".");
     }
+    if (!sleep)
+      practice(person, clock - pending.elapsed, itemActivity(pending.item, pending.index));
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     clearPending(person);
     if (mine) {
@@ -2546,6 +2597,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    habitsPanel.open ||
     diary.open ||
     mapView.open ||
     socialPanel.open ||

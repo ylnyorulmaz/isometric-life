@@ -1,3 +1,4 @@
+import { readHabits, type Habit } from "./habits.ts";
 import { readEmotion, type Emotion } from "./emotions.ts";
 import { readTies, validKey, type Ties } from "./relationships.ts";
 import type { PetRecord } from "./pets.ts";
@@ -21,6 +22,7 @@ export type CharacterRecord = {
   personKey?: string;
   ties?: Ties;
   emotion?: Emotion;
+  habits?: Habit[];
   name: string;
   look: Look;
   needs: Needs;
@@ -118,6 +120,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     personKey: validKey(v.personKey) ? v.personKey : undefined,
     ties: readTies(v.ties),
     emotion: readEmotion(v.emotion),
+    habits: readHabits(v.habits),
     id: typeof v.id === "number" && Number.isInteger(v.id) ? v.id : undefined,
     name: sanitizeName(v.name, "Sakin " + (index + 1)),
     look: normalizeLook(v.look),
