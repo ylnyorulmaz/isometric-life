@@ -35,15 +35,16 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
   ]);
   assert.equal(careKinds.play2.duration, 120);
   assert.equal(careKinds.play3.duration, 180);
-  // Longer play is more fun, and playing with a pet lifts energy too.
+  // Longer play is more fun and costs a little more energy, never much.
   assert.ok(careKinds.play3.gains.fun > careKinds.play2.gains.fun);
-  assert.ok(careKinds.play.gains.energy > 0);
-  assert.ok(careKinds.play3.gains.energy > careKinds.play.gains.energy);
+  for (const kind of ["play", "play2", "play3"])
+    assert.ok(careKinds[kind].gains.energy < 0 && careKinds[kind].gains.energy >= -4);
+  assert.ok(careKinds.play3.gains.energy < careKinds.play.gains.energy);
   for (const kind of careOrder) {
     assert.ok(careKinds[kind].gains.fun > 0 && careKinds[kind].gains.social > 0);
     assert.match(careSummary(kind), /Bağ ↑$/);
   }
-  assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↑ · Bağ ↑");
+  assert.equal(careSummary("play"), "Eğlence ↑ · Sosyallik ↑ · Enerji ↓ · Bağ ↑");
   assert.equal(careSentence("Ada", "Tarçın", "play"), "Ada, Tarçın ile oynadı.");
 });
 
@@ -152,7 +153,7 @@ test("a wary street cat hisses on a first greeting but not once it trusts", asyn
   assert.equal(friend.pose.hiss, 0);
 });
 
-test("playing with a pet leaves the Sude with more energy and a better mood", async () => {
+test("playing with a pet tires a little but lifts fun, social and mood", async () => {
   const { household } = await import("./support/household.mjs");
   const { moodScore } = await import("../src/needs.ts");
   for (const kind of ["play", "play2", "play3"]) {
@@ -163,11 +164,12 @@ test("playing with a pet leaves the Sude with more energy and a better mood", as
     let i = 0;
     while (!p.care && i++ < 4000) h.step(50);
     assert.ok(p.care, "play started");
-    const energy = p.record.needs.energy,
+    const { energy, fun, social } = p.record.needs,
       mood = moodScore(p.record.needs).score;
     while (p.care && i++ < 20000) h.step(50);
     assert.ok(!p.care, "play finished");
-    assert.ok(p.record.needs.energy > energy, kind + " energy");
+    assert.ok(p.record.needs.energy < energy, kind + " energy");
+    assert.ok(p.record.needs.fun > fun && p.record.needs.social > social);
     // Long play also leaves time to get hungry, which can weigh on mood.
     if (kind === "play")
       assert.ok(moodScore(p.record.needs).score > mood, kind + " mood");
