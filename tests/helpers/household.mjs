@@ -69,7 +69,7 @@ export function household({
       structure: world.structure,
     }),
     clock: () => clock,
-    choosing: () => false,
+    reserved: () => false,
     taken: (item) => owner.has(item),
     useItem(p, item, index, path) {
       const { duration } = item.data.interactions[index];

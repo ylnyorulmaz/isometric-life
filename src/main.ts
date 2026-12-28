@@ -120,8 +120,10 @@ type Person = {
   pending?: { item: Item; index: number; remaining: number; elapsed: number };
   pair?: Pair;
   motion: ReturnType<typeof motionState>;
-  // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
+  // Bu zamanlara kadar kendi başına karar vermez. hold oyun zamanıdır,
+  // grace oyuncu emrinden sonraki gerçek süredir.
   hold: number;
+  grace: number;
   recent: History;
 };
 
@@ -139,8 +141,10 @@ async function start() {
   // Game milliseconds since load. Stops with the simulation, scales with speed.
   let simMs = 0,
     last = performance.now();
-  // Time left for the player to react, in real seconds at any speed.
-  const grace = (seconds: number) => simMs + seconds * 1000 * speed;
+  // The same in real milliseconds. Times how long the player has to react, so
+  // changing the speed midway does not shorten or stretch it.
+  let realMs = 0;
+  const grace = (seconds: number) => realMs + seconds * 1000;
 
   const view = createView(hint);
   if (!view) return;
@@ -483,6 +487,7 @@ async function start() {
       route: [],
       motion: motionState(people.length + 1),
       hold: 0,
+      grace: 0,
       queue: actionQueue<Command>(),
       recent: [],
     };
@@ -531,7 +536,7 @@ async function start() {
       person.route = person.route.slice(0, 1);
       target.visible = false;
     }
-    person.hold = grace(15);
+    person.grace = grace(15);
     choosing = undefined;
     actions.hidden = true;
     refreshUi();
@@ -595,7 +600,7 @@ async function start() {
         people.some(asleep),
       );
       if (!result) continue;
-      p.hold = grace(15);
+      p.grace = grace(15);
       if (result === "skip")
         showCatNote(p.record.name + " · " + prior.label + " atlandı");
       if (p === selected && (result !== "wait" || !waiting)) refreshUi();
@@ -638,7 +643,7 @@ async function start() {
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
-    person.hold = Math.max(person.hold, grace(10));
+    person.grace = Math.max(person.grace, grace(10));
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
     choosing = undefined;
@@ -756,7 +761,7 @@ async function start() {
   );
   if (extra) {
     const newcomer = spawn(extra);
-    newcomer.hold = grace(15);
+    newcomer.grace = grace(15);
     people.push(newcomer);
   }
   settlePets(true);
@@ -774,7 +779,8 @@ async function start() {
     grid: () => grid,
     ctx: pathCtx,
     clock: () => clock,
-    choosing: (person) => person === selected && !!choosing,
+    reserved: (person) =>
+      realMs < person.grace || (person === selected && !!choosing),
     taken: (item) => owner.has(item),
     useItem,
     socialize: startSocial,
@@ -824,7 +830,8 @@ async function start() {
       if (completed) remember(p.recent, "social:" + pair.event.kind, simMs);
       p.pair = undefined;
       p.route = p.route.slice(0, 1);
-      p.hold = completed ? simMs + 6000 : grace(15);
+      if (completed) p.hold = simMs + 6000;
+      else p.grace = grace(15);
       resetPose(p.rig);
     }
     if (completed) {
@@ -1010,7 +1017,7 @@ async function start() {
     else person.queue.remove(0);
     clearPending(person);
     person.route = person.route.slice(0, 1);
-    person.hold = grace(15);
+    person.grace = grace(15);
     choosing = undefined;
     actions.hidden = true;
     target.visible = false;
@@ -1637,6 +1644,7 @@ async function start() {
     }
     if (!tick.dt) return;
     simMs += tick.dt * 1000;
+    realMs += seconds * 1000;
     runPlans();
     think(simMs);
     for (const person of people) {

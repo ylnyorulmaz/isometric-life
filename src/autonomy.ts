@@ -37,8 +37,8 @@ type Home<P, I> = {
   grid: () => ReturnType<typeof gridFor>;
   ctx: () => PathContext;
   clock: () => number;
-  // The player has this resident's action picker open.
-  choosing: (person: P) => boolean;
+  // The player is directing this resident or did so a moment ago.
+  reserved: (person: P) => boolean;
   taken: (item: I) => boolean;
   useItem: (person: P, item: I, index: number, path: Cell[]) => boolean;
   socialize: (a: P, b: P, kind: Social, path: Cell[]) => boolean;
@@ -96,7 +96,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
       p.route.length ||
       p.pending ||
       now < p.hold ||
-      home.choosing(p)
+      home.reserved(p)
     );
 
   function chooseActivity(person: P, now: number) {
