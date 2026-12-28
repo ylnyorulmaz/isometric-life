@@ -1534,6 +1534,8 @@ export async function start() {
         btn.title = p.record.name + " · kamerayı odakla";
         btn.toggleAttribute("aria-current", p === selected);
         btn.onclick = () => {
+          // The household may have changed while the list was open.
+          if (!people.includes(p)) return showRoster(true);
           select(p);
           const { x, z } = p.rig.actor.position;
           cam.focus(x, z);
@@ -2015,6 +2017,7 @@ export async function start() {
     const person = spawn(record);
     people.push(person);
     select(person);
+    if (roster && !roster.hidden) showRoster(true);
     log(record.name + " eve taşındı.");
     void flush();
     notice(record.name + " odaya katıldı.");
@@ -2037,6 +2040,7 @@ export async function start() {
     people.splice(people.indexOf(person), 1);
     selected = undefined;
     select(people[0]);
+    if (roster && !roster.hidden) showRoster(true);
     void flush();
     notice(person.record.name + " silindi.");
   }
