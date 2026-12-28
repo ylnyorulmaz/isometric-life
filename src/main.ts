@@ -1212,10 +1212,47 @@ export async function start() {
       };
       actions.append(choice);
     }
+    const leave = document.createElement("button");
+    leave.textContent = "Evden çıkar";
+    leave.className = "danger";
+    leave.title = pet.data.name + " evden ayrılır";
+    leave.onclick = async () => {
+      actions.hidden = true;
+      if (
+        await confirmDialog(
+          pet.data.name + " evden çıkarılsın mı?",
+          pet.data.name +
+            " ve bağı kalıcı olarak silinir. Bu işlem geri alınamaz.",
+          "Çıkar",
+        )
+      )
+        removePet(pet);
+    };
+    actions.append(leave);
     showCatNote(
       pet.animal.bond.description + " · " + temperaments[pet.data.temper],
     );
     refreshUi();
+  }
+  // End care in progress and drop orders for this pet before it is saved,
+  // so a reload cannot point them at another pet with the same name.
+  function removePet(pet: PetEntry) {
+    const i = pets.findIndex((p) => p === pet);
+    if (i < 0) return;
+    for (const person of people) {
+      if (person.care?.pet === pet) endCare(person, false);
+      for (let j = person.queue.list.length - 1; j >= 0; j--) {
+        const c = person.queue.list[j].command;
+        if (c.type === "pet" && c.pet === pet) person.queue.remove(j);
+      }
+    }
+    const [entry] = pets.splice(i, 1);
+    tending.delete(pet);
+    entry.view.dispose();
+    if (menuTarget === entry.view.root) menuTarget = undefined;
+    dirty = true;
+    void flush();
+    notice(pet.data.name + " evden ayrıldı.");
   }
   function petNearby(person: Person, now: number) {
     if (person.record.personality.leisure !== "care" || now - lastPet < 30000)
@@ -2051,7 +2088,7 @@ export async function start() {
       await store.clear();
     } catch (error) {
       resetting = false;
-      report("Yeni oyun için kayıt silinemedi", error, friendly.reset);
+      report("Sıfırlama için kayıt silinemedi", error, friendly.reset);
       return;
     }
     location.reload();
@@ -2466,6 +2503,7 @@ export async function start() {
       stop,
       setBuilding,
       removeSelected,
+      removePet,
       createPerson,
       // What a reload would read back, as plain data.
       snapshot: () =>

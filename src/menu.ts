@@ -1,4 +1,4 @@
-// Küçük oyun menüsü: yeni karakter, karakter silme, yeni oyun.
+// Küçük oyun menüsü: yeni karakter, karakter silme, her şeyi sıfırlama.
 export type MenuActions = {
   status: () => { count: number; max: number; persistent: boolean };
   create: () => void;
@@ -94,16 +94,29 @@ export function openMenu(actions: MenuActions) {
       (name ?? "Seçili karakter") +
         " ve ihtiyaçları kalıcı olarak silinir. Bu işlem geri alınamaz.",
       "Sil",
-      actions.remove,
+      () =>
+        ask(
+          "Emin misin?",
+          (name ?? "Seçili karakter") +
+            " bir daha geri gelmez. Silmek için bir kez daha onayla.",
+          "Evet, sil",
+          actions.remove,
+        ),
     );
   };
   reset.onclick = () => {
     show(false);
     ask(
-      "Yeni oyun başlatılsın mı?",
+      "Her şey sıfırlansın mı?",
       "Tüm karakterler, evcil hayvanlar, ihtiyaçlar, günlük sayfaları ve mobilya düzeni silinir. Bu işlem geri alınamaz.",
       "Sıfırla",
-      actions.reset,
+      () =>
+        ask(
+          "Emin misin?",
+          "Kayıt tamamen silinir ve oyun en baştan açılır.",
+          "Evet, sıfırla",
+          actions.reset,
+        ),
     );
   };
   no.onclick = () => dialog.close();

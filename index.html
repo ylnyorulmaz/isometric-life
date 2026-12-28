@@ -216,7 +216,12 @@
       }
       #actions:not([hidden]) {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
+      }
+      #actions button.danger {
+        color: #933e29;
+        background: #f8e5d9;
       }
       #actions button,
       #cancel {
@@ -959,7 +964,7 @@
     </button>
 
       <button id="delete-character" class="danger">Karakteri sil</button>
-      <button id="new-game" class="danger">Yeni oyun</button>
+      <button id="new-game" class="danger">Her şeyi sıfırla</button>
       <small id="menu-note"></small>
     </div>
     <dialog id="pet-creator" aria-labelledby="pet-title">
