@@ -3,7 +3,7 @@ import type { BuildTool } from "./build.ts";
 import type { Definition } from "./catalog.ts";
 import type { Edge } from "./edges.ts";
 import { isPerimeterEdge, pickEdge } from "./edges.ts";
-import { addItem, removeItem, type Cell, type Item } from "./items.ts";
+import { addItem, removeItem, type Cell, type Item, type Rect } from "./items.ts";
 import { anchorAt, fits } from "./placement.ts";
 import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure.ts";
 
@@ -35,6 +35,7 @@ export type BuildSessionDeps = {
     except?: Item,
   ) => { x: number; z: number; w: number; d: number }[];
   fitOpts: () => object;
+  placeable?: (def: Definition, rect: Rect, except?: Item) => boolean;
   moveDecor: (item: Item, x: number, z: number) => boolean;
   refreshWorld: () => void;
   wallsSync: () => void;
@@ -154,8 +155,15 @@ export function createBuildTap(deps: BuildSessionDeps) {
       if (!def) return;
       const [w, d] = footprint(def, deps.getPlaceRot());
       const preview = anchorAt({ x: 0, z: 0, w, d }, goal);
-      if (!fits(preview, deps.layoutRects(), deps.fitOpts())) {
-        deps.notice("Buraya yerleştirilemez.");
+      const ok = deps.placeable
+        ? deps.placeable(def, preview)
+        : fits(preview, deps.layoutRects(), deps.fitOpts());
+      if (!ok) {
+        deps.notice(
+          def.wall
+            ? "Duvar süsleri bir duvarın yanındaki kareye asılır."
+            : "Buraya yerleştirilemez.",
+        );
         return;
       }
       const uid = def.id + "-" + Math.random().toString(36).slice(2, 8);

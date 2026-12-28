@@ -257,6 +257,32 @@ export const builders = {
     ball(g, cream, 0, 0.96, 0.21, 0.45, 0.12, 0.65);
     return {};
   },
+  // Wall decorations: built facing +z with the back against the wall at -z.
+  painting(g: THREE.Group): Parts {
+    box(g, 0x8a5a33, 0, 1.55, -0.41, 0.86, 0.66, 0.05);
+    box(g, 0x9fd3e6, 0, 1.62, -0.38, 0.74, 0.34, 0.02);
+    box(g, 0x5d9a5b, 0, 1.38, -0.38, 0.74, 0.2, 0.02);
+    box(g, 0x3f7a4c, -0.18, 1.5, -0.37, 0.3, 0.16, 0.02);
+    ball(g, 0xffd36b, 0.22, 1.7, -0.37, 0.07, 0.07, 0.01);
+    return {};
+  },
+  photos(g: THREE.Group): Parts {
+    for (const [x, y, w, h, c] of [
+      [-0.22, 1.6, 0.3, 0.38, 0xd9a35f],
+      [0.18, 1.68, 0.36, 0.28, 0xb05e43],
+      [0.14, 1.36, 0.26, 0.22, 0x6f8f7a],
+    ] as const) {
+      box(g, dark, x, y, -0.42, w, h, 0.04);
+      box(g, c, x, y, -0.395, w - 0.07, h - 0.07, 0.02);
+    }
+    return {};
+  },
+  mirror(g: THREE.Group): Parts {
+    box(g, 0xe6b365, 0, 1.6, -0.42, 0.5, 0.78, 0.04);
+    box(g, 0xcfe7ef, 0, 1.6, -0.395, 0.42, 0.7, 0.02);
+    box(g, 0xf4fbfd, -0.09, 1.7, -0.383, 0.05, 0.36, 0.005);
+    return {};
+  },
   phone(g: THREE.Group): Parts {
     box(g, oak, 0, 0.55, 0, 0.84, 1.1, 0.83);
     box(g, 0xedc892, 0, 1.12, 0, 0.98, 0.1, 0.98);

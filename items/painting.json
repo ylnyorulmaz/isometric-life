@@ -1,0 +1,11 @@
+{
+  "id": "painting",
+  "name": "Manzara tablosu",
+  "price": 90,
+  "size": [1, 1],
+  "wall": true,
+  "model": "painting",
+  "interactions": [
+    { "action": "Tabloya bak", "duration": 4, "fun": 8, "animation": "look" }
+  ]
+}

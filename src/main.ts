@@ -49,8 +49,9 @@ import {
 import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { doubleTap, type GroundTap } from "./doubleTap";
+import { frontCell, wallFacing } from "./wallDecor";
 import { character } from "./actor";
-import { addItem, loadItems, removeItem, type Item, type Cell } from "./items";
+import { addItem, loadItems, removeItem, type Item, type Cell, type Rect } from "./items";
 import { type Definition } from "./catalog";
 import { controls } from "./camera";
 import { defaultLook, normalizeLook, type Look } from "./look";
@@ -88,7 +89,7 @@ import {
   createBuildTap,
   edgePreviewForTool,
 } from "./buildsession";
-import { pickEdge, type Edge } from "./edges";
+import { isPerimeterEdge, pickEdge, type Edge } from "./edges";
 import { history, snapshot } from "./undo";
 import { timeControls } from "./timeControls";
 import { openStore } from "./store";
@@ -225,7 +226,11 @@ export async function start() {
     blocked: characterBlocks(),
   });
   function rebuildGrid() {
-    return gridFor(worldState.lotW, worldState.lotD, items);
+    return gridFor(
+      worldState.lotW,
+      worldState.lotD,
+      items.filter((i) => !i.data.wall),
+    );
   }
   const edits = history();
   const back = document.querySelector<HTMLButtonElement>("#build-undo")!;
@@ -274,8 +279,20 @@ export async function start() {
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
+  // Which wall a hanging decoration faces, or undefined with no wall there.
+  function hangTurn(cell: Cell) {
+    return wallFacing(
+      cell,
+      worldState.structure,
+      (edge) =>
+        !!worldState.garden &&
+        isPerimeterEdge(edge, worldState.lotW, worldState.lotD),
+    );
+  }
   function place(item: Item) {
-    item.model.rotation.y = (item.rot * Math.PI) / 2;
+    item.model.rotation.y = item.data.wall
+      ? (hangTurn([item.x, item.z]) ?? 0)
+      : (item.rot * Math.PI) / 2;
     item.model.position.set(item.x + item.w / 2, 0, item.z + item.d / 2);
   }
 
@@ -394,11 +411,17 @@ export async function start() {
       }
       hover.visible = false;
       const ghostRect = anchorAt({ x: 0, z: 0, w, d }, c);
-      const ok = fits(
-        ghostRect,
-        layoutRects(buildTool === "place" ? undefined : buildItem),
-        fitOpts(),
-      );
+      const ghostDef =
+        buildTool === "place"
+          ? CATALOG.find((entry) => entry.id === placeId)
+          : buildItem?.data;
+      const ok =
+        !!ghostDef &&
+        placeable(
+          ghostDef,
+          ghostRect,
+          buildTool === "place" ? undefined : buildItem,
+        );
       ghost.scale.set(w, d, 1);
       ghost.position.set(ghostRect.x + w / 2, 0.045, ghostRect.z + d / 2);
       pickMaterial.color.setHex(ok ? 0x00ad58 : 0xb4482f);
@@ -1404,10 +1427,22 @@ export async function start() {
     status.textContent = "";
     refreshUi();
   }
-  function layoutRects(except?: Item) {
+  // Wall decorations and floor furniture only collide within their own kind,
+  // so a picture can hang above a sofa.
+  function layoutRects(except?: Item, wall = false) {
     return items
-      .filter((item) => item !== except)
+      .filter((item) => item !== except && !!item.data.wall === wall)
       .map(({ x, z, w, d }) => ({ x, z, w, d }));
+  }
+  function placeable(def: Definition, rect: Rect, except?: Item) {
+    if (!def.wall) return fits(rect, layoutRects(except), fitOpts());
+    return (
+      hangTurn([rect.x, rect.z]) !== undefined &&
+      fits(rect, layoutRects(except, true), {
+        lotW: worldState.lotW,
+        lotD: worldState.lotD,
+      })
+    );
   }
   function characterBlocks() {
     const blocks: { x: number; z: number; w: number; d: number }[] = [];
@@ -1422,6 +1457,7 @@ export async function start() {
   function refreshWorld() {
     dirty = true;
     grid = rebuildGrid();
+    for (const item of items) if (item.data.wall) place(item);
     settlePets();
     walls.sync();
     syncInstances();
@@ -1462,8 +1498,12 @@ export async function start() {
   }
   function moveDecor(item: Item, x: number, z: number) {
     const rect = { x, z, w: item.w, d: item.d };
-    if (!fits(rect, layoutRects(item), fitOpts())) {
-      notice("Buraya yerleştirilemez.");
+    if (!placeable(item.data, rect, item)) {
+      notice(
+        item.data.wall
+          ? "Duvar süsleri bir duvarın yanındaki kareye asılır."
+          : "Buraya yerleştirilemez.",
+      );
       return false;
     }
     applyLayout(item, rect);
@@ -1476,7 +1516,7 @@ export async function start() {
       nextRot === 1 ? [item.d, item.w] : [item.data.size[0], item.data.size[1]];
     const rect = rotated({ x: item.x, z: item.z, w: item.w, d: item.d });
     const trial = { ...rect, w, d };
-    if (!fits(trial, layoutRects(item), fitOpts())) {
+    if (!placeable(item.data, trial, item)) {
       notice("Döndürülemez; yer yok.");
       return false;
     }
@@ -1727,6 +1767,7 @@ export async function start() {
     findItem,
     layoutRects,
     fitOpts,
+    placeable,
     moveDecor,
     refreshWorld,
     wallsSync: () => walls.sync(),
@@ -1760,9 +1801,17 @@ export async function start() {
       if (mine) notice(item.data.name);
       return false;
     }
+    const hang = item.data.wall ? hangTurn([item.x, item.z]) : undefined;
     const edges = planned
       ? [planned.at(-1)!]
-      : approachCells(item, person.route[0] || person.record.cell, pathCtx());
+      : hang !== undefined
+        ? // Stand back one cell, facing the wall, or right under it.
+          [frontCell([item.x, item.z], hang), [item.x, item.z] as Cell]
+        : approachCells(
+            item,
+            person.route[0] || person.record.cell,
+            pathCtx(),
+          );
     if (
       !edges.some(
         (p) =>
@@ -1912,6 +1961,7 @@ export async function start() {
     const indoor = items.filter(
       (i) =>
         !i.data.outdoor &&
+        !i.data.wall &&
         inside(r, i.x, i.z) &&
         inside(r, i.x + i.w - 1, i.z + i.d - 1),
     );

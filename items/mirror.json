@@ -1,0 +1,11 @@
+{
+  "id": "mirror",
+  "name": "Ayna",
+  "price": 60,
+  "size": [1, 1],
+  "wall": true,
+  "model": "mirror",
+  "interactions": [
+    { "action": "Aynaya bak", "duration": 3, "fun": 4, "animation": "look" }
+  ]
+}
