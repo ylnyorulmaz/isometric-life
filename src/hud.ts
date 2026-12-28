@@ -3,12 +3,14 @@ export function needsPanel(choose: (key: Need) => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#needs")!;
   const header = panel.querySelector("summary")!;
   const container = panel.querySelector("div")!;
-  panel.open = innerHeight >= 700;
+  // Open from the start except on very short (phone landscape) screens.
+  panel.open = innerHeight >= 520;
   const rows = keys.map((key) => {
     const button = document.createElement("button");
     button.type = "button";
     button.innerHTML = "<span></span><output></output><i></i>";
     button.querySelector("span")!.textContent = meters[key].label;
+    button.title = meters[key].label + " · tıkla: en uygun eşyayla karşıla";
     button.onclick = () => choose(key);
     container.append(button);
     const output = button.querySelector("output")!;

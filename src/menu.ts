@@ -7,6 +7,8 @@ export type MenuActions = {
   maxPets: number;
   edit: () => void;
   remove: () => void;
+  /** Name of the selected resident, used in menu labels. */
+  selectedName?: () => string | undefined;
   reset: () => void;
 };
 
@@ -21,6 +23,7 @@ export function openMenu(actions: MenuActions) {
   };
   const remove =
     document.querySelector<HTMLButtonElement>("#delete-character")!;
+  const edit = document.querySelector<HTMLButtonElement>("#edit-personality")!;
   const reset = document.querySelector<HTMLButtonElement>("#new-game")!;
   const note = document.querySelector<HTMLElement>("#menu-note")!;
   const dialog = document.querySelector<HTMLDialogElement>("#confirm")!;
@@ -39,6 +42,9 @@ export function openMenu(actions: MenuActions) {
       "Yeni evcil hayvan · " + actions.pets() + "/" + actions.maxPets;
     create.disabled = count >= max;
     remove.disabled = count <= 1;
+    const name = actions.selectedName?.();
+    edit.textContent = name ? name + " · Kişiliği düzenle" : "Kişiliği düzenle";
+    remove.textContent = name ? "Karakteri sil · " + name : "Karakteri sil";
     note.textContent =
       count +
       "/" +
@@ -68,16 +74,25 @@ export function openMenu(actions: MenuActions) {
     show(false);
     actions.create();
   };
-  document.querySelector<HTMLButtonElement>("#edit-personality")!.onclick =
-    () => {
-      show(false);
-      actions.edit();
-    };
+  edit.onclick = () => {
+    show(false);
+    actions.edit();
+  };
+  const shortcuts = document.querySelector<HTMLDialogElement>("#shortcuts");
+  const openShortcuts = () => {
+    show(false);
+    if (shortcuts && !shortcuts.open) shortcuts.showModal();
+  };
+  const shortcutsButton =
+    document.querySelector<HTMLButtonElement>("#show-shortcuts");
+  if (shortcutsButton) shortcutsButton.onclick = openShortcuts;
   remove.onclick = () => {
     show(false);
+    const name = actions.selectedName?.();
     ask(
-      "Karakter silinsin mi?",
-      "Seçili karakter ve ihtiyaçları kalıcı olarak silinir.",
+      name ? name + " silinsin mi?" : "Karakter silinsin mi?",
+      (name ?? "Seçili karakter") +
+        " ve ihtiyaçları kalıcı olarak silinir. Bu işlem geri alınamaz.",
       "Sil",
       actions.remove,
     );
@@ -106,6 +121,17 @@ export function openMenu(actions: MenuActions) {
   );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !panel.hidden) show(false);
+    if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey)
+      return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "") ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    event.preventDefault();
+    openShortcuts();
   });
   return { close: () => show(false) };
 }

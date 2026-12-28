@@ -1,5 +1,16 @@
-import { socials, type Social } from "./social.ts";
-export function socialDialog<T extends { record: { name: string } }>(
+import { socialGains, socials, type Social } from "./social.ts";
+import { meters, type Need } from "./needs.ts";
+import type { CharacterRecord } from "./state.ts";
+
+/** Plain summary of what a social action does to the acting resident. */
+export function socialSummary(kind: Social, person: CharacterRecord) {
+  const gains = socialGains(kind, person) as Partial<Record<Need, number>>;
+  const parts = (Object.keys(gains) as Need[])
+    .filter((key) => gains[key])
+    .map((key) => meters[key].label + (gains[key]! > 0 ? " ↑" : " ↓"));
+  return socials[kind].duration + " sn · " + parts.join(" · ");
+}
+export function socialDialog<T extends { record: CharacterRecord }>(
   select: (person: T) => void,
   start: (a: T, b: T, kind: Social) => boolean,
 ) {
@@ -50,7 +61,15 @@ export function socialDialog<T extends { record: { name: string } }>(
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.social = kind;
-      button.textContent = socials[kind].label;
+      const label = document.createElement("span");
+      label.textContent = socials[kind].label;
+      const effect = document.createElement("small");
+      effect.textContent = socialSummary(kind, person.record);
+      button.append(label, effect);
+      button.title =
+        kind === "argue"
+          ? "İkisinin de keyfi ve enerjisi düşer"
+          : "İkisinin de sosyalliği ve keyfi artar";
       button.onclick = () => {
         if (start(person, selected(), kind)) dialog.close();
         else error.textContent = "Sıra dolu. Önce bir eylemi çıkar.";

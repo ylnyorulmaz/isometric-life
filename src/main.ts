@@ -68,6 +68,7 @@ import {
   type WorldState,
 } from "./world";
 import { confirmDialog } from "./confirm";
+import { friendly, log as debugLog, report } from "./log";
 import {
   attachWallStroke,
   createBuildTap,
@@ -445,9 +446,8 @@ export async function start() {
       if (store.persistent) warning.textContent = "";
     } catch (error) {
       diary.saved(revision, false);
-      warning.textContent =
-        "Kayıt başarısız. Tekrar denenecek. Sayfayı kapatmayın.";
-      console.warn("Kayıt yazılamadı.", error);
+      warning.textContent = friendly.save;
+      debugLog("warn", "Kayıt yazılamadı", error);
     } finally {
       saving = false;
       if (again) {
@@ -471,7 +471,7 @@ export async function start() {
     if (building) {
       loadingEdit = true;
       void buildTap(event)
-        .catch(() => notice("İşlem tamamlanamadı."))
+        .catch((error) => report("İnşaat dokunuşu başarısız", error, friendly.action))
         .finally(() => (loadingEdit = false));
     } else tap(event);
   }
@@ -488,7 +488,10 @@ export async function start() {
   let modeIndex = 0;
   modeButton.onclick = () => {
     modeIndex = (modeIndex + 1) % 3;
-    modeButton.textContent = ["Kesit", "Alçak", "Tam"][modeIndex];
+    const names = ["Kesit", "Alçak", "Tam"];
+    modeButton.textContent = names[modeIndex];
+    modeButton.title =
+      "Duvar görünümü: " + names[modeIndex] + " · tıkla: " + names[(modeIndex + 1) % 3];
     dirty = true;
   };
   function syncParcelCamera() {
@@ -1381,8 +1384,16 @@ export async function start() {
   }
 
   // Arada en az bir hücre bırakarak geçitleri açık tut.
-  shuffle.onclick = () => {
+  shuffle.onclick = async () => {
     menu.close();
+    if (
+      !(await confirmDialog(
+        "Mobilyalar yeniden dizilsin mi?",
+        "Evdeki eşyalar rastgele yeni yerlere taşınır ve sıradaki eylemler iptal olur. Bu işlem geri alınamaz.",
+        "Yeniden diz",
+      ))
+    )
+      return;
     const protectedCells = people.flatMap((p) =>
       [p.record.cell, p.route[0]].filter((cell): cell is Cell => !!cell),
     );
@@ -1528,9 +1539,9 @@ export async function start() {
     try {
       await store.clear();
     } catch (error) {
-      console.error(error);
       resetting = false;
-      return notice("Sıfırlanamadı.");
+      report("Yeni oyun için kayıt silinemedi", error, friendly.reset);
+      return;
     }
     location.reload();
   }
@@ -1591,6 +1602,7 @@ export async function start() {
         });
     },
     remove: removeSelected,
+    selectedName: () => selected?.record.name,
     reset: () => void newGame(),
   });
   const diary = journalView(
@@ -1694,8 +1706,8 @@ export async function start() {
         items.splice(0, items.length, ...incoming);
         for (const item of items) scene.add(item.model);
         buildItem = undefined;
-      } catch {
-        notice("Parsel yüklenemedi.");
+      } catch (error) {
+        report("Parsel yüklenemedi", error, friendly.parcel);
         return;
       } finally {
         loadingEdit = false;
