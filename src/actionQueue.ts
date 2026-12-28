@@ -75,3 +75,21 @@ export function ordered<T extends { queue: { ticket: number } }>(
     .filter((p) => Number.isFinite(p.queue.ticket))
     .sort((a, b) => a.queue.ticket - b.queue.ticket);
 }
+
+// Reinsert a newly exposed head in ticket order within this same frame.
+// Waiting, busy and newly started commands retain their ticket, so none
+// of them is polled twice before the next frame.
+export function* readyOrders<T extends { queue: { ticket: number } }>(
+  residents: T[],
+) {
+  const ready = ordered(residents);
+  while (ready.length) {
+    const p = ready.shift()!;
+    const ticket = p.queue.ticket;
+    yield p;
+    if (Number.isFinite(p.queue.ticket) && p.queue.ticket !== ticket) {
+      ready.push(p);
+      ready.sort((a, b) => a.queue.ticket - b.queue.ticket);
+    }
+  }
+}

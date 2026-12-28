@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionQueue, ordered, LIMIT } from "../src/actionQueue.ts";
+import {
+  actionQueue,
+  ordered,
+  readyOrders,
+  LIMIT,
+} from "../src/actionQueue.ts";
 
 test("a chain starts only one step at a time and does not reapply while busy", () => {
   const q = actionQueue(),
@@ -104,4 +109,22 @@ test("canceling a waiter clears its deadline and a busy partner never starts two
   );
   q.clear();
   assert.equal(q.waiting, false);
+});
+test("completed and instant steps expose the next order before autonomy without jumping older tickets", () => {
+  const a = { queue: actionQueue() },
+    b = { queue: actionQueue() };
+  a.queue.append(["meal"], 1);
+  b.queue.append(["wash"], 2);
+  a.queue.append(["pet", "meal"], 3);
+  a.queue.tick(0, false, () => "started");
+  const calls = [];
+  for (const p of readyOrders([a, b])) {
+    p.queue.tick(100, false, (key) => {
+      calls.push(key);
+      return key === "pet" ? "done" : key === "wash" ? "wait" : "started";
+    });
+  }
+  assert.deepEqual(calls, ["wash", "pet", "meal"]);
+  assert.ok(a.queue.active);
+  assert.ok(b.queue.waiting);
 });

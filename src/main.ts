@@ -1,4 +1,4 @@
-import { actionQueue, ordered, LIMIT, type Outcome } from "./actionQueue";
+import { actionQueue, readyOrders, LIMIT, type Outcome } from "./actionQueue";
 import type { Need } from "./needs";
 import type { Animation } from "./catalog";
 import { petCreator } from "./petCreator";
@@ -570,7 +570,7 @@ async function start() {
     // No speculative locks. A successful useItem owns the object until
     // completion or cancellation. Waiting orders are retried on active time.
     if (!people.some((p) => p.queue.list.length)) return;
-    for (const p of ordered(people)) {
+    for (const p of readyOrders(people)) {
       const q = p.queue;
       const prior = q.list[0].command;
       if (!q.active && p === selected && choosing) continue;
