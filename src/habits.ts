@@ -25,7 +25,11 @@ export function itemActivity(item: Item, index: number): Activity | undefined {
   if (
     !a ||
     a.animation === "sleep" ||
-    !(a.fun || a.happiness || a.social || a.animation === "sit")
+    !(
+      (a.fun ?? a.happiness ?? 0) > 0 ||
+      (a.social ?? 0) > 0 ||
+      (a.animation === "sit" && (a.energy ?? 0) > 0)
+    )
   )
     return;
   return {

@@ -133,3 +133,15 @@ test("pet play remembers the individual after reload and remains uninterrupted b
   assert.equal(x.record.habits[0].day, 3);
   assert.equal(x.record.emotion.trigger, "play");
 });
+test("sitting only teaches leisure if it restores energy or has a social or fun benefit", async () => {
+  const h = await household();
+  const action = (id, index = 0) =>
+    itemActivity(
+      h.items.find((i) => i.data.id === id),
+      index,
+    );
+  for (const id of ["toilet", "sink", "fridge"])
+    assert.equal(action(id), undefined);
+  assert.equal(action("sofa", 1), undefined);
+  for (const id of ["sofa", "stool", "gardenbench"]) assert.ok(action(id));
+});
