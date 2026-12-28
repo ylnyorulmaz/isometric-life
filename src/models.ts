@@ -11,7 +11,72 @@ export type Parts = {
   food?: THREE.Object3D;
 };
 
+const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
+  orchard(g: THREE.Group): Parts {
+    box(g, 0x885437, 0, 1, 0, 0.34, 2, 0.35);
+    for (const side of [-1, 1])
+      box(g, oak, side * 0.33, 1.48, 0, 0.19, 1.2, 0.21).rotation.z =
+        -side * 0.63;
+    for (const [x, y, z, color] of [
+      [-0.65, 2.07, 0, 0x528550],
+      [0.56, 2.25, -0.24, 0x60944e],
+      [0.19, 2, 0.58, 0x729f4c],
+      [-0.17, 2.84, 0.03, 0x88b554],
+    ])
+      shape(g, foliage, color, x, y, z, 0.98, 0.91, 0.94);
+    for (const [x, y, z] of [
+      [0.57, 2.2, 1.32],
+      [-1.39, 2, 0.28],
+      [0.74, 2.95, 0.1],
+      [-0.29, 2.77, 0.81],
+      [1.35, 2.1, -0.16],
+      [-0.82, 2.15, 0.81],
+    ])
+      ball(g, 0xe86037, x, y, z, 0.124, 0.14, 0.124);
+    return {};
+  },
+  lavender(g: THREE.Group): Parts {
+    for (let i = 0; i < 5; i++) {
+      const x = 0.24 * Math.cos(i * 1.257),
+        z = 0.23 * Math.sin(i * 1.257);
+      shape(
+        g,
+        foliage,
+        i % 2 ? 0x45846a : 0x629761,
+        x,
+        0.21,
+        z,
+        0.25,
+        0.31,
+        0.23,
+      );
+      shape(
+        g,
+        foliage,
+        i % 2 ? 0x9771be : 0xc596dd,
+        x,
+        0.48 + 0.07 * (i % 3),
+        z,
+        0.085,
+        0.2,
+        0.085,
+      );
+    }
+    return {};
+  },
+  gardenbench(g: THREE.Group): Parts {
+    for (const x of [-1.12, 1.12]) {
+      for (const z of [-0.31, 0.31])
+        box(g, 0x33594b, x, 0.28, z, 0.12, 0.56, 0.12);
+      box(g, 0x33594b, x, 0.78, -0.34, 0.12, 0.8, 0.11);
+    }
+    for (let i = 0; i < 3; i++)
+      box(g, 0xcd8650, 0, 0.56, i * 0.28 - 0.28, 2.9, 0.1, 0.24);
+    for (const y of [0.85, 1.13])
+      box(g, 0xd69457, 0, y, -0.28, 2.9, 0.22, 0.11);
+    return {};
+  },
   sofa(sofa: THREE.Group): Parts {
     box(sofa, 0xc5543b, 0, 0.5, 0, 3.94, 0.74, 1.88);
     box(sofa, 0xd56649, 0, 1.18, -0.73, 3.9, 1.25, 0.45);
@@ -102,7 +167,8 @@ export const builders = {
     box(g, 0x447972, 0, 1.44, 0, 1.64, 2.86, 1.42);
     // Kapak açılınca görünen iç kısım: raflar ve yiyecekler.
     box(g, 0x2c5a55, 0, 1, 0.72, 1.44, 1.7, 0.03);
-    for (const y of [0.55, 1.05, 1.5]) box(g, cream, 0, y, 0.76, 1.4, 0.04, 0.08);
+    for (const y of [0.55, 1.05, 1.5])
+      box(g, cream, 0, y, 0.76, 1.4, 0.04, 0.08);
     const food = group(g, -0.4, 0.7, 0.76);
     ball(food, 0xce4936, 0, 0, 0, 0.11, 0.11, 0.05);
     box(g, 0xffd06a, 0.1, 0.72, 0.76, 0.3, 0.28, 0.08);
@@ -119,8 +185,9 @@ export const builders = {
       box(hinge, 0x8ccabd, -0.8, 0, 0, 1.6, h, 0.17);
       box(hinge, cream, -1.39, 0, 0.15, 0.09, 0.54, 0.09);
       if (index === 0) parts.door = hinge;
-      else box(hinge, 0xffd06a, -0.59, -0.05, 0.11, 0.38, 0.35, 0.04).rotation.z =
-        0.2;
+      else
+        box(hinge, 0xffd06a, -0.59, -0.05, 0.11, 0.38, 0.35, 0.04).rotation.z =
+          0.2;
     }
     return parts;
   },

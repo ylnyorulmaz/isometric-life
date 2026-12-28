@@ -40,16 +40,17 @@ export function controls(
     const w = innerWidth,
       h = innerHeight,
       unit = scale * zoom;
+    const reach = (lotCx + lotCz) / 16;
     // Keep the room center within a reachable distance at every zoom.
     ox = clamp(
       ox,
-      -Math.min(10 * unit, w * 0.34 + 9 * scale * (zoom - 1)),
-      Math.min(10 * unit, w * 0.34 + 9 * scale * (zoom - 1)),
+      -Math.min(10 * reach * unit, w * 0.34 + 9 * reach * scale * (zoom - 1)),
+      Math.min(10 * reach * unit, w * 0.34 + 9 * reach * scale * (zoom - 1)),
     );
     oy = clamp(
       oy,
-      -Math.min(6 * unit, h * 0.3 + 5 * scale * (zoom - 1)),
-      Math.min(6 * unit, h * 0.3 + 5 * scale * (zoom - 1)),
+      -Math.min(6 * reach * unit, h * 0.3 + 5 * reach * scale * (zoom - 1)),
+      Math.min(6 * reach * unit, h * 0.3 + 5 * reach * scale * (zoom - 1)),
     );
     // Projected floor is a diamond. Clamp both axes together at the corners.
     const radius = Math.abs(ox) / (11 * unit) + Math.abs(oy) / (6.4 * unit);
@@ -84,8 +85,8 @@ export function controls(
     midY = (h + top - bottom) / 2;
     const next = Math.min(
       Math.max(100, w - (editing && h < 520 ? 258 : 0)) /
-        ((lotCx + lotCz) * 1.415 + 1.8),
-      Math.max(h * 0.35, h - top - bottom) / ((lotCx + lotCz) * 0.817 + 3.5),
+        ((lotCx + lotCz) * 1.415 + 5.6),
+      Math.max(h * 0.35, h - top - bottom) / ((lotCx + lotCz) * 0.817 + 5.5),
     );
     ox *= next / scale;
     oy *= next / scale;

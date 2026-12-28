@@ -2,10 +2,13 @@
 
 [Play in your browser](https://ylnyorulmaz.com/isometric-life/)
 
-An isometric, single-player room prototype built with TypeScript, Three.js, PathFinding.js and Dexie.js. The interface is in Turkish. Open index.html next to avlu.js to play offline. No server or account is required.
+An isometric, single-player life simulation built with TypeScript, Three.js, PathFinding.js and Dexie.js. The interface is in Turkish. Open index.html next to avlu.js to play offline. No server or account is required.
 
 | Action | Controls |
 | --- | --- |
+| Neighborhood preview | M or Menü → Mahalle haritası. Select a plot to inspect it. Escape or M returns home. |
+| Extend the front wall | İnşaat → Parsel → Evi yola doğru +1 büyüt. Clear the next row first. |
+| Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. |
 | Walk or use furniture | Click or tap |
 | Select a character | Tap the name tag or use Kontrolü devral in the social dialog |
 | Social interaction | Tap another resident’s body or use Menü → Sosyalleş |
@@ -95,3 +98,9 @@ Bundled dependencies are listed in THIRD_PARTY_NOTICES.txt.
 [Architecture](ARCHITECTURE.md) · [Art direction](ART_DIRECTION.md) · [Item schema](schemas/item.schema.json) · [Good first issues](GOOD_FIRST_ISSUES.md)
 
 Project code is licensed under [MIT](LICENSE). [Visual assets have separate terms](ASSETS.md). See [third-party notices](THIRD_PARTY_NOTICES.txt).
+
+## Garden and neighborhood
+
+Older homes gain four tiles of lawn on each side on first load. The save field `garden` tracks the original house rectangle and front extensions for flooring and roof placement. The street is scenery. The map pauses play and shows six illustrative plots. Only the current lot has a simulation. Build mode's parcel presets still replace the current layout after confirmation.
+
+Catalog entries marked `outdoor: true` are available in build mode and excluded from the indoor starter layout. The starter garden places apple trees, lavender and a bench through `src/garden.ts`. The outdoor flag does not restrict where players can put an item.

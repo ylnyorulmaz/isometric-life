@@ -162,6 +162,12 @@ export function createBuildTap(deps: BuildSessionDeps) {
     if (buildTool === "wall") {
       return;
     }
+    if (
+      buildTool !== "floor" &&
+      deps.world.garden &&
+      isPerimeterEdge(edge, deps.world.lotW, deps.world.lotD)
+    )
+      return;
     if (buildTool === "window") {
       if (
         !setOpeningOnEdge(
@@ -225,6 +231,6 @@ export function edgePreviewForTool(
 ) {
   if (tool === "wall") return !isPerimeterEdge(edge, lotW, lotD);
   if (tool === "window" || tool === "door" || tool === "paint")
-    return isPerimeterEdge(edge, lotW, lotD);
+    return !isPerimeterEdge(edge, lotW, lotD);
   return false;
 }

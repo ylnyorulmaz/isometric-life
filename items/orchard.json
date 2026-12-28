@@ -1,0 +1,11 @@
+{
+  "id": "orchard",
+  "outdoor": true,
+  "name": "Elma ağacı",
+  "price": 65,
+  "size": [3, 3],
+  "model": "orchard",
+  "interactions": [
+    { "action": "Elma topla", "duration": 4, "hunger": 12, "fun": 10 }
+  ]
+}

@@ -1,3 +1,6 @@
+import { neighborhood } from "./neighborhood";
+import { gardenBirds } from "./birds";
+import { surround, extendHome, inside } from "./garden";
 import { actionQueue, readyOrders, LIMIT, type Outcome } from "./actionQueue";
 import type { Need } from "./needs";
 import type { Animation } from "./catalog";
@@ -134,6 +137,20 @@ async function start() {
   if (!view) return;
   const { scene, camera, renderer, target, hover, marker, render } = view;
   const worldState = sanitizeWorld(saved.world, CATALOG);
+  const records = saved.characters.length
+    ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
+    : [
+        {
+          name: "Sakin",
+          look: defaultLook,
+          personality: balanced(),
+          needs: initialNeeds(),
+          cell: [0, 0] as Cell,
+          createdAt: Date.now(),
+        },
+      ];
+  const petRecords = readPets(saved.world);
+  surround(worldState, CATALOG, records, petRecords);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
   for (const item of items) place(item);
@@ -300,7 +317,13 @@ async function start() {
           worldState.lotW,
           worldState.lotD,
         );
-        walls.showEdgePreview(detail.edge, ok);
+        const present =
+          worldState.structure.edges.has(detail.edge) ||
+          worldState.structure.openings.some((o) => o.edge === detail.edge);
+        walls.showEdgePreview(
+          detail.edge,
+          ok && (buildTool === "wall" || present),
+        );
         return;
       }
     }
@@ -647,7 +670,7 @@ async function start() {
       view: gingerCat(scene, data),
     };
   }
-  const pets = readPets(saved.world).map(spawnPet);
+  const pets = petRecords.map(spawnPet);
   // Include destinations while an animal is between tiles.
   function petCells() {
     const taken: Cell[] = [];
@@ -703,18 +726,6 @@ async function start() {
     return undefined;
   });
   const taken: Cell[] = [];
-  const records = saved.characters.length
-    ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
-    : [
-        {
-          name: "Sakin",
-          look: defaultLook,
-          personality: balanced(),
-          needs: initialNeeds(),
-          cell: [0, 0] as Cell,
-          createdAt: Date.now(),
-        },
-      ];
   for (const record of records) {
     const [x, z] = record.cell;
     const free =
@@ -1388,16 +1399,33 @@ async function start() {
     const protectedCells = people.flatMap((p) =>
       [p.record.cell, p.route[0]].filter((cell): cell is Cell => !!cell),
     );
+    const r = worldState.garden ?? {
+      x: 0,
+      z: 0,
+      w: worldState.lotW,
+      d: worldState.lotD,
+    };
+    const indoor = items.filter(
+      (i) =>
+        !i.data.outdoor &&
+        inside(r, i.x, i.z) &&
+        inside(r, i.x + i.w - 1, i.z + i.d - 1),
+    );
+    if (!indoor.length) return notice("Evde taşınacak eşya yok.");
+    for (const i of items)
+      if (!indoor.includes(i))
+        for (let x = i.x; x < i.x + i.w; x++)
+          for (let z = i.z; z < i.z + i.d; z++) protectedCells.push([x, z]);
     const next = shuffleLayout(
-      worldState.lotW,
-      worldState.lotD,
-      items,
-      protectedCells,
+      r.w,
+      r.d,
+      indoor.map((i) => ({ x: i.x - r.x, z: i.z - r.z, w: i.w, d: i.d })),
+      protectedCells.map(([x, z]): Cell => [x - r.x, z - r.z]),
     );
     if (!next) return notice("Yeni düzen için tekrar dene.");
     next.forEach((p, i) => {
-      Object.assign(items[i], p);
-      place(items[i]);
+      Object.assign(indoor[i], p, { x: p.x + r.x, z: p.z + r.z });
+      place(indoor[i]);
     });
     refreshWorld();
     for (const person of people) {
@@ -1573,6 +1601,12 @@ async function start() {
     remove: removeSelected,
     reset: () => void newGame(),
   });
+  const mapView = neighborhood(
+    worldState,
+    () => building || loadingEdit || adoption.active || socialPanel.open,
+    () => menu.close(),
+  );
+  const fly = gardenBirds(scene, worldState);
   buildUi = openBuild({
     isActive: () => building,
     setActive: (active) => {
@@ -1638,6 +1672,7 @@ async function start() {
       loadingEdit = true;
       try {
         const next = newParcel(id, CATALOG);
+        surround(next, CATALOG);
         const incoming = await loadItems(
           new THREE.Scene(),
           CATALOG,
@@ -1678,6 +1713,16 @@ async function start() {
   });
 
   hint.textContent = instruction;
+  document.querySelector<HTMLButtonElement>("#extend-home")!.onclick = () => {
+    if (!building || loadingEdit) return;
+    if (!extendHome(worldState, items))
+      return notice(
+        "Ön cephede boş bir sıra ve yol kenarında bahçe alanı gerekli.",
+      );
+    refreshWorld();
+    saveSoon();
+    notice("Ev bir sıra büyüdü.");
+  };
   shuffle.disabled = false;
 
   last = performance.now();
@@ -1706,7 +1751,11 @@ async function start() {
         speed,
         paused,
         building,
-        hidden: document.hidden || socialPanel.open || adoption.active,
+        hidden:
+          document.hidden ||
+          mapView.open ||
+          socialPanel.open ||
+          adoption.active,
         calendarStart: worldState.calendarStart,
       },
       people,
@@ -1718,12 +1767,13 @@ async function start() {
       syncSpeed();
     }
     if (tick.dt) {
+      fly(Math.min(seconds, 0.1), isNight(clock));
       activeMs += seconds * 1000;
       runPlans();
       think(activeMs);
       // Idle characters share one redraw cadence. Walking and ongoing
       // interactions still update on every frame.
-      if (now - lastIdleFrame >= 100) {
+      if (now - lastIdleFrame >= (isNight(clock) ? 100 : 33)) {
         lastIdleFrame = now;
         dirty = true;
       }

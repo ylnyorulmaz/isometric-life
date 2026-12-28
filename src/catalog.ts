@@ -22,12 +22,13 @@ export type Definition = {
   price: number;
   size: Cell;
   position?: Cell;
+  outdoor?: boolean;
   model?: string;
   color?: string;
   interactions: Action[];
 };
 export const N = 16;
-export const MAX_LOT = 28;
+export const MAX_LOT = 36;
 const pair = (p: unknown): p is Cell =>
   Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
 const label = (s: unknown) => typeof s === "string" && s.trim().length > 0;
@@ -71,6 +72,7 @@ export function layout(definitions: Definition[]) {
           fail(key);
       }
     }
+    if (data.outdoor) continue;
     const [w, d] = size;
     const fits = ([x, z]: Cell) =>
       x >= 0 &&

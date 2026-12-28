@@ -8,6 +8,7 @@
     "$schema": { "type": "string" },
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
     "name": { "type": "string", "pattern": "\\S" },
+    "outdoor": { "type": "boolean" },
     "price": { "type": "number", "minimum": 0 },
     "size": {
       "type": "array",

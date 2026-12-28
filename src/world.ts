@@ -1,4 +1,4 @@
-import { layout, type Cell, type Definition } from "./catalog.ts";
+import { layout, type Cell, type Definition, type Rect } from "./catalog.ts";
 import { fits } from "./placement.ts";
 import { isCell, cellKey, type WorldRecord } from "./state.ts";
 import {
@@ -9,6 +9,7 @@ import {
 } from "./structure.ts";
 import type { RoofStyle } from "./materials.ts";
 
+import { perimeterEdges } from "./edges.ts";
 import { MAX_LOT } from "./catalog.ts";
 import {
   localTodayIso,
@@ -44,6 +45,7 @@ export type FurnitureInstance = {
 };
 
 export type WorldState = {
+  garden?: Rect;
   lotW: number;
   lotD: number;
   structure: StructureState;
@@ -150,12 +152,25 @@ export function sanitizeWorld(
       ? []
       : legacyInstances(catalog, layoutRecord);
   const instances = parseInstances(source, catalog, lotW, lotD);
+  const r = saved?.garden;
+  const garden =
+    r &&
+    [r.x, r.z, r.w, r.d].every(Number.isInteger) &&
+    r.x >= 0 &&
+    r.z >= 0 &&
+    r.w >= 0 &&
+    r.d >= 0 &&
+    r.x + r.w <= lotW &&
+    r.z + r.d <= lotD
+      ? { ...r }
+      : undefined;
   const timeZone = resolvedTimeZone(
     typeof saved?.timeZone === "string" ? saved.timeZone : undefined,
   );
   return {
     lotW,
     lotD,
+    garden,
     structure,
     floors,
     wallColors,
@@ -190,6 +205,15 @@ export function expandLot(world: WorldState, delta = 2) {
   const nextW = Math.min(MAX_LOT, world.lotW + delta);
   const nextD = Math.min(MAX_LOT, world.lotD + delta);
   if (nextW === world.lotW && nextD === world.lotD) return false;
+  if (world.garden) {
+    for (const edge of perimeterEdges(world.lotW, world.lotD))
+      world.structure.edges.delete(edge);
+    for (let x = 0; x < world.lotW; x++) {
+      if (world.floors[x + "," + (world.lotD - 1)] === "tas")
+        for (let z = world.lotD; z < nextD; z++)
+          world.floors[x + "," + z] = "tas";
+    }
+  }
   growLot(world.structure, world.lotW, world.lotD, nextW, nextD);
   world.lotW = nextW;
   world.lotD = nextD;
@@ -203,6 +227,7 @@ export function serializeWorld(
   return {
     key: "world",
     ...base,
+    garden: world.garden,
     lotW: world.lotW,
     lotD: world.lotD,
     walls: [...world.structure.edges],
