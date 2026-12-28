@@ -53,8 +53,8 @@ const tools: { id: BuildTool; label: string }[] = [
 
 const hints: Record<BuildTool, string> = {
   wall: "Kare kenarına tıkla veya sürükle · Alt ile sil.",
-  window: "Dış duvar kenarına pencere.",
-  door: "Dış duvar kenarına kapı.",
+  window: "Duvar kenarına pencere.",
+  door: "Duvar kenarına kapı.",
   floor: "Zemin kaplaması seç, kareye boya.",
   paint: "Duvar rengi seç, duvara boya.",
   place: "Eşya seç, döndür ile çevir, zemine yerleştir.",

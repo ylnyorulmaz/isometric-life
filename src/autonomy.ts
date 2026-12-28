@@ -61,7 +61,11 @@ export function autonomy<P extends Resident, I extends Furniture>(
     const reserved = grid().clone();
     for (const other of people) {
       if (other === person) continue;
-      for (const cell of [other.record.cell, other.route.at(-1)])
+      for (const cell of [
+        other.record.cell,
+        other.route[0],
+        other.route.at(-1),
+      ])
         if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
     }
     return reserved;
@@ -70,7 +74,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
     people.some(
       (other) =>
         other !== person &&
-        [other.record.cell, other.route.at(-1)].some(
+        [other.record.cell, other.route[0], other.route.at(-1)].some(
           (cell) => cell && cell[0] === x && cell[1] === z,
         ),
     );

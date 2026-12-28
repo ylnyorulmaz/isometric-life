@@ -1,3 +1,4 @@
+import { inside } from "./garden.ts";
 import { wallScale, type WallMode } from "./visibility.ts";
 import * as THREE from "three";
 import { MAX_LOT } from "./catalog.ts";
@@ -46,7 +47,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   );
   lines.position.set(cx, 0.009, cz);
   lines.material.transparent = true;
-  lines.material.opacity = 0.26;
+  lines.material.opacity = 0.16;
   scene.add(lines);
 
   const gable = new THREE.ShapeGeometry(
@@ -73,6 +74,10 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
   function defaultFloor(x: number, z: number) {
+    if (world.garden && !inside(world.garden, x, z))
+      return [0x99bc70, 0xa1bf76, 0x9fbe73, 0xa6c67c][
+        (x * 5 + z * 3 + x * z) % 4
+      ];
     const palette = [0xeec597, 0xeac091, 0xe9ba89, 0xf0c99d];
     return palette[(x * 7 + z * 3 + x * z) % 4];
   }
@@ -88,7 +93,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
       0x865330,
     );
     lines.material.transparent = true;
-    lines.material.opacity = 0.26;
+    lines.material.opacity = 0.16;
     lines.position.set(cx, 0.045, cz);
     lines.scale.set(
       world.lotW / Math.max(world.lotW, world.lotD),
@@ -177,7 +182,9 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
     const color = swatchColor(
       wallSwatches,
       world.wallColors[edge],
-      isPerimeterEdge(edge, world.lotW, world.lotD) ? 0x99bdaa : 0xd7e2da,
+      isPerimeterEdge(edge, world.lotW, world.lotD) || world.garden
+        ? 0x99bdaa
+        : 0xd7e2da,
     );
     if (opening?.kind === "door") {
       box(wall, 0x915736, 0, 1.06, 0, 0.91, 2.12, 0.12);
@@ -195,6 +202,8 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   function rebuildStructure() {
     buildRoot.clear();
     for (const edge of world.structure.edges) {
+      if (world.garden && isPerimeterEdge(edge, world.lotW, world.lotD))
+        continue;
       const parsed = parseEdge(edge);
       if (!parsed) continue;
       const opening = openingAt(world.structure.openings, edge);
@@ -209,27 +218,27 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
   function rebuildRoof() {
     roofRoot.clear();
     if (world.roof === "none") return;
+    const { x, z, w, d } = world.garden ?? {
+      x: 0,
+      z: 0,
+      w: world.lotW,
+      d: world.lotD,
+    };
+    if (!w) return;
+    const cx = x + w / 2,
+      cz = z + d / 2;
     if (world.roof === "flat") {
-      box(
-        roofRoot,
-        0x8a5f52,
-        cx,
-        2.35,
-        cz,
-        world.lotW + 0.4,
-        0.2,
-        world.lotD + 0.4,
-      );
+      box(roofRoot, 0x8a5f52, cx, 2.35, cz, w + 0.4, 0.2, d + 0.4);
       return;
     }
-    const run = cz + 0.27,
+    const run = d / 2 + 0.27,
       rise = run * 0.32;
     for (const side of [-1, 1]) {
       shape(
         roofRoot,
         gable,
         0x99bdaa,
-        cx + side * cx,
+        cx + (side * w) / 2,
         2.2,
         cz,
         run,
@@ -242,7 +251,7 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
         cx,
         2.35 + rise / 2,
         cz + (side * run) / 2,
-        world.lotW + 0.6,
+        w + 0.6,
         0.19,
         Math.hypot(run, rise) + 0.08,
       ).rotation.x = side * Math.atan2(rise, run);
@@ -251,10 +260,18 @@ export function worldScene(scene: THREE.Scene, world: WorldState) {
 
   function rebuildFence() {
     fenceRoot.clear();
+    const { lotW: w, lotD: d } = world;
+    box(fenceRoot, 0x996949, w / 2, -0.21, d / 2, w, 0.33, d);
+    box(fenceRoot, 0x73797b, w / 2, -0.28, d + 1.8, w, 0.28, 3.6);
+    for (let x = 0; x < w; x++)
+      box(fenceRoot, 0xead9bd, x + 0.5, -0.1, d + 0.42, 0.982, 0.2, 0.84);
+    for (let x = 1; x < w; x += 3)
+      box(fenceRoot, 0xffedcb, x, -0.13, d + 2.2, 1.46, 0.018, 0.09);
     if (!world.fence) return;
     const h = 0.75;
     for (let x = 0; x < world.lotW; x++) {
       box(fenceRoot, 0x9a7355, x + 0.5, h / 2, -0.15, 0.08, h, 0.08);
+      if (world.floors[x + "," + (d - 1)] === "tas") continue;
       box(
         fenceRoot,
         0x9a7355,

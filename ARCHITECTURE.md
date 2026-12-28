@@ -4,7 +4,7 @@ SUDE runs in one browser tab. Node 24 builds the static bundle and runs tests. T
 
 ## Frame lifecycle
 
-1. `src/main.ts` loads the store, restores the lot and actors, wires input and schedules frames. It coordinates AI, path reservations, interaction poses and saves.
+1. `src/bootstrap.ts` starts the browser app. `src/main.ts` loads the store, restores the lot and actors, wires input and schedules frames. It coordinates AI, path reservations, interaction poses and saves.
 2. `src/simulation.ts` accepts elapsed seconds and household state. It advances the clock and mutates needs using time.ts, season.ts and needs.ts. `slices` splits a frame into steps of at most 0.05 game seconds, and a stalled page is limited to 0.25 real seconds per frame, so walking, needs and decisions stay in step at every speed and frame rate. Hidden tabs, pause and construction freeze progression. Sleep accelerates the clock only when everyone is asleep. `stepSleep` depends only on elapsed game minutes, never on who else is asleep.
 3. `src/autonomy.ts` picks an idle resident and collects reachable furniture and social options. ai.ts ranks them. Neither touches the DOM or Three.js. main.ts passes in the household and carries out the choice. Navigation uses X/Z cells, structure edges and occupied tiles. A walk targets a cell centre. stepMovement returns the next position and heading. stepAction applies effects once on completion. Cancelling discards the pending action.
 4. `src/render.ts` owns WebGL initialization, sky, markers and drawing. worldscene.ts projects the lot into meshes. visibility.ts chooses wall heights without changing collision data. camera.ts handles gestures, quarter turns and tracking. timeControls.ts owns speed controls, clock labels and keyboard shortcuts.
@@ -30,3 +30,9 @@ Furniture and social actions take over the rig through `poses.ts` and `socialPos
 ## Technical names
 
 The game is called SUDE. The IndexedDB database `avlu` and the bundle avlu.js keep their original names. Renaming the database would hide existing saves.
+
+## Headless simulation
+
+The Node harness in `tests/support/household.mjs` bundles the game with esbuild and runs each household in a fresh VM context. It provides a seeded random source, an in-memory fixture and inert display adapters. The clock, need decay, pets, utility decisions, pathfinding, queue, social interactions and resource ownership all use the game loop from `src/main.ts`. The browser build sets `HEADLESS` to false at compile time and omits the manual stepping API.
+
+`npm test` includes two simulated days in each of three homes. For a longer run use `SUDE_DAYS=30 node --test tests/household.test.mjs` on a POSIX shell. The 50 ms steps correspond to 20 frames per second at 1×, 2× or 3×. Sleep acceleration can increase calendar time. Each scenario reports per-resident completion counts, the minimum of all need meters and the longest uninterrupted busy interval. A waking busy interval of 60 active seconds or a need at or below 10 fails these furnished-home scenarios. Sleep is checked against recovery time plus the overnight wait. Other tests exercise competing reservations, cancellation, deletion, blocked paths and social orders. This harness does not measure frame rate, WebGL or IndexedDB.

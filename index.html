@@ -763,6 +763,32 @@
       #task:has(#plan:not([hidden])):has(#actions:not([hidden])) #cancel{display:flex}
       body:has(#plan:not([hidden])) #cat-note{bottom:calc(var(--safe) + 192px)}
     </style>
+    <style>
+      @media (max-width:760px){
+        #build-context:has([data-pane="lot"]:not([hidden])){flex-direction:column}
+        #build-context [data-pane="lot"] button{flex:1;justify-content:center}
+      }
+      #menu {max-height:calc(100dvh - 145px);overflow:auto}
+      #neighborhood {width:540px;padding:clamp(14px,4vw,24px)}
+      #neighborhood form {display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      #neighborhood h2 {font:bold clamp(21px,5vw,29px) Georgia;margin:0}
+      #neighborhood form button {position:static;justify-content:center;width:38px;height:38px;padding:0;font-size:24px}
+      #neighborhood section {position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:42px 8px;
+        padding:12px 8px;background:linear-gradient(#dae2b7 calc(50% - 16px),#fbebcf 0 calc(50% - 12px),#747979 0 calc(50% + 12px),#fbebcf 0 calc(50% + 16px),#dae2b7 0);border-radius:16px}
+      #neighborhood section:before {content:"Çınar Sokak";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;font:600 12px system-ui;letter-spacing:1px}
+      #neighborhood section button {display:block;position:relative;inset:auto;width:100%;height:auto;aspect-ratio:1/1.12;padding:0;border-radius:10px;border:2px dashed #fff6dc;background:#afcb85;box-shadow:none;color:#21473b}
+      #neighborhood section button:has(em){border-style:solid;background:#9fc17d}
+      #neighborhood section button[aria-pressed=true]{outline:3px solid #205744;background:#d1df94}
+      #neighborhood span {position:absolute;bottom:5%;left:4%;width:92%;background:#fffbed;border-radius:9px;font:bold clamp(11px,2.9vw,14px)/1.8 system-ui}
+      #neighborhood em {position:absolute;left:23%;top:17%;width:54%;height:39%;background:linear-gradient(#e08954 48%,#b55b3f 49%);box-shadow:0 5px #ffdfad,4px 9px #45634245;border-radius:3px}
+      #neighborhood button:nth-child(5) em {filter:hue-rotate(155deg);transform:rotate(90deg)}
+      #neighborhood button:first-child em {filter:hue-rotate(-20deg);width:45%}
+      #neighborhood em:after {content:"";position:absolute;right:14%;top:8%;width:16%;height:24%;background:#8b4e39;border-top:3px solid #ffdfad}
+      #neighborhood i {position:absolute;top:6%;left:6%;width:21%;aspect-ratio:1;border-radius:50%;background:#50865a;box-shadow:3px 4px #45634245,1em .4em #719c53}
+      #neighborhood button:nth-child(even) i {left:61%;top:38%;z-index:1}
+      #neighborhood output {display:block;font-weight:700;margin-top:16px}
+      #neighborhood p {margin:6px 0 0;font-size:13px}
+    </style>
   </head>
   <body>
     <div id="save-warning" role="alert"></div>
@@ -791,11 +817,19 @@
         </div>
       </div>
     </aside>
+<dialog id="neighborhood" aria-labelledby="district">
+      <form method="dialog"><h2 id="district">Çınar Mahallesi</h2><button aria-label="Haritayı kapat">×</button></form>
+      <section aria-label="Parseller"></section>
+      <output aria-live="polite"></output>
+      <p>İncelemek için bir parsel seç. Bu haritada henüz taşınma veya ziyaret yok.</p>
+    </dialog>
 <button id="menu-button" hidden aria-label="Menü" aria-haspopup="true" aria-expanded="false" title="Menü">
       <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
     </button>
     <div id="menu" hidden>
       <b>Menü</b>
+      <button id="show-map">Mahalle haritası · M</button>
+      <button id="birds">Kuş sesleri · Açık</button>
       <button id="evening">Akşam rutini · Yemek, yıkan, uyu</button>
       <button id="socialize">Sosyalleş</button>
       <button id="new-character">Yeni karakter</button>
@@ -924,6 +958,7 @@
         <div id="build-parcels" data-pane="parcels" hidden></div>
         <div id="build-roofs" data-pane="roofs" hidden></div>
         <div data-pane="lot" hidden>
+          <button type="button" id="extend-home">Evi yola doğru +1 büyüt</button>
           <button type="button" id="build-expand">Alanı +2 genişlet</button>
         </div>
         <div data-pane="fence" hidden>

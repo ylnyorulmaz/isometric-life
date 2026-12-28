@@ -2,6 +2,7 @@
 export type Swatch = { id: string; label: string; color: number };
 
 export const floorSwatches: Swatch[] = [
+  { id: "tas", label: "Kum taşı", color: 0xdfbd92 },
   { id: "parke", label: "Parke", color: 0xeec597 },
   { id: "fayans", label: "Fayans", color: 0xd8e4e8 },
   { id: "cimen", label: "Çim", color: 0x7dad6a },
