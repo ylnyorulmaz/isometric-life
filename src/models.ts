@@ -77,6 +77,20 @@ export const builders = {
       box(g, 0xd69457, 0, y, -0.28, 2.9, 0.22, 0.11);
     return {};
   },
+  // Single bed, two cells wide and four deep. The headboard is at -z.
+  bed(bed: THREE.Group): Parts {
+    for (const x of [-0.86, 0.86])
+      for (const z of [-1.82, 1.82])
+        box(bed, dark, x, 0.08, z, 0.14, 0.16, 0.14);
+    box(bed, oak, 0, 0.3, 0, 1.92, 0.28, 3.8);
+    box(bed, oak, 0, 0.86, -1.9, 1.96, 1.4, 0.16);
+    box(bed, oak, 0, 0.58, 1.92, 1.96, 0.56, 0.12);
+    box(bed, cream, 0, 0.6, -0.02, 1.8, 0.32, 3.6);
+    box(bed, 0xfff6e8, 0, 0.84, -1.42, 1.3, 0.16, 0.52);
+    box(bed, 0x4f7fa8, 0, 0.8, 0.6, 1.86, 0.1, 2.36);
+    box(bed, 0xf1e2c8, 0, 0.82, -0.46, 1.86, 0.08, 0.3);
+    return {};
+  },
   sofa(sofa: THREE.Group): Parts {
     box(sofa, 0xc5543b, 0, 0.5, 0, 3.94, 0.74, 1.88);
     box(sofa, 0xd56649, 0, 1.18, -0.73, 3.9, 1.25, 0.45);

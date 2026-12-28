@@ -1,0 +1,17 @@
+{
+  "id": "bed",
+  "name": "Yatak",
+  "price": 400,
+  "size": [2, 4],
+  "position": [13, 11],
+  "model": "bed",
+  "interactions": [
+    {
+      "action": "Uyu",
+      "animation": "sleep",
+      "duration": 8,
+      "energy": 80,
+      "hunger": -5
+    }
+  ]
+}

@@ -89,12 +89,23 @@ export function pose(
   }
   if (animation === "sit" || animation === "sleep") {
     const sleep = animation === "sleep";
-    const side = sleep ? 1.12 : 0,
-      front = sleep ? 0.42 : item.data.model === "toilet" ? 0.27 : 0.63;
-    angle = (((sleep ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
+    // A bed is lain along its length with the head on the pillow. The sofa
+    // keeps its own offsets: across the seat, feet by the right armrest.
+    const bed = sleep && item.data.model === "bed";
+    const side = bed ? 0 : sleep ? 1.12 : 0,
+      front = bed
+        ? 0.7
+        : sleep
+          ? 0.42
+          : item.data.model === "toilet"
+            ? 0.27
+            : 0.63;
+    angle = (((sleep && !bed ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
     x = dx + (item.rot ? front : side);
     z = dz + (item.rot ? -side : front);
-    y = sleep ? 1.34 + 0.018 * Math.sin(t * 3) : 1.18 - HIP * rig.height;
+    y = sleep
+      ? (bed ? 1.04 : 1.34) + 0.018 * Math.sin(t * 3)
+      : 1.18 - HIP * rig.height;
     if (sleep) {
       for (const eye of rig.eyes) eye.scale.y = 0.061 - 0.05 * f;
       rig.spine.scale.z = 1 + 0.045 * Math.sin(t * 2) * f;
