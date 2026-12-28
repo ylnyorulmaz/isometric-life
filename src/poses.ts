@@ -119,6 +119,32 @@ export function pose(
       for (const arm of arms) arm.rotation.x = -0.42 * f;
       for (const elbow of elbows) elbow.rotation.x = -0.9 * f;
     }
+  } else if (animation === "run") {
+    // On the belt, facing the console at the model's -z end.
+    const r = ((item.rot ?? 0) * Math.PI) / 2;
+    angle = Math.PI + r;
+    x = dx + 0.3 * Math.sin(r);
+    z = dz + 0.3 * Math.cos(r);
+    const stride = Math.sin(t * 10);
+    y = 0.27 + 0.05 * Math.abs(stride);
+    legs[0].rotation.x = -0.65 * stride * f;
+    legs[1].rotation.x = 0.65 * stride * f;
+    knees[0].rotation.x = (0.35 + 0.55 * Math.max(0, stride)) * f;
+    knees[1].rotation.x = (0.35 + 0.55 * Math.max(0, -stride)) * f;
+    arms[0].rotation.x = 0.55 * stride * f;
+    arms[1].rotation.x = -0.55 * stride * f;
+    for (const elbow of elbows) elbow.rotation.x = -1.2 * f;
+    rig.spine.rotation.x = 0.08 * f;
+  } else if (animation === "paint") {
+    // Brush strokes on the canvas with the right hand, the left holds still.
+    const stroke = Math.sin(t * 3.2);
+    arms[1].rotation.x = -(1.25 + 0.18 * stroke) * f;
+    arms[1].rotation.y = 0.28 * Math.sin(t * 1.9) * f;
+    elbows[1].rotation.x = -(0.55 + 0.2 * stroke) * f;
+    arms[0].rotation.x = -0.6 * f;
+    elbows[0].rotation.x = -1.1 * f;
+    rig.head.rotation.y = 0.12 * Math.sin(t * 0.9) * f;
+    rig.head.rotation.x = -0.05 * f;
   } else if (animation === "eat") {
     const bite = (1 - Math.cos(t * 4)) * 0.5;
     rig.expression[1] = bite * f;

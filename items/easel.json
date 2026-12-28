@@ -1,0 +1,10 @@
+{
+  "id": "easel",
+  "name": "Tuval",
+  "price": 120,
+  "size": [2, 2],
+  "model": "easel",
+  "interactions": [
+    { "action": "Resim yap", "animation": "paint", "duration": 4, "fun": 40 }
+  ]
+}

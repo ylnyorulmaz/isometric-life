@@ -33,7 +33,7 @@ The actor walks to furniture before applying a timed effect. Tap the sofa to cho
 
 At 1× one real second is one game minute. 2× and 3× run the same simulation faster: needs, walking, actions, decisions and queue timeouts all follow game time, at any frame rate. After a player command, the pause before a resident acts independently again is measured in real seconds.
 
-Sleep restores energy for every game minute in bed, so an interrupted sleep keeps what it earned and a few minutes no longer replace a night. The single bed restores 80 energy in about two and a half game hours and the sofa 65 in three, so residents pick the bed and use the sofa when the bed is taken. A new home comes with one bed. Existing saves keep their furniture, and a bed can be bought in build mode. Hunger, hygiene, fun, social and bladder fall at 35% of their usual rate meanwhile. Residents get up when their energy is full. When the whole household is asleep one real second is one game hour, and nobody gets up before 06:00. If one resident is up, time runs normally. By day, idle residents only go to bed below 30 energy and otherwise sit down to rest.
+Sleep restores energy for every game minute in bed, so an interrupted sleep keeps what it earned and a few minutes no longer replace a night. The single bed restores 80 energy in about two and a half game hours and the sofa 65 in three, so residents pick the bed and use the sofa when the bed is taken. A new game has a bed in each bedroom. Existing saves keep their furniture, and a bed can be bought in build mode. Hunger, hygiene, fun, social and bladder fall at 35% of their usual rate meanwhile. Residents get up when their energy is full. When the whole household is asleep one real second is one game hour, and nobody gets up before 06:00. If one resident is up, time runs normally. By day, idle residents only go to bed below 30 energy and otherwise sit down to rest.
 
 Each resident needs a free sofa. With two residents and one sofa they sleep in turns, so the night is not skipped until you place a second one.
 
@@ -114,6 +114,8 @@ Bundled dependencies are listed in THIRD_PARTY_NOTICES.txt.
 Project code is licensed under [MIT](LICENSE). [Visual assets have separate terms](ASSETS.md). See [third-party notices](THIRD_PARTY_NOTICES.txt).
 
 ## Garden and neighborhood
+
+A new game starts in **Odalı ev**, a 24×18 house on a 32×26 lot: kitchen, bathroom, two bedrooms with a bed each, a hall, a living room with the front door, a study, and a gym and hobby room with a treadmill (Koş: fun, costs some energy and hygiene; brisk residents like it most) and an easel (Resim yap: fun). Rooms are joined by doors and the kitchen opens onto the living room. Existing saves keep their house; İnşaat → Parsel → Odalı ev switches to it and replaces the furniture after confirmation.
 
 Older homes gain four tiles of lawn on each side on first load. The save field `garden` tracks the original house rectangle and front extensions for flooring and roof placement. The street is scenery. The map pauses play and shows six illustrative plots. Only the current lot has a simulation. Build mode's parcel presets still replace the current layout after confirmation.
 

@@ -9,6 +9,8 @@ export const animations = [
   "call",
   "wash",
   "eat",
+  "run",
+  "paint",
 ] as const;
 export type Animation = (typeof animations)[number];
 export type Action = {

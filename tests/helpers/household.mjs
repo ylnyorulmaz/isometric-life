@@ -15,7 +15,8 @@ import {
   wakes,
 } from "../../src/simulation.ts";
 import { advanceSocial, encounter } from "../../src/social.ts";
-import { sanitizeWorld } from "../../src/world.ts";
+import { newParcel, sanitizeWorld } from "../../src/world.ts";
+import { surround } from "../../src/garden.ts";
 
 const read = (file) =>
   JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
@@ -32,9 +33,15 @@ export function household({
   clock = 480,
   sofas = 1,
   needs = {},
+  parcel,
   onDone = () => {},
 }) {
-  const world = sanitizeWorld({ calendarStart: "2026-04-01" }, catalog);
+  // By default the 16×16 house of older saves. "rooms" is the new game's home,
+  // with its yard, so residents start outside and walk in by the front door.
+  const world = parcel
+    ? newParcel(parcel, catalog)
+    : sanitizeWorld({ calendarStart: "2026-04-01" }, catalog);
+  if (parcel) surround(world, catalog);
   const items = world.instances.map(({ defId, x, z, rot }) => {
     const data = catalog.find((d) => d.id === defId);
     const [w, d] = rot ? [data.size[1], data.size[0]] : data.size;

@@ -88,6 +88,9 @@ export function preference(a: Action, p: Personality) {
   if (a.animation === "call")
     return p.leisure === "company" ? 1.6 : p.leisure === "books" ? 0.7 : 1;
   if (a.animation === "water" && p.leisure === "care") return 1.5;
+  // Brisk residents like a run, slow ones would rather not.
+  if (a.animation === "run")
+    return p.pace === "brisk" ? 1.5 : p.pace === "slow" ? 0.6 : 1;
   return 1;
 }
 export function socialEffects(a: Action, p?: Personality) {

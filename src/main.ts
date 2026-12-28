@@ -187,7 +187,10 @@ export async function start() {
   const view = createView(hint);
   if (!view) return;
   const { scene, camera, renderer, target, hover, marker, render } = view;
-  const worldState = sanitizeWorld(saved.world, CATALOG);
+  // A new game starts in the house with rooms. Saves keep their own house.
+  const worldState = saved.world
+    ? sanitizeWorld(saved.world, CATALOG)
+    : newParcel("rooms", CATALOG);
   const book = readJournal(saved.world?.journal);
   const log = (text: string) => recordMoment(book, clock, text);
   if (!saved.world) log("Evde ilk sabah. Yeni bir hikâye başlıyor.");
