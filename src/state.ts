@@ -1,3 +1,4 @@
+import type { CatMemory } from "./catMemory.ts";
 // Kaydedilen durumun şekli ve bozuk kayıtları düzelten saf yardımcılar.
 import {
   legacyScores,
@@ -33,6 +34,7 @@ export type CameraState = {
 export type WorldRecord = {
   companionSeeded?: boolean;
   catCell?: Cell;
+  catMemory?: CatMemory;
   key: "world";
   layout: Record<string, Cell>;
   camera: CameraState;

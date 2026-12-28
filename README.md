@@ -33,6 +33,8 @@ Residents use articulated, rounded models. Choose height (Boy) and build (Vücut
 
 Tarçın, the orange tabby, joins existing and new households automatically. Tap the cat to pet it. The cat roams on walkable tiles, rests and gives way to residents. Its last completed cell is saved separately from human characters. It stays out of sight during construction.
 
+Tarçın naps beside a reachable sofa or pouf. Two separate naps of at least four simulation seconds establish a favorite. Tap Tarçın to see the choice and nap count. Move the seat and the cat follows its instance ID. Remove it and the cat revisits the vacant footprint or its former sleeping spot when accessible. Bring the same model back to the same center before the attachment fades to trigger a reunion. After 100 active cat simulation seconds of absence, Tarçın starts looking for another place. Pausing, building and closing the tab do not age that memory. The save stores a single bounded record, separate from construction undo history.
+
 The room holds up to six characters. Use Menü → Yeni karakter to pick a name, hair style, hair colour, skin tone and outfit; the new character appears in the room as soon as you save. Every character has its own needs and looks after them: an idle character walks to the furniture that restores its most urgent need, and goes to sleep at night when it is tired. Only one character uses a piece of furniture at a time. Click a character or its name tag to command it; a command interrupts what it was doing, and it waits fifteen seconds before acting on its own again. Menü → Karakteri sil removes the selected character, and Menü → Yeni oyun wipes everything and starts over with a single default character.
 
 ## Social interactions

@@ -740,6 +740,9 @@
         #creator .swatches button {padding:6px 8px}
       }
       @media(max-height:500px){#creator .creator-options {max-height:none;overflow:visible}}
+      #cat-note {position:fixed;bottom:calc(130px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:9px 15px;background:#214d41;color:#fffaf0;border-radius:16px;font:600 13px system-ui;pointer-events:none;z-index:8;text-align:center}
+      #cat-note:empty,body.editing #cat-note {display:none}
+      @media(max-height:519px){#cat-note{bottom:65px}}
     </style>
   </head>
   <body>
@@ -905,6 +908,7 @@
       <button id="in" aria-label="Yakınlaştır">+</button>
       <button id="cw" aria-label="Sağa döndür (E)">↷</button>
     </nav>
+    <div id="cat-note" role="status"></div>
     <script src="./avlu.js"></script>
   </body>
 </html>

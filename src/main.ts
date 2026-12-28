@@ -331,6 +331,7 @@ async function start() {
     return serializeWorld(worldState, {
       companionSeeded: true,
       catCell: cat.cell,
+      catMemory: cat.bond.snapshot,
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
       savedAt: Date.now(),
@@ -464,11 +465,18 @@ async function start() {
     saveSoon();
   }
 
-  const cat = houseCat(),
+  const cat = houseCat(Math.random, saved.world?.catMemory),
     tabby = gingerCat(scene);
 
+  const catNotePanel = document.querySelector<HTMLElement>("#cat-note")!;
+  let catTimer: number;
+  function showCatNote(text: string) {
+    clearTimeout(catTimer);
+    catNotePanel.textContent = text;
+    catTimer = setTimeout(() => (catNotePanel.textContent = ""), 3200);
+  }
   function settleCat(cell: unknown = cat.cell) {
-    cat.reset(cell, grid, pathCtx(), people);
+    if (!building) cat.reset(cell, grid, pathCtx(), people, items);
     tabby.root.visible = !!cat.cell && !building;
     dirty = true;
   }
@@ -904,7 +912,7 @@ async function start() {
         .find((hit) => isVisible(hit.object));
     if (fur && fur.distance < (hits[0]?.distance ?? Infinity)) {
       cat.pet();
-      notice("Tarçın · Mırıl mırıl", 1400);
+      showCatNote(cat.bond.description);
       dirty = true;
       return;
     }
@@ -1212,6 +1220,7 @@ async function start() {
   function setBuilding(active: boolean) {
     if (loadingEdit) return;
     building = active;
+    catNotePanel.textContent = "";
     settleCat();
     document.body.classList.toggle("editing", active);
     cam.setEditing(active);
@@ -1440,6 +1449,11 @@ async function start() {
       for (const person of people)
         if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
       cat.update(tick.movementDt, grid, pathCtx(), people);
+      const catNote = cat.bond.takeMessage();
+      if (catNote) {
+        showCatNote(catNote);
+        saveSoon();
+      }
       // Cap idle animation cost on mobile while keeping walking smooth.
       if (cat.walking) dirty = true;
     }
