@@ -85,14 +85,44 @@ test("saved activities drop damaged entries", () => {
   assert.deepEqual(readActivities("x"), []);
   assert.deepEqual(
     readActivities([
-      { who: 1, doing: { type: "item", uid: "a", index: 0, remaining: -1, elapsed: 0 } },
-      { who: 2, doing: { type: "social", with: 3, kind: "dance", remaining: 1 } },
-      { who: 4, queued: true, plan: [{ type: "walk", label: "Yürü", goal: [99, 0] }, { type: "need", label: "Ye", need: "hunger" }] },
-      { who: 5, doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 500 }, queued: true, plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }] },
+      {
+        who: 1,
+        doing: { type: "item", uid: "a", index: 0, remaining: -1, elapsed: 0 },
+      },
+      {
+        who: 2,
+        doing: { type: "social", with: 3, kind: "dance", remaining: 1 },
+      },
+      {
+        who: 4,
+        queued: true,
+        plan: [
+          { type: "walk", label: "Yürü", goal: [99, 0] },
+          { type: "need", label: "Ye", need: "hunger" },
+        ],
+      },
+      {
+        who: 5,
+        doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 500 },
+        queued: true,
+        plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }],
+      },
     ]),
     [
-      { who: 4, doing: undefined, queued: false, plan: [{ type: "need", label: "Ye", need: "hunger", animation: undefined }] },
-      { who: 5, doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 60 }, queued: true, plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }] },
+      {
+        who: 4,
+        doing: undefined,
+        queued: false,
+        plan: [
+          { type: "need", label: "Ye", need: "hunger", animation: undefined },
+        ],
+      },
+      {
+        who: 5,
+        doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 60 },
+        queued: true,
+        plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }],
+      },
     ],
   );
 });
@@ -102,4 +132,26 @@ test("countdown text reads minutes and seconds", () => {
   assert.equal(clockText(161.2), "2:42");
   assert.equal(clockText(9), "0:09");
   assert.equal(clockText(-1), "0:00");
+});
+
+test("a pet that leaves takes its care with it, running and queued", async () => {
+  const h = await household(5);
+  const [p, q] = h.people,
+    pet = h.pets[0];
+  h.enqueue(p, { type: "pet", pet, kind: "play3", label: "Uzun oyna" });
+  until(h, () => p.care);
+  const fridge = h.items.find((x) => x.data.id === "fridge");
+  h.enqueue(q, { type: "item", item: fridge, index: 0, label: "Yemek ye" });
+  h.enqueue(q, { type: "pet", pet, kind: "play", label: "Oyna" });
+  h.removePet(pet);
+  assert.equal(p.care, undefined);
+  assert.equal(h.pets.length, 0);
+  for (const r of [p, q])
+    assert.ok(r.queue.list.every((o) => o.command.type !== "pet"));
+  const saved = h.snapshot();
+  assert.equal(saved.world.pets.length, 0);
+  assert.ok(
+    !JSON.stringify(saved.world.activities ?? []).includes('"pet"'),
+    "no pet orders are saved",
+  );
 });
