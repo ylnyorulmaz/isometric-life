@@ -1,0 +1,82 @@
+"""Optional Chromium feature checks. Run after npm run build with Python Playwright."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+URL = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
+SIZES = [(768,1024),(1024,768),(820,1180),(1180,820),(800,1280),(1280,800),(600,960),(960,600),(390,844)]
+
+def layout(page):
+    # The camera and time controls must remain tappable after orientation changes.
+    for w,h in SIZES:
+        page.set_viewport_size(dict(width=w,height=h))
+        print(w,h,page.evaluate("[innerWidth,document.documentElement.clientWidth]"))
+        page.wait_for_function("w => innerWidth === w",arg=w,timeout=6000)
+        failures = page.evaluate("""() => {
+          const bad = [];
+          const controls = document.querySelectorAll('#menu-button, #decorate-toggle, nav button, #open-journal, #view-tools button, #speed button, #needs button');
+          for(const b of controls){
+            const r=b.getBoundingClientRect();
+            if(!r.width)continue;
+            const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            if(!b.contains(hit)||r.left<0||r.right>innerWidth||r.bottom>innerHeight||
+              (innerWidth>=580&&(r.height<44||r.width<44)))bad.push(b.id||b.textContent);
+          }
+          return bad;
+        }""")
+        assert not failures,(w,h,failures)
+    print('Layouts passed',SIZES)
+
+def pinch(page):
+    session = page.context.new_cdp_session(page)
+    def send(kind, points):
+        session.send("Input.dispatchTouchEvent",dict(type=kind,touchPoints=[
+            dict(x=x,y=240,id=i) for i,x in enumerate(points)]))
+    send('touchStart',[431,529])
+    send('touchMove',[410,550])
+    send('touchMove',[390,570])
+    send('touchEnd',[])
+    session.detach()
+
+def check(p):
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--enable-unsafe-swiftshader'])
+    page=browser.new_page(has_touch=True,is_mobile=True,viewport=dict(width=768,height=1024))
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(URL)
+    page.wait_for_selector("#menu-button")
+    page.tap("[data-speed=pause]")
+    layout(page)
+    page.tap("[data-speed='1']")
+    page.tap('#menu-button')
+    page.tap('#journal-menu')
+    expect(page.locator('#journal')).to_be_visible()
+    before=page.locator('#clock').inner_text()
+    note="Bugün Tarçın eski koltuğuna döndü.\n<em>Not</em>"
+    page.fill('#entry',note)
+    page.keyboard.type(' m j 123 d')
+    expect(page.locator('#journal output')).to_have_text('Kaydedildi',timeout=15000)
+    assert page.locator('#clock').inner_text()==before
+    assert not page.locator('#neighborhood').is_visible()
+    page.reload()
+    page.wait_for_selector("#menu-button")
+    page.set_viewport_size(dict(width=960,height=600))
+    page.tap('#open-journal')
+    expect(page.locator('#entry')).to_have_value(note+' m j 123 d')
+    page.tap('#journal-close')
+    page.tap('#decorate-toggle')
+    page.get_by_text('Duvar',exact=True).tap()
+    pinch(page)
+    expect(page.locator('#build-undo')).to_be_disabled()
+    page.tap('#wall-erase')
+    expect(page.locator('#wall-erase')).to_have_attribute('aria-pressed','true')
+    page.tap('#build-done')
+    page.keyboard.press('j')
+    expect(page.locator('#journal')).to_be_visible()
+    assert not errors,errors
+    browser.close()
+    print('Journal and touch checks passed')
+
+if __name__=='__main__':
+    with sync_playwright() as p:
+        check(p)

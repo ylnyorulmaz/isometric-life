@@ -9,6 +9,8 @@ const catalog = readdirSync("items")
   .sort()
   .map((f) => JSON.parse(readFileSync("items/" + f, "utf8")));
 const adapters = {
+  journalView:
+    "export const journalView=()=>({open:false,saved:noop,revision:0})",
   neighborhood: "export const neighborhood=()=>({open:false})",
   birds: "export const gardenBirds=()=>noop",
   store:

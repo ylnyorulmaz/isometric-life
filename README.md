@@ -6,6 +6,8 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Live Journal | J, Günlük on tablets or Menü → Günlük. The game pauses while you write. |
+| Touch controls | Tap to walk, drag to pan, pinch to zoom. In wall mode, drag with one finger to draw and two to move the camera. Duvar sil erases walls. |
 | Neighborhood preview | M or Menü → Mahalle haritası. Select a plot to inspect it. Escape or M returns home. |
 | Extend the front wall | İnşaat → Parsel → Evi yola doğru +1 büyüt. Clear the next row first. |
 | Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. |
@@ -113,3 +115,9 @@ Project code is licensed under [MIT](LICENSE). [Visual assets have separate term
 Older homes gain four tiles of lawn on each side on first load. The save field `garden` tracks the original house rectangle and front extensions for flooring and roof placement. The street is scenery. The map pauses play and shows six illustrative plots. Only the current lot has a simulation. Build mode's parcel presets still replace the current layout after confirmation.
 
 Catalog entries marked `outdoor: true` are available in build mode and excluded from the indoor starter layout. The starter garden places apple trees, lavender and a bench through `src/garden.ts`. The outdoor flag does not restrict where players can put an item.
+
+## Journal and tablet checks
+
+Each game day has an editable page. Notes are saved with the household in this browser's IndexedDB and are erased by Yeni oyun. The 240 most recent automatic events are retained separately from personal pages. Identical events have a one-hour cooldown in game time.
+
+Run `npm test` for the unit and simulation suites. After `npm run build`, the optional browser checks use Python Playwright and Chromium. Run `python -m pip install playwright`, `python -m playwright install chromium`, then `python tests/tablet.py`. Set the CHROMIUM environment variable to use another Chromium executable. The checks use a fresh browser profile and cover layout changes, touch gestures, journal shortcuts, autosave and reload.
