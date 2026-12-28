@@ -1,3 +1,5 @@
+import { readJournal, recordMoment } from "./journal";
+import { journalView } from "./journalView";
 import { neighborhood } from "./neighborhood";
 import { gardenBirds } from "./birds";
 import { surround, extendHome, inside } from "./garden";
@@ -21,7 +23,7 @@ import { socialDialog } from "./socialDialog";
 import { balanced, walkPace, type Personality } from "./personality";
 import { canCross } from "./structure";
 import { houseCat } from "./cat";
-import { stray, strayCat } from "./strayCat";
+import { FRIEND, stray, strayCat } from "./strayCat";
 import { gingerCat } from "./catModel";
 import {
   asleep,
@@ -102,7 +104,10 @@ const hint = document.querySelector<HTMLElement>("#hint")!,
   shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
-const instruction = "Zemine tıkla · Sürükleyerek kaydır";
+const instruction =
+  typeof navigator !== "undefined" && navigator.maxTouchPoints
+    ? "Dokun ve yürü · İki parmakla yakınlaştır"
+    : "Zemine tıkla · Sürükleyerek kaydır";
 const buildHint = "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod";
 
 type Command = { label: string } & (
@@ -156,6 +161,9 @@ export async function start() {
   if (!view) return;
   const { scene, camera, renderer, target, hover, marker, render } = view;
   const worldState = sanitizeWorld(saved.world, CATALOG);
+  const book = readJournal(saved.world?.journal);
+  const log = (text: string) => recordMoment(book, clock, text);
+  if (!saved.world) log("Evde ilk sabah. Yeni bir hikâye başlıyor.");
   const records = saved.characters.length
     ? saved.characters.slice(0, MAX_CHARACTERS).map(sanitizeRecord)
     : [
@@ -404,6 +412,7 @@ export async function start() {
     syncInstances();
     return serializeWorld(worldState, {
       version: SAVE_VERSION,
+      journal: book,
       companionSeeded: true,
       pets: pets.map(({ data, animal }) => ({
         ...data,
@@ -426,13 +435,16 @@ export async function start() {
       return;
     }
     saving = true;
+    const revision = diary.revision;
     try {
       await store.save(
         world(),
         people.map((person) => person.record),
       );
+      diary.saved(revision, true);
       if (store.persistent) warning.textContent = "";
     } catch (error) {
+      diary.saved(revision, false);
       warning.textContent =
         "Kayıt başarısız. Tekrar denenecek. Sayfayı kapatmayın.";
       console.warn("Kayıt yazılamadı.", error);
@@ -755,6 +767,7 @@ export async function start() {
     pets.push(p);
     dirty = true;
     saveSoon();
+    log(data.name + " eve geldi!");
     showCatNote(data.name + " eve geldi!");
     return undefined;
   });
@@ -857,6 +870,15 @@ export async function start() {
       resetPose(p.rig);
     }
     if (completed) {
+      const ending = {
+        talk: "sohbet etti",
+        hug: "birbirine sarıldı",
+        joke: "şakalaştı",
+        argue: "tartıştı",
+      }[pair.event.kind];
+      log(
+        pair.a.record.name + " ve " + pair.b.record.name + " " + ending + ".",
+      );
       if (selected === pair.a || selected === pair.b) {
         status.textContent = "✓ " + socials[pair.event.kind].label;
         update(selected.record.needs);
@@ -912,6 +934,12 @@ export async function start() {
       cat.pose.z - pos.z,
     );
     cat.pet();
+    log(
+      person.record.name +
+        " ve " +
+        nearby.data.name +
+        " birlikte vakit geçirdi.",
+    );
     lastPet = now;
     dirty = true;
     notice(
@@ -1129,7 +1157,10 @@ export async function start() {
         .intersectObject(visitorView.root, true)
         .find((h) => isVisible(h.object));
       if (hit && hit.distance < distance) {
+        const before = visitor.trust;
         showCatNote(visitor.greet());
+        if (before < FRIEND && visitor.trust === FRIEND)
+          log("Sokak kedisi eve alıştı.");
         dirty = true;
         saveSoon();
         return;
@@ -1331,6 +1362,15 @@ export async function start() {
       return;
     }
 
+    if (pending.item.data.outdoor) {
+      const events: Record<string, string> = {
+        orchard: "ağaçtan elma topladı",
+        lavender: "lavantaları suladı",
+        gardenbench: "bahçede biraz dinlendi",
+      };
+      const event = events[pending.item.data.id];
+      if (event) log(person.record.name + " " + event + ".");
+    }
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     clearPending(person);
     if (mine) {
@@ -1458,6 +1498,7 @@ export async function start() {
     const person = spawn(record);
     people.push(person);
     select(person);
+    log(record.name + " eve taşındı.");
     void flush();
     notice(record.name + " odaya katıldı.");
   }
@@ -1552,6 +1593,15 @@ export async function start() {
     remove: removeSelected,
     reset: () => void newGame(),
   });
+  const diary = journalView(
+    book,
+    worldState,
+    () => clock,
+    () => building || loadingEdit,
+    () => menu.close(),
+    () => void flush(),
+    store.persistent,
+  );
   const mapView = neighborhood(
     worldState,
     () => building || loadingEdit || adoption.active || socialPanel.open,
@@ -1689,7 +1739,11 @@ export async function start() {
   let elapsed = 0,
     lastIdleFrame = 0;
   const suspended = () =>
-    document.hidden || mapView.open || socialPanel.open || adoption.active;
+    document.hidden ||
+    diary.open ||
+    mapView.open ||
+    socialPanel.open ||
+    adoption.active;
   // One slice of the simulation, for everyone in the house.
   function step(seconds: number) {
     const tick = stepSimulation(
@@ -1755,6 +1809,7 @@ export async function start() {
       );
       const note = animal.takeNote();
       if (note) {
+        log(note);
         showCatNote(note);
         saveSoon();
       }
@@ -1842,6 +1897,7 @@ export async function start() {
   // Only the Node integration build drives this loop with an explicit clock.
   if (HEADLESS) {
     return {
+      book,
       people,
       pets,
       visitor,

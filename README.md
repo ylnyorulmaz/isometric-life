@@ -6,6 +6,8 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Live Journal | J, Günlük on tablets or Menü → Günlük. The game pauses while you write. |
+| Touch controls | Tap to walk, drag to pan, pinch to zoom. In wall mode, drag with one finger to draw and two to move the camera. Duvar sil erases walls. |
 | Neighborhood preview | M or Menü → Mahalle haritası. Select a plot to inspect it. Escape or M returns home. |
 | Extend the front wall | İnşaat → Parsel → Evi yola doğru +1 büyüt. Clear the next row first. |
 | Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. |
@@ -44,7 +46,7 @@ Residents use articulated, rounded models. Choose height (Boy) and build (Vücut
 
 Tarçın joins new and legacy homes. Use **Menü → Yeni evcil hayvan** to preview and name a cat or a dog (Corgi, Labrador or Dachshund). Each has four coat choices. Calm pets nap longer and move slowly, curious pets take longer walks and playful ones move faster. Ginger cats occasionally chase their tails or sprint around the house while awake. Tap a pet to show affection. Up to six pets including Tarçın share the home, with individual saved positions and memories. They hide during construction.
 
-A grey tabby street cat with no collar walks in along the pavement a few times an hour, wanders the garden for a minute or two and leaves again. It never enters the house, takes a pet slot or blocks a route. At first it runs off when a resident comes close. Tap it to earn one step of trust per visit. From the third step on it accepts affection, stays longer and no longer runs. Only the trust is saved. Entering build mode or shuffling ends the visit.
+A grey tabby street cat with no collar walks in along the pavement every few minutes of play, wanders the garden for a minute or two and leaves again. It never enters the house, takes a pet slot or blocks a route. At first it runs off when a resident comes close. Tap it to earn one step of trust per visit. From the third step on it accepts affection, stays longer and no longer runs, and the journal notes the friendship. Only the trust is saved. Entering build mode or shuffling ends the visit.
 
 Tarçın naps beside a reachable sofa or pouf. Two separate naps of at least four simulation seconds establish a favorite. Tap Tarçın to see the choice and nap count. Move the seat and the cat follows its instance ID. Remove it and the cat revisits the vacant footprint or its former sleeping spot when accessible. Bring the same model back to the same center before the attachment fades to trigger a reunion. After 100 active cat simulation seconds of absence, Tarçın starts looking for another place. Pausing, building and closing the tab do not age that memory. The save stores a bounded record per pet, separate from construction undo history.
 
@@ -115,3 +117,9 @@ Project code is licensed under [MIT](LICENSE). [Visual assets have separate term
 Older homes gain four tiles of lawn on each side on first load. The save field `garden` tracks the original house rectangle and front extensions for flooring and roof placement. The street is scenery. The map pauses play and shows six illustrative plots. Only the current lot has a simulation. Build mode's parcel presets still replace the current layout after confirmation.
 
 Catalog entries marked `outdoor: true` are available in build mode and excluded from the indoor starter layout. The starter garden places apple trees, lavender and a bench through `src/garden.ts`. The outdoor flag does not restrict where players can put an item.
+
+## Journal and tablet checks
+
+Each game day has an editable page. Notes are saved with the household in this browser's IndexedDB and are erased by Yeni oyun. The 240 most recent automatic events are retained separately from personal pages. Identical events have a one-hour cooldown in game time.
+
+Run `npm test` for the unit and simulation suites. After `npm run build`, the optional browser checks use Python Playwright and Chromium. Run `python -m pip install playwright`, `python -m playwright install chromium`, then `python tests/tablet.py`. Set the CHROMIUM environment variable to use another Chromium executable. The checks use a fresh browser profile and cover layout changes, touch gestures, journal shortcuts, autosave and reload. CI runs them on every pull request in the `tablet` job, at iPad, iPad mini, iPad Air, iPad Pro and Galaxy Tab sizes in both orientations.
