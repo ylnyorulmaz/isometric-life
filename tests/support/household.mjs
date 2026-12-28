@@ -14,7 +14,7 @@ const adapters = {
   neighborhood: "export const neighborhood=()=>({open:false})",
   birds: "export const gardenBirds=()=>noop",
   store:
-    "export const openStore=async()=>({persistent:false,load:async()=>fixture,save:noop})",
+    "export const openStore=async()=>({persistent:false,load:async()=>fixture,save:noop,neighborhood:async()=>hood,saveNeighborhood:noop,travel:noop})",
   render: `import {Scene,OrthographicCamera} from "three";
     export const createView=()=>({scene:new Scene(),camera:new OrthographicCamera(),
       renderer:{domElement:element()},target:{position:{set:noop}},hover:{},marker:{}})`,
@@ -65,7 +65,8 @@ const result = await build({
   ],
 });
 const game = new Script(result.outputFiles[0].text);
-export async function household(seed = 1, world = {}, characters = []) {
+// world: null loads a house that was never visited; hood is the saved street.
+export async function household(seed = 1, world = {}, characters = [], hood) {
   const noop = () => {};
   const element = () => ({
     addEventListener: noop,
@@ -101,9 +102,13 @@ export async function household(seed = 1, world = {}, characters = []) {
     clearTimeout: noop,
     setInterval: noop,
     fixture: {
-      world: { clock: 480, calendarStart: "2026-01-01", ...world },
+      world:
+        world === null
+          ? undefined
+          : { clock: 480, calendarStart: "2026-01-01", ...world },
       characters,
     },
+    hood,
   });
   game.runInContext(context);
   return context.module.exports.start();

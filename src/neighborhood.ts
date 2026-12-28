@@ -1,55 +1,92 @@
 import type { WorldState } from "./world.ts";
+import {
+  houseTypes,
+  plotStatus,
+  residents,
+  type NeighborhoodRecord,
+} from "./neighborhoodState.ts";
+import type { CharacterRecord } from "./state.ts";
 
-// Selection is local to this view. Parcel presets in build mode reset a world.
+export type Hood = {
+  map: () => NeighborhoodRecord;
+  here: () => CharacterRecord[];
+  selectedName: () => string | undefined;
+  goTo: (i: number) => void;
+  move: (i: number) => void;
+  build: (i: number, parcel: string, label: string) => void;
+};
+
+// Selection is local to this view. Only the house you are in runs.
 export function neighborhood(
   world: WorldState,
   blocked: () => boolean,
   closeMenu: () => void,
+  hood: Hood,
 ) {
   const map = document.querySelector<HTMLDialogElement>("#neighborhood")!;
   const grid = map.querySelector("section")!;
   const detail = map.querySelector("output")!;
-  const names = [
-    "İncir Evi",
-    "Evimiz",
-    "Boş arsa",
-    "Boş arsa",
-    "Ada Evi",
-    "Limon Evi",
-  ];
+  const tools = map.querySelector<HTMLElement>("#plot-actions")!;
+  function button(label: string, run: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = () => {
+      map.close();
+      run();
+    };
+    tools.append(b);
+  }
   function select(i: number) {
-    Array.from(grid.children).forEach((button, j) =>
-      button.setAttribute("aria-pressed", String(j === i)),
+    const n = hood.map();
+    const status = plotStatus(n, i);
+    Array.from(grid.children).forEach((b, j) =>
+      b.setAttribute("aria-pressed", String(j === i)),
     );
+    const people = residents(n, i, hood.here());
     detail.textContent =
-      names[i] +
+      n.plots[i].name +
       " · No. " +
       (i + 1) +
       " · " +
-      (i === 1
-        ? world.lotW + " × " + world.lotD + " kare"
-        : names[i] === "Boş arsa"
-          ? "Yerleşim yok"
-          : "Komşu evi");
+      (status === "here"
+        ? "Buradasın · " + world.lotW + " × " + world.lotD + " kare"
+        : status === "lived"
+          ? "Sen yokken zaman duruyor"
+          : status === "vacant"
+            ? "Boş ev, kimse oturmuyor"
+            : "Yerleşim yok") +
+      (people.length ? " · Sakinler: " + people.join(", ") : "");
+    tools.replaceChildren();
+    const who = hood.selectedName();
+    if (status === "lived") button("Bu eve git", () => hood.goTo(i));
+    if ((status === "lived" || status === "vacant") && who)
+      button(who + " buraya taşınsın", () => hood.move(i));
+    if (status === "empty")
+      for (const type of houseTypes)
+        button(type.label + " kur", () => hood.build(i, type.id, type.label));
   }
-  names.forEach((name, i) => {
-    const button = document.createElement("button");
-    button.setAttribute("aria-label", name + ", numara " + (i + 1));
-    button.innerHTML =
-      "<i></i>" +
-      (name === "Boş arsa" ? "" : "<em></em>") +
-      "<span>" +
-      name +
-      "</span>";
-    button.onclick = () => select(i);
-    grid.append(button);
-  });
+  function draw() {
+    const n = hood.map();
+    grid.replaceChildren();
+    n.plots.forEach((plot, i) => {
+      const b = document.createElement("button");
+      const empty = plotStatus(n, i) === "empty";
+      b.setAttribute("aria-label", plot.name + ", numara " + (i + 1));
+      b.innerHTML = "<i></i>" + (empty ? "" : "<em></em>") + "<span></span>";
+      b.querySelector("span")!.textContent = plot.name;
+      b.onclick = () => select(i);
+      grid.append(b);
+    });
+  }
   function open() {
     if (blocked() || document.querySelector("dialog[open]")) return;
     closeMenu();
-    select(1);
+    draw();
+    select(hood.map().active);
     map.showModal();
   }
+  draw();
   document.querySelector<HTMLButtonElement>("#show-map")!.onclick = open;
   window.addEventListener("keydown", (e) => {
     if (
