@@ -51,7 +51,15 @@ export function houseCat(
     longing: 0,
     spin: 0,
     bounce: 0,
+    // 0..1 blends for playing with a resident, a wary crouch and a hiss.
+    play: 0,
+    crouch: 0,
+    hiss: 0,
   };
+  // While a resident tends the pet it stays put and faces them.
+  let held = 0,
+    playing = false;
+  const faceAt = { x: 0, z: 0 };
   function reset(
     saved: unknown,
     grid: Grid,
@@ -118,6 +126,8 @@ export function houseCat(
       ((bond.sleeping && pose.affection <= 0 ? 1 : 0) - pose.sleep) * blend;
     pose.longing += ((bond.waiting ? 1 : 0) - pose.longing) * blend;
     pose.affection = Math.max(0, pose.affection - dt);
+    if (held > 0) held = Math.max(0, held - dt);
+    pose.play += ((held && playing ? 1 : 0) - pose.play) * blend;
     const blocked = (c: Cell) =>
       occupied?.(c) ||
       people.some(
@@ -128,6 +138,16 @@ export function houseCat(
     if (yieldWay) {
       abandon();
       burst = pose.spin = pose.bounce = 0;
+    }
+    if (held > 0 && !next && !yieldWay) {
+      // Finish any step first (or step aside for a resident), then settle and face the resident.
+      const turn =
+        Math.atan2(faceAt.x - pose.x, faceAt.z - pose.z) - pose.heading;
+      pose.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+      pose.sit += ((playing ? 0.2 : 1) - pose.sit) * blend;
+      pose.bounce = playing ? 0.09 * Math.max(0, Math.sin(pose.time * 7)) : 0;
+      wait = Math.max(wait, 2);
+      return;
     }
     // Quiet while sleeping or waiting for a missing favorite. Movement still
     // uses the ordinary wall, furniture and household collision checks.
@@ -249,6 +269,22 @@ export function houseCat(
     },
     get walking() {
       return !!next || burst > 0;
+    },
+    /** Keeps the pet in place for a moment, facing (x, z). Call every tick
+     *  while a resident walks over and tends it. */
+    attend(x: number, z: number, play = false) {
+      if (!held) {
+        abandon();
+        burst = pose.spin = pose.bounce = 0;
+        steps = 0;
+      }
+      held = 0.5;
+      playing = play;
+      faceAt.x = x;
+      faceAt.z = z;
+    },
+    get attended() {
+      return held > 0;
     },
     pet() {
       abandon();

@@ -36,7 +36,7 @@ import {
   wakes,
 } from "./simulation";
 import { createView } from "./render";
-import { effect, initialNeeds, meters } from "./needs";
+import { apply, effect, initialNeeds, meters } from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
 import {
@@ -69,6 +69,18 @@ import {
 } from "./world";
 import { confirmDialog } from "./confirm";
 import { friendly, log as debugLog, report } from "./log";
+import {
+  addBond,
+  bondLabel,
+  careKinds,
+  careLabel,
+  careOrder,
+  carePose,
+  careSentence,
+  careSpot,
+  careSummary,
+  type CareKind,
+} from "./petCare";
 import {
   attachWallStroke,
   createBuildTap,
@@ -118,9 +130,12 @@ type Command = { label: string } & (
   | { type: "social"; other: Person; kind: Social }
   | {
       type: "pet";
-      pet: { animal: ReturnType<typeof houseCat>; data: PetRecord };
+      pet: PetEntry;
+      kind: CareKind;
     }
 );
+type PetEntry = { animal: ReturnType<typeof houseCat>; data: PetRecord };
+type Care = { pet: PetEntry; kind: CareKind; elapsed: number; tries: number };
 type Person = {
   queue: ReturnType<typeof actionQueue<Command>>;
   record: CharacterRecord;
@@ -130,6 +145,8 @@ type Person = {
   // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
   pending?: { item: Item; index: number; remaining: number; elapsed: number };
   pair?: Pair;
+  // Tending a household pet: walking over, then crouching beside it.
+  care?: Care;
   motion: ReturnType<typeof motionState>;
   // Bu zamanlara kadar kendi başına karar vermez. hold oyun zamanıdır,
   // grace oyuncu emrinden sonraki gerçek süredir.
@@ -561,7 +578,7 @@ export async function start() {
     );
   }
   function busy(p: Person) {
-    return !!(p.route.length || p.pending || p.pair);
+    return !!(p.route.length || p.pending || p.pair || p.care);
   }
   function enqueue(person: Person, ...batch: Command[]) {
     if (building || !people.includes(person)) return false;
@@ -621,9 +638,7 @@ export async function start() {
           return "wait";
         return startSocial(p, c.other, c.kind) ? "started" : "skip";
       case "pet":
-        if (!c.pet.animal.cell) return "skip";
-        petAnimal(c.pet);
-        return "done";
+        return startCare(p, c.pet, c.kind);
     }
   }
   function runPlans() {
@@ -648,13 +663,6 @@ export async function start() {
       if (p === selected && (result !== "wait" || !waiting)) refreshUi();
     }
   }
-  function petAnimal(pet: Extract<Command, { type: "pet" }>["pet"]) {
-    pet.animal.pet();
-    showCatNote(
-      pet.animal.bond.description + " · " + temperaments[pet.data.temper],
-    );
-    dirty = true;
-  }
   document.querySelector<HTMLButtonElement>("#evening")!.onclick = () => {
     menu.close();
     if (selected)
@@ -678,9 +686,11 @@ export async function start() {
       choosing ||
       person?.pair ||
       person?.pending ||
+      person?.care ||
       person?.route.length
     );
-    progress.hidden = !person?.pending || person.route.length > 0;
+    progress.hidden =
+      !(person?.pending || person?.care) || person.route.length > 0;
   }
   function select(person: Person) {
     if (selected === person) return;
@@ -714,7 +724,7 @@ export async function start() {
   const pets = petRecords.map(spawnPet);
   // The street cat visits the garden. It is never saved as a household pet.
   const visitor = strayCat(Math.random, saved.world?.strayTrust);
-  const visitorView = gingerCat(scene, stray, false);
+  const visitorView = gingerCat(scene, stray, false, true);
   visitorView.root.visible = false;
   // Include destinations while an animal is between tiles.
   function petCells() {
@@ -914,6 +924,130 @@ export async function start() {
     if (selected?.pair === pair) showSocial(pair);
     dirty = true;
   }
+  // Care for household pets. Only one resident tends a pet at a time.
+  const tending = new Map<PetEntry, Person>();
+  function careReach(pet: PetEntry, from: Cell) {
+    const cell = pet.animal.cell;
+    if (!cell) return;
+    return careSpot(
+      cell,
+      from,
+      (c) =>
+        c[0] >= 0 &&
+        c[1] >= 0 &&
+        c[0] < worldState.lotW &&
+        c[1] < worldState.lotD &&
+        grid.isWalkableAt(...c),
+      (a, b) =>
+        canCross(a, b, worldState.lotW, worldState.lotD, worldState.structure),
+    );
+  }
+  function startCare(p: Person, pet: PetEntry, kind: CareKind): Outcome {
+    if (!pets.some((e) => e === pet) || !pet.animal.cell) return "skip";
+    const other = tending.get(pet);
+    if (other && other !== p) return "wait";
+    const from = p.route[0] || p.record.cell;
+    const spot = careReach(pet, from);
+    if (!spot || !move(p, spot)) return "skip";
+    clearPending(p);
+    p.care = { pet, kind, elapsed: 0, tries: 0 };
+    tending.set(pet, p);
+    const pos = p.rig.actor.position;
+    pet.animal.attend(pos.x, pos.z, careKinds[kind].play);
+    if (p === selected) {
+      choosing = undefined;
+      actions.hidden = true;
+      status.textContent = careLabel(kind) + " · " + pet.data.name + " …";
+      refreshUi();
+    }
+    dirty = true;
+    return "started";
+  }
+  function endCare(p: Person, completed: boolean) {
+    const care = p.care;
+    if (!care) return;
+    p.care = undefined;
+    if (tending.get(care.pet) === p) tending.delete(care.pet);
+    resetPose(p.rig);
+    dirty = true;
+    if (completed) {
+      const { pet, kind } = care;
+      apply(p.record.needs, careKinds[kind].gains);
+      pet.data.bond = addBond(pet.data.bond, kind);
+      pet.animal.pet();
+      remember(p.recent, "pet:" + kind, simMs);
+      p.hold = simMs + 6000;
+      log(careSentence(p.record.name, pet.data.name, kind));
+      showCatNote(pet.data.name + " · Bağ: " + bondLabel(pet.data.bond));
+      if (p === selected) {
+        status.textContent = "✓ " + careKinds[kind].label;
+        update(p.record.needs);
+      }
+      saveSoon();
+    } else p.grace = grace(15);
+    if (p === selected) refreshUi();
+  }
+  function tickCare(p: Person, dt: number) {
+    const care = p.care!;
+    const { animal } = care.pet;
+    const pos = p.rig.actor.position;
+    if (!pets.some((e) => e === care.pet) || !animal.cell) return endCare(p, false);
+    animal.attend(pos.x, pos.z, careKinds[care.kind].play);
+    if (p.route.length) return;
+    // The pet may have finished a step while the resident walked over.
+    const cell = animal.cell;
+    const beside =
+      Math.abs(cell[0] - p.record.cell[0]) + Math.abs(cell[1] - p.record.cell[1]) === 1 &&
+      canCross(p.record.cell, cell, worldState.lotW, worldState.lotD, worldState.structure);
+    if (!beside) {
+      const spot = care.tries < 2 && careReach(care.pet, p.record.cell);
+      care.tries++;
+      if (!spot || !move(p, spot)) endCare(p, false);
+      return;
+    }
+    if (animal.walking) return;
+    care.elapsed += dt;
+    const { duration } = careKinds[care.kind];
+    const left = duration - care.elapsed;
+    carePose(p.rig, animal.pose, care.kind, care.elapsed, Math.max(0, left));
+    if (p === selected) {
+      progress.hidden = false;
+      progress.max = duration;
+      progress.value = care.elapsed;
+      const text =
+        careKinds[care.kind].label + " · " + care.pet.data.name + " · " +
+        Math.ceil(Math.max(0, left)) + " sn";
+      if (status.textContent !== text) status.textContent = text;
+    }
+    dirty = true;
+    if (left <= 0) endCare(p, true);
+  }
+  function showCareChoices(person: Person, pet: PetEntry) {
+    choosing = undefined;
+    actions.replaceChildren();
+    actions.hidden = false;
+    status.textContent =
+      pet.data.name + " · Bağ: " + bondLabel(pet.data.bond);
+    for (const kind of careOrder) {
+      const choice = document.createElement("button");
+      choice.textContent = careLabel(kind);
+      choice.title = careSummary(kind);
+      choice.onclick = () => {
+        actions.hidden = true;
+        enqueue(person, {
+          type: "pet",
+          pet,
+          kind,
+          label: careKinds[kind].label + " · " + pet.data.name,
+        });
+      };
+      actions.append(choice);
+    }
+    showCatNote(
+      pet.animal.bond.description + " · " + temperaments[pet.data.temper],
+    );
+    refreshUi();
+  }
   function petNearby(person: Person, now: number) {
     if (person.record.personality.leisure !== "care" || now - lastPet < 30000)
       return;
@@ -955,6 +1089,7 @@ export async function start() {
 
   function clearPending(person: Person) {
     if (person.pair) endSocial(person.pair);
+    if (person.care) endCare(person, false);
     const item = person.pending?.item;
     person.pending = undefined;
     if (item && owner.get(item) === person) owner.delete(item);
@@ -1170,13 +1305,7 @@ export async function start() {
       }
     }
     if (nearest) {
-      if (person.queue.list.length)
-        enqueue(person, {
-          type: "pet",
-          pet: nearest,
-          label: "Sev · " + nearest.data.name,
-        });
-      else petAnimal(nearest);
+      showCareChoices(person, nearest);
       return;
     }
     let node: THREE.Object3D | null = hits[0]?.object;
@@ -1794,7 +1923,7 @@ export async function start() {
       const moved = walk(person, tick.dt);
       if (
         person.route.length ||
-        (!person.pending && !person.pair) ||
+        (!person.pending && !person.pair && !person.care) ||
         person.pair?.a.route.length ||
         person.pair?.b.route.length
       ) {
@@ -1810,6 +1939,7 @@ export async function start() {
         );
       } else person.motion.weight = 0;
       if (!person.route.length) interact(person, tick.dt, tick.sleeping);
+      if (person.care) tickCare(person, tick.dt);
     }
     // One shared clock per pair, after both walks have advanced.
     for (const person of people)

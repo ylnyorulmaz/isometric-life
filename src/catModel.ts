@@ -9,12 +9,20 @@ export function gingerCat(
   scene: THREE.Scene,
   pet: Pet = tarcin,
   collar = true,
+  // A street cat: duller, ruffled, muddy fur and a notched ear.
+  wild = false,
 ) {
   const dog = pet.breed !== "cat",
     long = pet.breed === "dachshund",
     corgi = pet.breed === "corgi";
-  const [, orange, stripe] = coats[pet.coat];
-  const milk = 0xffefd3,
+  const coat = coats[pet.coat];
+  const dull = (hex: number) =>
+    wild ? new THREE.Color(hex).lerp(new THREE.Color(0x6f6a5e), 0.38).getHex() : hex;
+  const orange = dull(coat[1]),
+    stripe = dull(coat[2]);
+  const mud = 0x6b523c;
+  const pinnas: { pinna: THREE.Group; side: number }[] = [];
+  const milk = wild ? 0xd9cdb5 : 0xffefd3,
     ink = 0x372021;
   const root = group(scene),
     body = group(root),
@@ -50,6 +58,12 @@ export function gingerCat(
       shape(pinna, ear, orange, 0, 0, 0, 0.154, 0.332, 0.149);
       shape(pinna, ear, 0xffaa87, 0, 0.02, 0.072, 0.092, 0.2, 0.082);
       if (corgi) pinna.scale.set(1.5, 1.35, 1.4);
+      // An old scrap left one ear shorter, with a nick at the tip.
+      if (wild && side < 0) {
+        pinna.scale.y = 0.74;
+        ball(pinna, 0x4d3a2e, 0.03, 0.2, 0.02, 0.035, 0.03, 0.06);
+      }
+      pinnas.push({ pinna, side });
     }
     if (pet.coat === "black")
       ball(head, 0xe7bf60, side * 0.137, 0.04, 0.265, 0.065, 0.079, 0.025);
@@ -74,6 +88,7 @@ export function gingerCat(
       const leg = group(body, side * 0.146, 0.36, end * 0.218);
       ball(leg, orange, 0, -0.105, 0, 0.095, 0.18, 0.095);
       ball(leg, milk, 0, -0.28, 0.03, 0.096, 0.077, 0.118);
+      if (wild) ball(leg, mud, 0, -0.3, 0.03, 0.104, 0.07, 0.126);
       legs.push({ leg, end, side });
     }
   }
@@ -111,6 +126,22 @@ export function gingerCat(
     ball(body, 0xffc442, 0, 0.495, 0.454, 0.049, 0.054, 0.041);
   }
 
+  // Ruffled tufts on the back and cheeks, mud on the belly and one cheek.
+  const mouth = ball(head, 0x5a2530, 0, -0.13, 0.29, 0.07, 0.045, 0.03);
+  mouth.visible = false;
+  if (wild) {
+    ball(body, mud, 0, 0.2, 0.06, 0.19, 0.07, 0.3);
+    ball(head, mud, 0.17, -0.09, 0.25, 0.07, 0.05, 0.04);
+    for (let i = 0; i < 5; i++) {
+      const tuft = shape(body, ear, stripe, (i % 2 ? 1 : -1) * 0.05, 0.64, -0.26 + i * 0.12, 0.05, 0.13, 0.05);
+      tuft.rotation.x = -0.5 + 0.2 * (i % 3);
+      tuft.rotation.z = (i % 2 ? -1 : 1) * 0.35;
+    }
+    for (const side of [-1, 1]) {
+      const tuft = shape(head, ear, orange, side * 0.31, -0.07, 0.06, 0.06, 0.13, 0.06);
+      tuft.rotation.z = side * 1.25;
+    }
+  }
   const tail = group(body, 0, 0.38, -0.318);
   let tip = tail;
   for (let i = 0; i < (corgi ? 2 : dog ? 5 : 7); i++) {
@@ -180,6 +211,27 @@ export function gingerCat(
         (1 - sleep) *
         (affection ? 0.95 : 0.52) *
         Math.sin(t * (affection ? 18 : 8));
+    // Playing: a play bow, swiping front paws and a bobbing head.
+    const play = p.play ?? 0,
+      crouch = p.crouch ?? 0,
+      hiss = Math.min(1, p.hiss ?? 0);
+    if (play > 0) {
+      torso.rotation.x += 0.22 * play;
+      head.rotation.x += 0.16 * play * Math.sin(t * 7);
+      for (const { leg, side, end } of legs)
+        if (end > 0)
+          leg.rotation.x -= 0.95 * play * Math.max(0, Math.sin(t * 8 + side));
+      if (dog) tail.rotation.z = (1 - sleep) * 0.95 * Math.sin(t * 20);
+    }
+    // A wary street cat walks low. A hiss arches the back, flattens the ears,
+    // puffs the tail and opens the mouth.
+    body.position.y = -0.07 * crouch * (1 - sit) + 0.06 * hiss;
+    torso.scale.y = 0.27 * (1 + 0.12 * hiss);
+    tail.scale.setScalar(1 + 0.55 * hiss);
+    if (hiss > 0) tail.rotation.x -= 0.9 * hiss;
+    for (const { pinna, side } of pinnas)
+      pinna.rotation.z = -side * (0.28 + 0.75 * hiss);
+    mouth.visible = hiss > 0.3;
     heart.visible = affection > 0;
     if (heart.visible) {
       heart.position.y = 1.24 + (1.6 - affection) * 0.34;
