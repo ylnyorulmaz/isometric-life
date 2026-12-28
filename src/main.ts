@@ -1212,10 +1212,39 @@ export async function start() {
       };
       actions.append(choice);
     }
+    const leave = document.createElement("button");
+    leave.textContent = "Evden çıkar";
+    leave.className = "danger";
+    leave.title = pet.data.name + " evden ayrılır";
+    leave.onclick = async () => {
+      actions.hidden = true;
+      if (
+        await confirmDialog(
+          pet.data.name + " evden çıkarılsın mı?",
+          pet.data.name +
+            " ve bağı kalıcı olarak silinir. Bu işlem geri alınamaz.",
+          "Çıkar",
+        )
+      )
+        removePet(pet);
+    };
+    actions.append(leave);
     showCatNote(
       pet.animal.bond.description + " · " + temperaments[pet.data.temper],
     );
     refreshUi();
+  }
+  // Care in progress or queued for this pet ends on its next tick.
+  function removePet(pet: PetEntry) {
+    const i = pets.findIndex((p) => p === pet);
+    if (i < 0) return;
+    const [entry] = pets.splice(i, 1);
+    tending.delete(pet);
+    entry.view.dispose();
+    if (menuTarget === entry.view.root) menuTarget = undefined;
+    dirty = true;
+    void flush();
+    notice(pet.data.name + " evden ayrıldı.");
   }
   function petNearby(person: Person, now: number) {
     if (person.record.personality.leisure !== "care" || now - lastPet < 30000)
@@ -2015,7 +2044,7 @@ export async function start() {
       await store.clear();
     } catch (error) {
       resetting = false;
-      report("Yeni oyun için kayıt silinemedi", error, friendly.reset);
+      report("Sıfırlama için kayıt silinemedi", error, friendly.reset);
       return;
     }
     location.reload();
