@@ -1,6 +1,7 @@
 import PF from "pathfinding";
 import { N, type Cell, type Rect } from "./catalog.ts";
 import { canCross, type StructureState } from "./structure.ts";
+import { frontCell, wallFacing } from "./wallDecor.ts";
 
 export const gridFor = (lotW: number, lotD: number, layout: Rect[]) => {
   const grid = new PF.Grid(lotW, lotD);
@@ -157,11 +158,20 @@ export { N };
 
 // Rotate both the model front and the fridge hinge. Never reach through a wall.
 export function approachCells(
-  item: Rect & { rot: 0 | 1; data: { model?: string } },
+  item: Rect & { rot: 0 | 1; data: { model?: string; wall?: boolean } },
   from: Cell,
   ctx: PathContext,
 ) {
   const { x, z, w, d, rot } = item;
+  if (item.data.wall) {
+    // Stand back one cell facing the wall, or right under the decoration.
+    const turn = wallFacing([x, z], ctx.structure);
+    if (turn === undefined) return [];
+    const front = frontCell([x, z], turn);
+    return canCross(front, [x, z], ctx.lotW, ctx.lotD, ctx.structure)
+      ? [front, [x, z] as Cell]
+      : [[x, z] as Cell];
+  }
   const edges: Cell[] = [];
   function add(outside: Cell, inside: Cell) {
     if (canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure))

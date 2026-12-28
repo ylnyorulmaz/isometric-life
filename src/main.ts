@@ -49,7 +49,7 @@ import {
 import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
 import { doubleTap, type GroundTap } from "./doubleTap";
-import { frontCell, wallFacing } from "./wallDecor";
+import { wallFacing } from "./wallDecor";
 import { character } from "./actor";
 import { addItem, loadItems, removeItem, type Item, type Cell, type Rect } from "./items";
 import { type Definition } from "./catalog";
@@ -1801,17 +1801,9 @@ export async function start() {
       if (mine) notice(item.data.name);
       return false;
     }
-    const hang = item.data.wall ? hangTurn([item.x, item.z]) : undefined;
     const edges = planned
       ? [planned.at(-1)!]
-      : hang !== undefined
-        ? // Stand back one cell, facing the wall, or right under it.
-          [frontCell([item.x, item.z], hang), [item.x, item.z] as Cell]
-        : approachCells(
-            item,
-            person.route[0] || person.record.cell,
-            pathCtx(),
-          );
+      : approachCells(item, person.route[0] || person.record.cell, pathCtx());
     if (
       !edges.some(
         (p) =>

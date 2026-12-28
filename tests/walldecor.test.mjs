@@ -10,6 +10,7 @@ import { builders } from "../src/models.ts";
 import { character } from "../src/actor.ts";
 import { pose } from "../src/poses.ts";
 import { edgeKey } from "../src/edges.ts";
+import { approachCells } from "../src/navigation.ts";
 
 const catalog = readdirSync("items")
   .filter((f) => f.endsWith(".json"))
@@ -91,4 +92,43 @@ test("the look pose tips the head up with the hands behind", () => {
   // Facing the picture: the body turns to the north wall.
   const facing = rig.actor.rotation.y + rig.body.rotation.y;
   assert.ok(Math.abs(Math.cos(facing) + 1) < 1e-6);
+});
+
+test("viewing spots stay on the decoration's side of the wall", () => {
+  const ctx = (edges) => ({
+    lotW: 10,
+    lotD: 10,
+    structure: { edges: new Set(edges), openings: [] },
+  });
+  const item = { x: 3, z: 2, w: 1, d: 1, rot: 0, data: { wall: true } };
+  // Wall to the north only: stand south of it, or under it.
+  assert.deepEqual(
+    [...approachCells(item, [0, 0], ctx([edgeKey("h", 3, 1)]))].map(String),
+    ["3,3", "3,2"],
+  );
+  // Walls north and south: the south cell is another room.
+  assert.deepEqual(
+    [
+      ...approachCells(
+        item,
+        [0, 0],
+        ctx([edgeKey("h", 3, 1), edgeKey("h", 3, 2)]),
+      ),
+    ].map(String),
+    ["3,2"],
+  );
+  assert.equal(approachCells(item, [0, 0], ctx([])).length, 0, "no wall");
+});
+
+test("a Sude on its own looks at a painting from the front too", async () => {
+  const { approachCells: near } = await import("../src/navigation.ts");
+  const home = newParcel("rooms", catalog);
+  const p = home.instances.find((i) => i.defId === "painting");
+  const turn = wallFacing([p.x, p.z], home.structure);
+  const spots = near(
+    { x: p.x, z: p.z, w: 1, d: 1, rot: 0, data: { wall: true } },
+    [p.x + 3, p.z + 3],
+    { lotW: home.lotW, lotD: home.lotD, structure: home.structure },
+  );
+  assert.equal(String(spots[0]), String(frontCell([p.x, p.z], turn)));
 });
