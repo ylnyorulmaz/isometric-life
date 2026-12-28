@@ -85,44 +85,14 @@ test("saved activities drop damaged entries", () => {
   assert.deepEqual(readActivities("x"), []);
   assert.deepEqual(
     readActivities([
-      {
-        who: 1,
-        doing: { type: "item", uid: "a", index: 0, remaining: -1, elapsed: 0 },
-      },
-      {
-        who: 2,
-        doing: { type: "social", with: 3, kind: "dance", remaining: 1 },
-      },
-      {
-        who: 4,
-        queued: true,
-        plan: [
-          { type: "walk", label: "Yürü", goal: [99, 0] },
-          { type: "need", label: "Ye", need: "hunger" },
-        ],
-      },
-      {
-        who: 5,
-        doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 500 },
-        queued: true,
-        plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }],
-      },
+      { who: 1, doing: { type: "item", uid: "a", index: 0, remaining: -1, elapsed: 0 } },
+      { who: 2, doing: { type: "social", with: 3, kind: "dance", remaining: 1 } },
+      { who: 4, queued: true, plan: [{ type: "walk", label: "Yürü", goal: [99, 0] }, { type: "need", label: "Ye", need: "hunger" }] },
+      { who: 5, doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 500 }, queued: true, plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }] },
     ]),
     [
-      {
-        who: 4,
-        doing: undefined,
-        queued: false,
-        plan: [
-          { type: "need", label: "Ye", need: "hunger", animation: undefined },
-        ],
-      },
-      {
-        who: 5,
-        doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 60 },
-        queued: true,
-        plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }],
-      },
+      { who: 4, doing: undefined, queued: false, plan: [{ type: "need", label: "Ye", need: "hunger", animation: undefined }] },
+      { who: 5, doing: { type: "pet", pet: "Tarçın", kind: "play", elapsed: 60 }, queued: true, plan: [{ type: "pet", label: "Oyna", pet: "Tarçın", kind: "play" }] },
     ],
   );
 });
