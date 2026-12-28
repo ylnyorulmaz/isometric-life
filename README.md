@@ -6,6 +6,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Relationships | Menü → Sosyalleş → Ortak anılar. Each resident remembers the last six encounters per partner across moves. Talking can ease tension after an argument. |
 | Live Journal | J, Günlük on tablets or Menü → Günlük. The game pauses while you write. |
 | Touch controls | Tap to walk, drag to pan, pinch to zoom. In wall mode, drag with one finger to draw and two to move the camera. Duvar sil erases walls. |
 | Neighborhood preview | M or Menü → Mahalle haritası. Select a plot to inspect it. Escape or M returns home. |

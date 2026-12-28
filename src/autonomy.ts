@@ -1,3 +1,4 @@
+import { affinity } from "./relationships.ts";
 // Idle residents pick their own activities. Knows nothing about the DOM or
 // Three.js. main.ts supplies the household and carries out the choice.
 import { decide, urgency, type History, type Option } from "./ai.ts";
@@ -121,6 +122,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
           target: { other, kind },
           key: "social:" + kind,
           action: { ...base, ...socialGains(kind, person.record) },
+          affinity: affinity(person.record, other.record),
           partnerBenefit: urgency(
             { ...base, ...socialGains(kind, other.record) },
             other.record.needs,

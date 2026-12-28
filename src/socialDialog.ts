@@ -1,3 +1,5 @@
+import { feelings, stage, refusesHug, memoryLabels } from "./relationships.ts";
+import { formatClock } from "./time.ts";
 import { socialGains, socials, type Social } from "./social.ts";
 import { meters, type Need } from "./needs.ts";
 import type { CharacterRecord } from "./state.ts";
@@ -51,7 +53,63 @@ export function socialDialog<T extends { record: CharacterRecord }>(
     partner.selectedIndex = initial ? others.indexOf(initial) : 0;
     const selected = () => others[partner.selectedIndex];
     error.textContent = "";
-    partner.onchange = () => (error.textContent = "");
+    function refresh() {
+      const a = person.record,
+        b = selected().record;
+      const panel = dialog.querySelector<HTMLElement>("#connections")!;
+      panel.replaceChildren();
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const t = feelings(from, to);
+        const row = document.createElement("div"),
+          title = document.createElement("strong"),
+          stats = document.createElement("small");
+        title.textContent = from.name + " → " + to.name + " · " + stage(t);
+        stats.textContent =
+          "Yakınlık " +
+          t.closeness +
+          "   Güven " +
+          t.trust +
+          "   Gerginlik " +
+          t.tension;
+        row.append(title, stats);
+        panel.append(row);
+      }
+      const memories = feelings(a, b).memories;
+      if (memories.length) {
+        const details = document.createElement("details"),
+          summary = document.createElement("summary");
+        summary.textContent = "Ortak anılar · " + memories.length;
+        details.append(summary);
+        for (const m of [...memories].reverse()) {
+          const row = document.createElement("div"),
+            when = formatClock(m.minute);
+          row.textContent =
+            when.day +
+            ". gün " +
+            when.time +
+            " · " +
+            m.place +
+            " · " +
+            memoryLabels[m.kind] +
+            " (" +
+            (m.initiated ? a : b).name +
+            ")";
+          details.append(row);
+        }
+        panel.append(details);
+      }
+      const hug = choices.querySelector<HTMLButtonElement>(
+        '[data-social="hug"]',
+      )!;
+      hug.disabled = refusesHug(b, a);
+      error.textContent = hug.disabled
+        ? b.name + " şu an sarılmak istemiyor. Önce konuşmayı dene."
+        : "";
+    }
+    partner.onchange = refresh;
     switchTo.onclick = () => {
       dialog.close();
       select(selected());
@@ -76,6 +134,7 @@ export function socialDialog<T extends { record: CharacterRecord }>(
       };
       choices.append(button);
     }
+    refresh();
     dialog.showModal();
   };
 }

@@ -9,12 +9,14 @@ const catalog = readdirSync("items")
   .sort()
   .map((f) => JSON.parse(readFileSync("items/" + f, "utf8")));
 const adapters = {
+  confirm: "export const confirmDialog=async()=>true",
+  log: "export const friendly={},report=noop,log=noop",
   journalView:
     "export const journalView=()=>({open:false,saved:noop,revision:0})",
   neighborhood: "export const neighborhood=()=>({open:false})",
   birds: "export const gardenBirds=()=>noop",
   store:
-    "export const openStore=async()=>({persistent:false,load:async()=>fixture,save:noop,neighborhood:async()=>hood,saveNeighborhood:noop,travel:noop})",
+    "export const openStore=async()=>storage??({persistent:false,load:async()=>fixture,save:noop,neighborhood:async()=>hood,saveNeighborhood:noop,travel:noop})",
   render: `import {Scene,OrthographicCamera} from "three";
     export const createView=()=>({scene:new Scene(),camera:new OrthographicCamera(),
       renderer:{domElement:element()},target:{position:{set:noop}},hover:{},marker:{}})`,
@@ -66,7 +68,13 @@ const result = await build({
 });
 const game = new Script(result.outputFiles[0].text);
 // world: null loads a house that was never visited; hood is the saved street.
-export async function household(seed = 1, world = {}, characters = [], hood) {
+export async function household(
+  seed = 1,
+  world = {},
+  characters = [],
+  hood,
+  storage,
+) {
   const noop = () => {};
   const element = () => ({
     addEventListener: noop,
@@ -109,6 +117,7 @@ export async function household(seed = 1, world = {}, characters = [], hood) {
       characters,
     },
     hood,
+    storage,
   });
   game.runInContext(context);
   return context.module.exports.start();
