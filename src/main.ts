@@ -1,6 +1,12 @@
 import { readJournal, recordMoment } from "./journal";
 import { journalView } from "./journalView";
 import { neighborhood } from "./neighborhood";
+import {
+  buildHouse,
+  moveResident,
+  readNeighborhood,
+  travel as moveHouse,
+} from "./neighborhoodState";
 import { gardenBirds } from "./birds";
 import { surround, extendHome, inside } from "./garden";
 import { actionQueue, readyOrders, LIMIT, type Outcome } from "./actionQueue";
@@ -174,6 +180,10 @@ declare const HEADLESS: boolean;
 export async function start() {
   const store = await openStore();
   const saved = upgradeSave(await store.load());
+  let map = readNeighborhood(await store.neighborhood());
+  const plot = map.plots[map.active];
+  // A house opened in the neighborhood starts without pets or a companion.
+  const fresh = !saved.world && plot.fresh === true;
   const warning = document.querySelector<HTMLElement>("#save-warning")!;
   if (!store.persistent)
     warning.textContent =
@@ -195,7 +205,7 @@ export async function start() {
   // A new game starts in the house with rooms. Saves keep their own house.
   const worldState = saved.world
     ? sanitizeWorld(saved.world, CATALOG)
-    : newParcel("rooms", CATALOG);
+    : newParcel(plot.parcel ?? "rooms", CATALOG);
   const book = readJournal(saved.world?.journal);
   const log = (text: string) => recordMoment(book, clock, text);
   if (!saved.world) log("Evde ilk sabah. Yeni bir hikâye başlıyor.");
@@ -211,7 +221,7 @@ export async function start() {
           createdAt: Date.now(),
         },
       ];
-  const petRecords = readPets(saved.world);
+  const petRecords = fresh ? [] : readPets(saved.world);
   surround(worldState, CATALOG, records, petRecords);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
@@ -889,7 +899,7 @@ export async function start() {
   }
   const extra = companion(
     people.map((p) => p.record),
-    saved.world?.companionSeeded === true,
+    saved.world?.companionSeeded === true || fresh,
     grid,
     pathCtx(),
     pets[0]?.data.cell,
@@ -1216,10 +1226,47 @@ export async function start() {
       };
       actions.append(choice);
     }
+    const leave = document.createElement("button");
+    leave.textContent = "Evden çıkar";
+    leave.className = "danger";
+    leave.title = pet.data.name + " evden ayrılır";
+    leave.onclick = async () => {
+      actions.hidden = true;
+      if (
+        await confirmDialog(
+          pet.data.name + " evden çıkarılsın mı?",
+          pet.data.name +
+            " ve bağı kalıcı olarak silinir. Bu işlem geri alınamaz.",
+          "Çıkar",
+        )
+      )
+        removePet(pet);
+    };
+    actions.append(leave);
     showCatNote(
       pet.animal.bond.description + " · " + temperaments[pet.data.temper],
     );
     refreshUi();
+  }
+  // End care in progress and drop orders for this pet before it is saved,
+  // so a reload cannot point them at another pet with the same name.
+  function removePet(pet: PetEntry) {
+    const i = pets.findIndex((p) => p === pet);
+    if (i < 0) return;
+    for (const person of people) {
+      if (person.care?.pet === pet) endCare(person, false);
+      for (let j = person.queue.list.length - 1; j >= 0; j--) {
+        const c = person.queue.list[j].command;
+        if (c.type === "pet" && c.pet === pet) person.queue.remove(j);
+      }
+    }
+    const [entry] = pets.splice(i, 1);
+    tending.delete(pet);
+    entry.view.dispose();
+    if (menuTarget === entry.view.root) menuTarget = undefined;
+    dirty = true;
+    void flush();
+    notice(pet.data.name + " evden ayrıldı.");
   }
   function petNearby(person: Person, now: number) {
     if (person.record.personality.leisure !== "care" || now - lastPet < 30000)
@@ -2033,6 +2080,12 @@ export async function start() {
   function removeSelected() {
     const person = selected;
     if (!person || people.length <= 1) return;
+    detach(person);
+    void flush();
+    notice(person.record.name + " silindi.");
+  }
+  // Takes a resident out of this house, with their orders and others' plans.
+  function detach(person: Person) {
     clearPending(person);
     person.queue.clear();
     for (const other of people) {
@@ -2049,8 +2102,98 @@ export async function start() {
     selected = undefined;
     select(people[0]);
     if (roster && !roster.hidden) showRoster(true);
+  }
+  // Without lasting storage a reload would lose both houses, so the street
+  // stays closed until saving works.
+  function canTravel() {
+    if (store.persistent) return true;
+    notice("Kayıt kapalıyken başka eve geçilemez.");
+    return false;
+  }
+  // Going to another house saves this one and reloads into the other.
+  async function leaveFor(
+    hood: typeof map,
+    target: number,
+    current: CharacterRecord[],
+  ) {
+    clearTimeout(saveTimer);
+    resetting = true;
+    const trip = moveHouse(
+      hood,
+      { world: world(), characters: current },
+      target,
+    );
+    try {
+      await store.travel(trip.neighborhood, trip.save);
+    } catch (error) {
+      resetting = false;
+      report("Eve gidilemedi", error, friendly.save);
+      return;
+    }
+    location.reload();
+  }
+  async function goTo(i: number) {
+    if (i === map.active || !map.plots[i]?.characters.length) return;
+    if (!canTravel()) return;
+    await leaveFor(
+      map,
+      i,
+      people.map((p) => p.record),
+    );
+  }
+  async function moveSelected(i: number) {
+    const person = selected;
+    if (!person || i === map.active || !map.plots[i]) return;
+    const name = person.record.name,
+      place = map.plots[i].name;
+    if (map.plots[i].characters.length >= MAX_CHARACTERS)
+      return notice(place + " dolu, en fazla " + MAX_CHARACTERS + " kişi yaşar.");
+    if (!canTravel()) return;
+    const last = people.length <= 1;
+    if (
+      !(await confirmDialog(
+        name + " " + place + " evine taşınsın mı?",
+        last
+          ? name +
+              " bu evin son sakini. Onunla birlikte sen de " +
+              place +
+              " evine geçersin; bu ev boş kalır."
+          : name + " bu evden ayrılır ve orada yaşamaya başlar.",
+        "Taşın",
+      ))
+    )
+      return;
+    const record = { ...person.record, cell: [0, 0] as Cell };
+    if (last) return leaveFor(moveResident(map, record, i), i, []);
+    map = moveResident(map, record, i);
+    detach(person);
+    try {
+      await store.saveNeighborhood(map);
+    } catch (error) {
+      report("Taşınma kaydedilemedi", error, friendly.save);
+    }
     void flush();
-    notice(person.record.name + " silindi.");
+    notice(name + " " + place + " evine taşındı.");
+  }
+  function buildOn(i: number, parcel: string, label: string) {
+    if (map.plots[i]?.parcel || map.plots[i]?.world) return;
+    if (!canTravel()) return;
+    creator.open((name, look, personality) => {
+      const record: CharacterRecord = {
+        name: sanitizeName(name, "Sakin"),
+        look: normalizeLook(look),
+        personality,
+        needs: initialNeeds(),
+        cell: [0, 0],
+        createdAt: Date.now(),
+      };
+      const built = buildHouse(map, i, parcel, label + " · No. " + (i + 1));
+      void leaveFor(
+        moveResident(built, record, i),
+        i,
+        people.map((p) => p.record),
+      );
+    }, label + " · İlk sakin");
   }
   async function newGame() {
     resetting = true;
@@ -2059,7 +2202,7 @@ export async function start() {
       await store.clear();
     } catch (error) {
       resetting = false;
-      report("Yeni oyun için kayıt silinemedi", error, friendly.reset);
+      report("Sıfırlama için kayıt silinemedi", error, friendly.reset);
       return;
     }
     location.reload();
@@ -2139,6 +2282,14 @@ export async function start() {
     worldState,
     () => building || loadingEdit || adoption.active || socialPanel.open,
     () => menu.close(),
+    {
+      map: () => map,
+      here: () => people.map((p) => p.record),
+      selectedName: () => selected?.record.name,
+      goTo: (i) => void goTo(i),
+      move: (i) => void moveSelected(i),
+      build: buildOn,
+    },
   );
   const fly = gardenBirds(
     scene,
@@ -2476,6 +2627,8 @@ export async function start() {
       stop,
       setBuilding,
       removeSelected,
+      removePet,
+      moveSelected,
       createPerson,
       // What a reload would read back, as plain data.
       snapshot: () =>

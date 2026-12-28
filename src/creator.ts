@@ -89,6 +89,8 @@ export function openCreator(options: {
   const title = document.querySelector<HTMLElement>("#creator-title")!;
   const save = document.querySelector<HTMLButtonElement>("#creator-save")!;
   let onEdit: ((p: Personality) => void) | undefined;
+  // A one-off save, e.g. the first resident of a new house.
+  let onCreate: typeof options.save | undefined;
   let look = initialLook();
   let preview: Preview | undefined;
   try {
@@ -177,7 +179,7 @@ export function openCreator(options: {
     if (!p) return;
     dialog.close();
     if (onEdit) onEdit(p);
-    else options.save(input.value, look, p);
+    else (onCreate ?? options.save)(input.value, look, p);
   };
   cancel.onclick = () => dialog.close();
 
@@ -190,9 +192,10 @@ export function openCreator(options: {
       dialog.showModal();
       dialog.scrollTop = 0;
     },
-    open() {
+    open(create?: typeof options.save, heading = "Yeni karakter") {
       onEdit = undefined;
-      title.textContent = "Yeni karakter";
+      onCreate = create;
+      title.textContent = heading;
       save.textContent = "Kaydet ve ekle";
       editor.begin();
       look = initialLook();
