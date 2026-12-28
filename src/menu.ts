@@ -86,7 +86,7 @@ export function openMenu(actions: MenuActions) {
     show(false);
     ask(
       "Yeni oyun başlatılsın mı?",
-      "Tüm karakterler, evcil hayvanlar, ihtiyaçlar ve mobilya düzeni silinir. Bu işlem geri alınamaz.",
+      "Tüm karakterler, evcil hayvanlar, ihtiyaçlar, günlük sayfaları ve mobilya düzeni silinir. Bu işlem geri alınamaz.",
       "Sıfırla",
       actions.reset,
     );

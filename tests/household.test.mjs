@@ -265,5 +265,13 @@ test("competing social requests finish before autonomy and clean up both partici
     assert.equal(p.pair, undefined);
     assert.equal(p.recent[0].key, "social:joke");
     assert.equal(p.recent[1].key, "social:talk");
+    assert.equal(
+      h.book.events.filter((e) => e.text.endsWith("sohbet etti.")).length,
+      1,
+    );
+    assert.equal(
+      h.book.events.filter((e) => e.text.endsWith("şakalaştı.")).length,
+      1,
+    );
   }
 });

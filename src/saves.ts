@@ -4,7 +4,13 @@ import type { Save } from "./store.ts";
 
 // Step n turns a version n save into version n + 1. Saves made before
 // versioning count as 0 and already load through the field checks.
-const steps: ((save: Save) => Save)[] = [(save) => save];
+const steps: ((save: Save) => Save)[] = [
+  (save) => save,
+  (save) => {
+    if (save.world) save.world.journal ??= { pages: {}, events: [] };
+    return save;
+  },
+];
 export const SAVE_VERSION = steps.length;
 
 // An older copy of the game must not overwrite a save it cannot read.

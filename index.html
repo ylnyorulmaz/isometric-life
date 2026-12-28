@@ -2,7 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>SUDE • Ev simülasyonu</title>
     <style>
       * {
@@ -789,9 +789,95 @@
       #neighborhood output {display:block;font-weight:700;margin-top:16px}
       #neighborhood p {margin:6px 0 0;font-size:13px}
     </style>
+    <style>
+      #journal{width:min(840px,94vw);max-width:94vw;padding:0;background:#fffbef;max-height:min(90dvh,var(--journal-height,90dvh));overscroll-behavior:contain}
+      #journal header,#journal footer,#journal .dates{display:flex;align-items:center;gap:8px;padding:12px 20px}
+      #journal header{background:#214d41;color:#fff9e9}
+      #journal h2,#journal h3{font:bold 25px Georgia;margin:0;flex:1}
+      #journal h3{font-size:18px;text-align:center}
+      #journal button,#open-journal{position:static;min-width:44px;min-height:44px;justify-content:center;box-shadow:none;padding:8px 12px;border-radius:13px}
+      #journal header button{background:#ffffff22;color:white;font-size:22px}
+      #journal .dates button{background:#edeada;color:#214d41}
+      #journal button:disabled{opacity:.42;cursor:default}
+      #journal .pages{display:grid;grid-template-columns:1.35fr 1fr;border-block:1px solid #decfb5}
+      #journal section{min-width:0;padding:18px 22px}
+      #journal label,#journal h4{display:block;font:bold 18px Georgia;color:#99522f;margin:0 0 12px}
+      #journal section+section{background:#f4efdf;border-left:1px solid #decfb5}
+      #journal textarea{width:100%;display:block;border:0;resize:none;background:repeating-linear-gradient(transparent 0 29px,#ddd5bf 29px 30px);font:18px/30px Georgia;color:#233e35;padding:0 4px;border-radius:0}
+      #journal textarea,#journal ol{height:clamp(150px,40dvh,360px);overflow:auto;overflow-wrap:anywhere}
+      #journal ol{list-style:none;padding:0;margin:0;font-size:14px;line-height:1.45}
+      #journal li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ded5bf}
+      #journal time{flex:none;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;color:#8a492c}
+      #journal footer{justify-content:space-between;font-size:13px}
+      #build #wall-erase[aria-pressed=true]{background:#993d28;color:white}
+      #journal-close{background:#fffaf0;color:#214d41}
+      #open-journal{display:none}
+      body.editing #open-journal{display:none}
+      @media(max-width:680px),(max-height:520px){
+        #journal .pages{display:block}
+        #journal header,#journal footer,#journal .dates,#journal section{padding:9px 12px}
+        #journal h3{font-size:15px}
+        #journal .dates{gap:4px;flex-wrap:wrap}
+        #journal ol{height:auto;max-height:200px}
+        #journal textarea{height:clamp(120px,30dvh,270px)}
+      }
+      body>canvas{position:fixed;inset:0;width:100%;height:100%}
+      @media(min-width:580px) and (max-width:740px) and (min-height:580px){
+        #view-tools button,#menu-button,#decorate-toggle,nav button,#speed button,#needs button,#menu button,#actions button,#cancel,#plan button,#build button,.dialog-actions button{min-height:44px;min-width:44px}
+        #needs{top:164px}
+        #build{max-height:46dvh}
+      }
+      body>canvas,button,summary{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+      button,summary{touch-action:manipulation}
+      #build-context,#build-tools,#steps,#menu{overscroll-behavior:contain}
+      @media(min-width:741px) and (min-height:520px){
+        :root{--safe:max(14px,env(safe-area-inset-bottom))}
+        #menu-button,body:not(.editing) #view-tools,body:not(.editing) nav,#decorate-toggle,#open-journal{bottom:var(--safe)}
+        #open-journal{display:flex;position:fixed;right:148px;background:#fffaf0;color:#214d41;border:1px solid #214d4122}
+        #menu-button{left:max(12px,env(safe-area-inset-left))}
+        #decorate-toggle{right:max(12px,env(safe-area-inset-right))}
+        #view-tools button,#menu-button,#decorate-toggle,nav button,#speed button,#needs button,#menu button,#actions button,#cancel,#plan button,#build button,.dialog-actions button{min-width:44px;min-height:44px}
+        #menu-button,nav button{width:46px;height:46px}
+        #needs summary{min-height:44px;display:list-item;line-height:32px}
+        #needs,aside{top:max(12px,env(safe-area-inset-top))}
+        aside{left:12px;padding:12px 14px;max-width:calc(100vw - 365px)}
+        #hint,#status{overflow-wrap:anywhere}
+        #view-tools button{padding:8px 10px}
+        body:not(.editing) #view-tools{left:68px}
+        #task{bottom:calc(var(--safe) + 56px)}
+        #menu{bottom:calc(var(--safe) + 56px);max-height:calc(100dvh - 100px)}
+        #build{width:min(920px,calc(100vw - 24px));bottom:calc(var(--safe) + 54px);max-height:48dvh}
+        #build-tools{display:grid;grid-template-columns:repeat(6,1fr)}
+        #build-tools button{justify-content:center}
+        #build-context:has([data-pane="lot"]:not([hidden])){flex-direction:column}
+        #build-context [data-pane]{min-width:0}
+        #build-status{display:none}
+        #build button{font-size:14px;padding-inline:12px}
+        #build-actions{overflow:auto}
+        #build-context button{scroll-snap-align:start}
+        #build-catalog{scroll-snap-type:x proximity}
+        #creator input,#pet-creator input,dialog select{font-size:16px}
+      }
+      @media(min-width:741px) and (max-width:879px) and (min-height:520px){
+        #walls::before{content:""}
+        #open-journal{right:134px}
+        #decorate-toggle{padding:0 10px}
+        #view-tools button{padding-inline:9px}
+      }
+    </style>
   </head>
   <body>
     <div id="save-warning" role="alert"></div>
+    <button type="button" id="open-journal" title="Günlük (J)">Günlük</button>
+    <dialog id="journal" aria-labelledby="journal-title">
+      <header><h2 id="journal-title">Ev günlüğü</h2><button id="journal-close" aria-label="Günlüğü kapat">×</button></header>
+      <div class="dates"><button id="older" aria-label="Önceki gün">←</button><h3></h3><button id="newer" aria-label="Sonraki gün">→</button></div>
+      <div class="pages">
+        <section><label for="entry">Benim sayfam</label><textarea id="entry" placeholder="Bugünden ne kalsın?" spellcheck="true"></textarea></section>
+        <section><h4>Evde olanlar</h4><ol></ol></section>
+      </div>
+      <footer><output aria-live="polite"></output><button id="today">Bugün</button></footer>
+    </dialog>
     <aside>
       <svg viewBox="0 0 32 32">
         <path
@@ -828,6 +914,7 @@
     </button>
     <div id="menu" hidden>
       <b>Menü</b>
+      <button id="journal-menu">Günlük · J</button>
       <button id="show-map">Mahalle haritası · M</button>
       <button id="birds">Kuş sesleri · Açık</button>
       <button id="evening">Akşam rutini · Yemek, yıkan, uyu</button>
@@ -966,6 +1053,7 @@
         </div>
       </div>
       <div id="build-actions">
+        <button type="button" id="wall-erase" aria-pressed="false" hidden>Duvar sil</button>
         <button type="button" id="build-undo">Geri al</button>
         <button type="button" id="build-redo" title="Ctrl+Y">Yinele</button>
         <button type="button" id="build-rotate">Döndür ↻</button>

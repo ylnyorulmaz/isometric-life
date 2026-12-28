@@ -53,7 +53,8 @@ export function controls(
       Math.min(6 * reach * unit, h * 0.3 + 5 * reach * scale * (zoom - 1)),
     );
     // Projected floor is a diamond. Clamp both axes together at the corners.
-    const radius = Math.abs(ox) / (11 * unit) + Math.abs(oy) / (6.4 * unit);
+    const radius =
+      Math.abs(ox) / (11 * reach * unit) + Math.abs(oy) / (6.4 * reach * unit);
     if (radius > 1) {
       ox /= radius;
       oy /= radius;
@@ -72,16 +73,31 @@ export function controls(
   function resize() {
     const w = innerWidth,
       h = innerHeight;
-    const bottom = editing ? (h < 520 ? 65 : 225) : w <= 740 ? 116 : 78;
-    const top = editing
-      ? 16
-      : w <= 740 && h >= 580
-        ? h < 700
-          ? 173
-          : 288
-        : h < 520
+    const tablet = w >= 741 && h >= 520;
+    const bottom = tablet
+      ? editing
+        ? Math.min(h * 0.48 + 74, 330)
+        : 90
+      : editing
+        ? h < 520
           ? 65
-          : 108;
+          : 225
+        : w <= 740
+          ? 116
+          : 78;
+    const top = tablet
+      ? editing
+        ? 14
+        : 158
+      : editing
+        ? 16
+        : w <= 740 && h >= 580
+          ? h < 700
+            ? 173
+            : 288
+          : h < 520
+            ? 65
+            : 108;
     midY = (h + top - bottom) / 2;
     const next = Math.min(
       Math.max(100, w - (editing && h < 520 ? 258 : 0)) /
@@ -92,7 +108,7 @@ export function controls(
     oy *= next / scale;
     scale = next;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h);
+    renderer.setSize(w, h, false);
     update();
   }
   // Reproject around the mouse or the moving midpoint of two fingers.
@@ -168,7 +184,7 @@ export function controls(
       : { mid: a, span: 1 };
   }
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || pointers.size >= 2 || drawingWall()) return;
+    if (e.button !== 0 || pointers.size >= 2) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, point(e));
     origin = point(e);
@@ -177,7 +193,15 @@ export function controls(
   };
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;
-    if (!dragged && dist(point(e), origin) < 6) return;
+    if (drawingWall() && pointers.size === 1 && !dragged) {
+      pointers.set(e.pointerId, point(e));
+      return;
+    }
+    if (
+      !dragged &&
+      dist(point(e), origin) < (e.pointerType === "touch" ? 10 : 6)
+    )
+      return;
     if (following && pointers.size === 1) {
       const projected = new THREE.Vector3(lotCx, 1.65, lotCz).project(camera);
       const deltaX = (projected.x * innerWidth) / 2,
@@ -194,7 +218,12 @@ export function controls(
   });
   canvas.onpointerup = (e) => {
     if (!pointers.delete(e.pointerId)) return;
-    if (!dragged && dist(point(e), origin) < 6) tap(e);
+    if (
+      !drawingWall() &&
+      !dragged &&
+      dist(point(e), origin) < (e.pointerType === "touch" ? 10 : 6)
+    )
+      tap(e);
   };
   canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
     pointers.delete(e.pointerId);
