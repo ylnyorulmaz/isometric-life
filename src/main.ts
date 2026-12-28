@@ -1518,7 +1518,39 @@ export async function start() {
     notice("İptal edildi.");
   }
   cancel.onclick = () => stop();
+  // One button per Sude: select it and center the camera on it.
+  const focusMenu = document.querySelector<HTMLButtonElement>("#focus-menu");
+  const roster = document.querySelector<HTMLElement>("#roster");
+  function showRoster(open: boolean) {
+    if (!focusMenu || !roster) return;
+    roster.hidden = !open || building;
+    focusMenu.setAttribute("aria-expanded", String(!roster.hidden));
+    if (roster.hidden) return;
+    roster.replaceChildren(
+      ...people.map((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = p.record.name;
+        btn.title = p.record.name + " · kamerayı odakla";
+        btn.toggleAttribute("aria-current", p === selected);
+        btn.onclick = () => {
+          select(p);
+          const { x, z } = p.rig.actor.position;
+          cam.focus(x, z);
+          showRoster(false);
+          dirty = true;
+        };
+        return btn;
+      }),
+    );
+  }
+  if (focusMenu) focusMenu.onclick = () => showRoster(!!roster?.hidden);
+  renderer.domElement.addEventListener("pointerdown", () => showRoster(false));
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && roster && !roster.hidden) {
+      showRoster(false);
+      return;
+    }
     if (
       e.key === "Escape" &&
       !cancel.hidden &&

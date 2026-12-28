@@ -251,6 +251,13 @@ export function controls(
       if (active) follow(false);
       resize();
     },
+    // Center once on a spot. Follow mode keeps doing this every frame.
+    focus(x: number, z: number) {
+      if (editing) return;
+      ox = oy = 0;
+      center.set(x, 1.65, z);
+      update();
+    },
     track(x: number, z: number) {
       if (following && (x !== center.x || z !== center.z)) {
         center.set(x, 1.65, z);

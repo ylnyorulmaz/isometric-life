@@ -65,6 +65,22 @@ def run_tap(page):
         return
     raise AssertionError('no walkable spot to tap')
 
+def focus(page):
+    # Odak lists every Sude; a tap focuses the camera and closes the list.
+    roster=page.locator('#roster button')
+    page.tap('#focus-menu')
+    expect(page.locator('#roster')).to_be_visible()
+    assert roster.count()>=1
+    name=roster.first.inner_text()
+    roster.first.tap()
+    expect(page.locator('#roster')).to_be_hidden()
+    expect(page.locator('#focus-menu')).to_have_attribute('aria-expanded','false')
+    expect(page.locator('#who')).to_have_text(name)
+    page.tap('#follow')
+    expect(page.locator('#follow')).to_have_attribute('aria-pressed','true')
+    page.tap('#follow')
+    print('Sude focus passed')
+
 def check(p):
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--enable-unsafe-swiftshader'])
     page=browser.new_page(has_touch=True,is_mobile=True,viewport=dict(width=768,height=1024))
@@ -102,6 +118,7 @@ def check(p):
     expect(page.locator('#journal')).to_be_visible()
     page.tap('#journal-close')
     run_tap(page)
+    focus(page)
     assert not errors,errors
     browser.close()
     print('Journal and touch checks passed')
