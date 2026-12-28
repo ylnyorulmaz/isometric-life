@@ -4,6 +4,7 @@ import {
   advance,
   daylight,
   formatClock,
+  formatMinutes,
   isNight,
   MINUTES_PER_DAY,
   sanitizeClock,
@@ -82,4 +83,9 @@ test("damaged saved time falls back to a sane start", () => {
   assert.equal(sanitizeSpeed(2), 2);
   assert.equal(sanitizeSpeed(7), 1);
   assert.equal(sanitizeSpeed(undefined), 1);
+});
+test("durations read as hours and minutes", () => {
+  assert.equal(formatMinutes(180), "3 sa");
+  assert.equal(formatMinutes(130.2), "2 sa 11 dk");
+  assert.equal(formatMinutes(0), "1 dk");
 });

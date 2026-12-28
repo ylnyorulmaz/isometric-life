@@ -1,0 +1,178 @@
+// Idle residents pick their own activities. Knows nothing about the DOM or
+// Three.js. main.ts supplies the household and carries out the choice.
+import { decide, urgency, type History, type Option } from "./ai.ts";
+import type { Action, Cell, Rect } from "./catalog.ts";
+import {
+  approachCells,
+  pathTo,
+  type gridFor,
+  type PathContext,
+} from "./navigation.ts";
+import {
+  meetingPath,
+  preferredSocial,
+  socialGains,
+  socials,
+  type Social,
+} from "./social.ts";
+import type { CharacterRecord } from "./state.ts";
+import { isNight } from "./time.ts";
+
+type Resident = {
+  record: CharacterRecord;
+  route: Cell[];
+  pending?: unknown;
+  pair?: unknown;
+  hold: number;
+  recent: History;
+  queue: { list: readonly unknown[] };
+};
+type Furniture = Rect & {
+  rot: 0 | 1;
+  data: { id: string; model?: string; interactions: Action[] };
+};
+type Home<P, I> = {
+  people: P[];
+  items: I[];
+  grid: () => ReturnType<typeof gridFor>;
+  ctx: () => PathContext;
+  clock: () => number;
+  // The player has this resident's action picker open.
+  choosing: (person: P) => boolean;
+  taken: (item: I) => boolean;
+  useItem: (person: P, item: I, index: number, path: Cell[]) => boolean;
+  socialize: (a: P, b: P, kind: Social, path: Cell[]) => boolean;
+  // Nothing was worth doing.
+  idle: (person: P, now: number) => void;
+};
+
+// Game milliseconds between two decisions in the household.
+export const THINK_EVERY = 1500;
+
+export function autonomy<P extends Resident, I extends Furniture>(
+  home: Home<P, I>,
+) {
+  const { people, items, grid, ctx } = home;
+  let cursor = 0,
+    thoughtAt = 0;
+
+  // Tiles others stand on or walk to are closed while planning.
+  function reservedFor(person: P) {
+    const reserved = grid().clone();
+    for (const other of people) {
+      if (other === person) continue;
+      for (const cell of [other.record.cell, other.route.at(-1)])
+        if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
+    }
+    return reserved;
+  }
+  const occupied = (person: P, [x, z]: Cell) =>
+    people.some(
+      (other) =>
+        other !== person &&
+        [other.record.cell, other.route.at(-1)].some(
+          (cell) => cell && cell[0] === x && cell[1] === z,
+        ),
+    );
+  function socialRoute(a: P, b: P) {
+    const from = a.route[0] ?? a.record.cell,
+      to = b.route[0] ?? b.record.cell;
+    const space = grid().clone();
+    for (const other of people) {
+      if (other === a) continue;
+      for (const cell of [
+        other.record.cell,
+        other.route[0],
+        other === b ? undefined : other.route.at(-1),
+      ])
+        if (cell) space.setWalkableAt(...cell, false);
+    }
+    return meetingPath(space, from, to, ctx());
+  }
+  const available = (p: P, now: number) =>
+    !(
+      p.queue.list.length ||
+      p.pair ||
+      p.route.length ||
+      p.pending ||
+      now < p.hold ||
+      home.choosing(p)
+    );
+
+  function chooseActivity(person: P, now: number) {
+    type Target = { item: I; index: number } | { other: P; kind: Social };
+    const options: Option<Target>[] = [];
+    const night = isNight(home.clock());
+    const { needs, personality, cell } = person.record;
+    if (!night)
+      for (const other of people) {
+        if (other === person || !available(other, now)) continue;
+        const kind = preferredSocial(person.record, other.record);
+        if (!kind) continue;
+        const base = {
+          action: socials[kind].label,
+          duration: socials[kind].duration,
+        };
+        options.push({
+          target: { other, kind },
+          key: "social:" + kind,
+          action: { ...base, ...socialGains(kind, person.record) },
+          partnerBenefit: urgency(
+            { ...base, ...socialGains(kind, other.record) },
+            other.record.needs,
+          ),
+          route: () => socialRoute(person, other),
+        });
+      }
+    let free: ReturnType<typeof reservedFor> | undefined;
+    for (const item of items) {
+      if (home.taken(item)) continue;
+      let cached: Cell[] | undefined;
+      const route = () => {
+        if (cached) return cached;
+        free ??= reservedFor(person);
+        for (const goal of approachCells(item, cell, ctx())) {
+          if (!free.isWalkableAt(...goal)) continue;
+          const path = pathTo(free, cell, goal, ctx());
+          if (path.length) return (cached = path);
+        }
+        return (cached = []);
+      };
+      item.data.interactions.forEach((action, index) =>
+        options.push({
+          target: { item, index },
+          key: item.data.id + ":" + index,
+          action,
+          route,
+        }),
+      );
+    }
+    const choice = decide(
+      { needs, personality, night, now, history: person.recent },
+      options,
+    );
+    if (!choice) return false;
+    const { target, path } = choice;
+    if ("other" in target)
+      return home.socialize(person, target.other, target.kind, path);
+    return home.useItem(person, target.item, target.index, path);
+  }
+
+  // Staggered. At most one idle resident acts per interval. `now` is game
+  // time, so faster speeds decide as often per game minute as 1×.
+  function think(now: number) {
+    if (now - thoughtAt < THINK_EVERY) return;
+    thoughtAt = now;
+    for (let n = 0; n < people.length; n++) {
+      const person = people[(cursor + n) % people.length];
+      if (!available(person, now)) continue;
+      cursor = (cursor + n + 1) % people.length;
+      if (!chooseActivity(person, now)) {
+        person.hold = now + THINK_EVERY;
+        home.idle(person, now);
+      }
+      return;
+    }
+  }
+  return { think, reservedFor, occupied, socialRoute };
+}

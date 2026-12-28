@@ -1,6 +1,8 @@
 // A queue belongs to one resident. Tickets order competing requests across
 // residents, but later steps never reserve resources before they are ready.
 export const LIMIT = 8;
+// Game milliseconds a step waits for a busy resource.
+export const PATIENCE = 30000;
 export type Outcome = "started" | "wait" | "skip" | "done";
 type Entry<T> = { command: T; ticket: number };
 export function actionQueue<T>() {
@@ -42,7 +44,13 @@ export function actionQueue<T>() {
     },
     // Called only while simulation time advances. The engine owns the
     // current walk/interaction and applies effects only on completion.
-    tick(now: number, busy: boolean, start: (command: T) => Outcome) {
+    // While someone sleeps the timeout does not run. It starts afterwards.
+    tick(
+      now: number,
+      busy: boolean,
+      start: (command: T) => Outcome,
+      sleeper = false,
+    ) {
       if (busy || !entries.length) return;
       if (running) {
         remove(0);
@@ -50,8 +58,9 @@ export function actionQueue<T>() {
       }
       const result = start(entries[0].command);
       if (result === "wait") {
+        if (sleeper) since = now;
         since ??= now;
-        if (now - since < 30000) {
+        if (now - since < PATIENCE) {
           return "wait";
         }
         remove(0);

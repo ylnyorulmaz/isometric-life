@@ -9,9 +9,6 @@ import {
   advanceSocial,
   companion,
   encounter,
-  meetingPath,
-  preferredSocial,
-  socialGains,
   socials,
   type Encounter,
   type Social,
@@ -22,7 +19,16 @@ import { balanced, walkPace, type Personality } from "./personality";
 import { canCross } from "./structure";
 import { houseCat } from "./cat";
 import { gingerCat } from "./catModel";
-import { stepSimulation, stepAction, stepMovement } from "./simulation";
+import {
+  asleep,
+  isSleep,
+  sleepMinutesLeft,
+  slices,
+  stepAction,
+  stepMovement,
+  stepSimulation,
+  wakes,
+} from "./simulation";
 import { createView } from "./render";
 import { effect, initialNeeds, meters } from "./needs";
 import { needsPanel } from "./hud";
@@ -65,15 +71,17 @@ import { pickEdge, type Edge } from "./edges";
 import { history, snapshot } from "./undo";
 import { timeControls } from "./timeControls";
 import { openStore } from "./store";
+import { NewerSaveError, SAVE_VERSION, upgradeSave } from "./saves";
+import { remember, tryActions, type History } from "./ai";
+import { autonomy } from "./autonomy";
 import {
-  decide,
-  remember,
-  urgency,
-  tryActions,
-  type History,
-  type Option,
-} from "./ai";
-import { isNight, sanitizeClock, sanitizeSpeed, type Speed } from "./time";
+  activeRate,
+  formatMinutes,
+  sanitizeClock,
+  SLEEP_BOOST,
+  sanitizeSpeed,
+  type Speed,
+} from "./time";
 import {
   freeCell,
   MAX_CHARACTERS,
@@ -108,7 +116,8 @@ type Person = {
   rig: ReturnType<typeof character>;
   tag: ReturnType<typeof nameTag>;
   route: Cell[];
-  pending?: { item: Item; index: number; remaining: number };
+  // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
+  pending?: { item: Item; index: number; remaining: number; elapsed: number };
   pair?: Pair;
   motion: ReturnType<typeof motionState>;
   // Bu zamana kadar kendi başına karar vermez (oyuncu emrinden sonra).
@@ -119,7 +128,7 @@ type Person = {
 type Pair = { a: Person; b: Person; event: Encounter; bubble: THREE.Sprite };
 async function start() {
   const store = await openStore();
-  const saved = await store.load();
+  const saved = upgradeSave(await store.load());
   const warning = document.querySelector<HTMLElement>("#save-warning")!;
   if (!store.persistent)
     warning.textContent =
@@ -127,8 +136,11 @@ async function start() {
   let clock = sanitizeClock(saved.world?.clock);
   let speed: Speed = sanitizeSpeed(saved.world?.speed);
   let paused = saved.world?.paused === true;
-  let activeMs = 0,
+  // Game milliseconds since load. Stops with the simulation, scales with speed.
+  let simMs = 0,
     last = performance.now();
+  // Time left for the player to react, in real seconds at any speed.
+  const grace = (seconds: number) => simMs + seconds * 1000 * speed;
 
   const view = createView(hint);
   if (!view) return;
@@ -361,6 +373,7 @@ async function start() {
   const world = (): WorldRecord => {
     syncInstances();
     return serializeWorld(worldState, {
+      version: SAVE_VERSION,
       companionSeeded: true,
       pets: pets.map(({ data, animal }) => ({
         ...data,
@@ -518,7 +531,7 @@ async function start() {
       person.route = person.route.slice(0, 1);
       target.visible = false;
     }
-    person.hold = activeMs + 15000;
+    person.hold = grace(15);
     choosing = undefined;
     actions.hidden = true;
     refreshUi();
@@ -575,9 +588,14 @@ async function start() {
       const prior = q.list[0].command;
       if (!q.active && p === selected && choosing) continue;
       const waiting = q.waiting;
-      const result = q.tick(activeMs, busy(p), (c) => execute(p, c));
+      const result = q.tick(
+        simMs,
+        busy(p),
+        (c) => execute(p, c),
+        people.some(asleep),
+      );
       if (!result) continue;
-      p.hold = activeMs + 15000;
+      p.hold = grace(15);
       if (result === "skip")
         showCatNote(p.record.name + " · " + prior.label + " atlandı");
       if (p === selected && (result !== "wait" || !waiting)) refreshUi();
@@ -620,17 +638,16 @@ async function start() {
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
-    person.hold = Math.max(person.hold, activeMs + 10000);
+    person.hold = Math.max(person.hold, grace(10));
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
     choosing = undefined;
     actions.hidden = true;
     status.textContent = "";
     if (person.pending) {
-      const { item, index, remaining } = person.pending;
+      const { item, index } = person.pending;
       const action = item.data.interactions[index];
-      progress.max = action.duration;
-      progress.value = action.duration - remaining;
+      showProgress(person);
       status.textContent = item.data.name + " · " + action.action;
     }
     target.visible = false;
@@ -739,7 +756,7 @@ async function start() {
   );
   if (extra) {
     const newcomer = spawn(extra);
-    newcomer.hold = activeMs + 15000;
+    newcomer.hold = grace(15);
     people.push(newcomer);
   }
   settlePets(true);
@@ -747,32 +764,22 @@ async function start() {
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
   );
 
-  // Diğer karakterlerin durduğu ve gittiği kareler planlamada kapalıdır.
-  function reservedFor(person: Person) {
-    const reserved = grid.clone();
-    for (const other of people) {
-      if (other === person) continue;
-      for (const cell of [other.record.cell, other.route.at(-1)])
-        if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
-    }
-    return reserved;
-  }
-  const occupied = (person: Person, [x, z]: Cell) =>
-    people.some(
-      (other) =>
-        other !== person &&
-        [other.record.cell, other.route.at(-1)].some(
-          (cell) => cell && cell[0] === x && cell[1] === z,
-        ),
-    );
-
   // Her eşyayı aynı anda tek karakter kullanır.
   const owner = new WeakMap<Item, Person>();
 
-  // Kademeli karar: saniyede en fazla bir boşta duran karakter harekete geçer.
   let lastPet = -Infinity;
-  let cursor = 0,
-    thoughtAt = 0;
+  const { think, reservedFor, occupied, socialRoute } = autonomy<Person, Item>({
+    people,
+    items,
+    grid: () => grid,
+    ctx: pathCtx,
+    clock: () => clock,
+    choosing: (person) => person === selected && !!choosing,
+    taken: (item) => owner.has(item),
+    useItem,
+    socialize: startSocial,
+    idle: petNearby,
+  });
   function showSocial(pair: Pair) {
     const { a, b, event } = pair;
     const text =
@@ -780,21 +787,6 @@ async function start() {
         ? "Buluşuyorlar…"
         : socials[event.kind].verb + " · " + Math.ceil(event.remaining) + " sn";
     if (socialStatus.textContent !== text) socialStatus.textContent = text;
-  }
-  function socialRoute(a: Person, b: Person) {
-    const from = a.route[0] ?? a.record.cell,
-      to = b.route[0] ?? b.record.cell;
-    const space = grid.clone();
-    for (const other of people) {
-      if (other === a) continue;
-      for (const cell of [
-        other.record.cell,
-        other.route[0],
-        other === b ? undefined : other.route.at(-1),
-      ])
-        if (cell) space.setWalkableAt(...cell, false);
-    }
-    return meetingPath(space, from, to, pathCtx());
   }
   function startSocial(a: Person, b: Person, kind: Social, planned?: Cell[]) {
     if (
@@ -829,10 +821,10 @@ async function start() {
     scene.remove(pair.bubble);
     for (const p of [pair.a, pair.b]) {
       p.tag.sprite.position.y = 2.66;
-      if (completed) remember(p.recent, "social:" + pair.event.kind, activeMs);
+      if (completed) remember(p.recent, "social:" + pair.event.kind, simMs);
       p.pair = undefined;
       p.route = p.route.slice(0, 1);
-      p.hold = activeMs + (completed ? 6000 : 15000);
+      p.hold = completed ? simMs + 6000 : grace(15);
       resetPose(p.rig);
     }
     if (completed) {
@@ -868,128 +860,37 @@ async function start() {
     if (selected?.pair === pair) showSocial(pair);
     dirty = true;
   }
-  function chooseActivity(person: Person, now: number) {
-    type Target =
-      { item: Item; index: number } | { other: Person; kind: Social };
-    const options: Option<Target>[] = [];
-    const night = isNight(clock);
-    const { needs, personality, cell } = person.record;
-    if (!night)
-      for (const other of people) {
-        if (
-          other === person ||
-          other.queue.list.length ||
-          other.pair ||
-          other.pending ||
-          other.route.length ||
-          now < other.hold ||
-          (other === selected && choosing)
-        )
-          continue;
-        const kind = preferredSocial(person.record, other.record);
-        if (!kind) continue;
-        const base = {
-          action: socials[kind].label,
-          duration: socials[kind].duration,
-        };
-        options.push({
-          target: { other, kind },
-          key: "social:" + kind,
-          action: { ...base, ...socialGains(kind, person.record) },
-          partnerBenefit: urgency(
-            { ...base, ...socialGains(kind, other.record) },
-            other.record.needs,
-          ),
-          route: () => socialRoute(person, other),
-        });
-      }
-    let free: ReturnType<typeof reservedFor> | undefined;
-    for (const item of items) {
-      if (owner.has(item)) continue;
-      let cached: Cell[] | undefined;
-      const route = () => {
-        if (cached) return cached;
-        free ??= reservedFor(person);
-        for (const goal of approachCells(item, cell, pathCtx())) {
-          if (!free.isWalkableAt(...goal)) continue;
-          const path = pathTo(free, cell, goal, pathCtx());
-          if (path.length) return (cached = path);
-        }
-        return (cached = []);
-      };
-      item.data.interactions.forEach((action, index) =>
-        options.push({
-          target: { item, index },
-          key: item.data.id + ":" + index,
-          action,
-          route,
-        }),
-      );
-    }
-    const choice = decide(
-      { needs, personality, night, now, history: person.recent },
-      options,
-    );
-    if (!choice) return false;
-    const { target, path } = choice;
-    if ("other" in target)
-      return startSocial(person, target.other, target.kind, path);
-    return useItem(person, target.item, target.index, path);
-  }
-  function think(now: number) {
-    if (now - thoughtAt < 1500) return;
-    thoughtAt = now;
-    for (let n = 0; n < people.length; n++) {
-      const person = people[(cursor + n) % people.length];
-      if (
-        person.queue.list.length ||
-        person.pair ||
-        person.route.length ||
-        person.pending ||
-        now < person.hold ||
-        (person === selected && choosing)
-      )
-        continue;
-      cursor = (cursor + n + 1) % people.length;
-      const started = chooseActivity(person, now);
-      if (!started) {
-        person.hold = now + 1500;
-        if (
-          person.record.personality.leisure === "care" &&
-          now - lastPet >= 30000
-        ) {
-          const nearby = pets.find(
-            ({ animal }) =>
-              animal.cell &&
-              !animal.walking &&
-              canCross(
-                person.record.cell,
-                animal.cell,
-                worldState.lotW,
-                worldState.lotD,
-                worldState.structure,
-              ),
-          );
-          if (!nearby) return;
-          const cat = nearby.animal;
-          const pos = person.rig.actor.position;
-          person.rig.actor.rotation.y = Math.atan2(
-            cat.pose.x - pos.x,
-            cat.pose.z - pos.z,
-          );
-          cat.pet();
-          lastPet = now;
-          dirty = true;
-          notice(
-            person.record.name +
-              " ve " +
-              nearby.data.name +
-              " birlikte vakit geçirdi.",
-          );
-        }
-      }
+  function petNearby(person: Person, now: number) {
+    if (person.record.personality.leisure !== "care" || now - lastPet < 30000)
       return;
-    }
+    const nearby = pets.find(
+      ({ animal }) =>
+        animal.cell &&
+        !animal.walking &&
+        canCross(
+          person.record.cell,
+          animal.cell,
+          worldState.lotW,
+          worldState.lotD,
+          worldState.structure,
+        ),
+    );
+    if (!nearby) return;
+    const cat = nearby.animal;
+    const pos = person.rig.actor.position;
+    person.rig.actor.rotation.y = Math.atan2(
+      cat.pose.x - pos.x,
+      cat.pose.z - pos.z,
+    );
+    cat.pet();
+    lastPet = now;
+    dirty = true;
+    notice(
+      person.record.name +
+        " ve " +
+        nearby.data.name +
+        " birlikte vakit geçirdi.",
+    );
   }
 
   function clearPending(person: Person) {
@@ -1109,7 +1010,7 @@ async function start() {
     else person.queue.remove(0);
     clearPending(person);
     person.route = person.route.slice(0, 1);
-    person.hold = activeMs + 15000;
+    person.hold = grace(15);
     choosing = undefined;
     actions.hidden = true;
     target.visible = false;
@@ -1237,7 +1138,12 @@ async function start() {
     status.textContent = item.data.name;
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
-      choice.textContent = action.action + " · " + action.duration + " sn";
+      choice.textContent =
+        action.action +
+        " · " +
+        (isSleep(action)
+          ? formatMinutes(sleepMinutesLeft(person.record.needs, action))
+          : action.duration + " sn");
       choice.onclick = () => order(index);
       actions.append(choice);
     });
@@ -1321,12 +1227,11 @@ async function start() {
     const action = item.data.interactions[index];
     clearPending(person);
     owner.set(item, person);
-    person.pending = { item, index, remaining: action.duration };
+    person.pending = { item, index, remaining: action.duration, elapsed: 0 };
     if (!mine) return true;
     choosing = undefined;
     actions.hidden = true;
-    progress.max = action.duration;
-    progress.value = 0;
+    showProgress(person);
     status.textContent =
       item.data.name +
       " · " +
@@ -1335,45 +1240,58 @@ async function start() {
     refreshUi();
     return true;
   }
-  function interact(person: Person, dt: number) {
+  function showProgress({ record, pending }: Person) {
+    if (!pending) return;
+    const action = pending.item.data.interactions[pending.index];
+    const sleep = isSleep(action);
+    progress.max = sleep ? 100 : action.duration;
+    progress.value = sleep ? record.needs.energy : pending.elapsed;
+  }
+  function interact(person: Person, dt: number, everyone: boolean) {
     const pending = person.pending;
     if (!pending) return;
 
     const action = pending.item.data.interactions[pending.index];
     const mine = person === selected;
-    if (
-      !stepAction(
-        person.record.needs,
-        action,
-        pending,
-        dt,
-        person.record.personality,
-      )
-    ) {
-      const value = action.duration - pending.remaining;
+    const { needs, personality } = person.record;
+    pending.elapsed += dt;
+    // Energy arrives while sleeping, so an interrupted sleep keeps its share.
+    const sleep = isSleep(action);
+    const done = sleep
+      ? wakes(needs, clock, everyone)
+      : stepAction(needs, action, pending, dt, personality);
+    if (!done) {
       if (mine) {
         progress.hidden = false;
         target.visible = false;
-        progress.value = value;
+        showProgress(person);
       }
+      const minutes = sleep ? sleepMinutesLeft(needs, action) : 0;
       pose(
         person.rig,
         pending.item,
         action.animation,
-        value,
-        pending.remaining,
+        pending.elapsed,
+        sleep
+          ? minutes > 0
+            ? minutes / (everyone ? SLEEP_BOOST : 1)
+            : Infinity
+          : pending.remaining,
       );
       dirty = true;
-      const text = action.action + " · " + Math.ceil(pending.remaining) + " sn";
+      const text =
+        action.action +
+        " · " +
+        (sleep
+          ? minutes > 0
+            ? formatMinutes(minutes)
+            : "sabahı bekliyor"
+          : Math.ceil(pending.remaining) + " sn");
       if (mine && status.textContent !== text) status.textContent = text;
       return;
     }
 
-    remember(
-      person.recent,
-      pending.item.data.id + ":" + pending.index,
-      activeMs,
-    );
+    remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     clearPending(person);
     if (mine) {
       update(person.record.needs);
@@ -1415,8 +1333,9 @@ async function start() {
   };
   function walk(person: Person, dt: number) {
     const { actor } = person.rig;
-    const route = person.route;
-    if (route.length) {
+    let travelled = 0;
+    while (person.route.length && dt > 1e-9) {
+      const route = person.route;
       const [x, z] = route[0];
       // Kare kapanırsa ya da başka biri durursa yeniden planla.
       if (
@@ -1436,21 +1355,24 @@ async function start() {
         );
         if (!path.length) halt(person, "Yol kapandı.");
         else person.route = path.slice(1);
-        return 0;
+        break;
       }
+      const pace = walkPace(person.record.personality);
       const move = stepMovement(
         actor.position,
         actor.rotation.y,
         [x, z],
-        dt * walkPace(person.record.personality),
+        dt * pace,
       );
       actor.position.set(move.x, 0.05, move.z);
       actor.rotation.y = move.heading;
-      if (move.arrived) person.record.cell = route.shift()!;
       dirty = true;
-      return move.step;
+      travelled += move.step;
+      if (!move.arrived) break;
+      person.record.cell = route.shift()!;
+      dt = move.left / pace;
     }
-    return 0;
+    return travelled;
   }
 
   function createPerson(name: string, look: Look, personality: Personality) {
@@ -1692,13 +1614,10 @@ async function start() {
   }, 3000);
   let elapsed = 0,
     lastIdleFrame = 0;
-  function frame(now: number) {
-    if (document.hidden) {
-      last = now;
-      requestAnimationFrame(frame);
-      return;
-    }
-    const seconds = Math.max(0, (now - last) / 1000);
+  const suspended = () =>
+    document.hidden || socialPanel.open || adoption.active;
+  // One slice of the simulation, for everyone in the house.
+  function step(seconds: number) {
     const tick = stepSimulation(
       {
         seconds,
@@ -1706,66 +1625,78 @@ async function start() {
         speed,
         paused,
         building,
-        hidden: document.hidden || socialPanel.open || adoption.active,
+        hidden: suspended(),
         calendarStart: worldState.calendarStart,
       },
       people,
     );
-    elapsed += seconds;
     clock = tick.clock;
     if (sleeping !== tick.sleeping) {
       sleeping = tick.sleeping;
       syncSpeed();
     }
-    if (tick.dt) {
-      activeMs += seconds * 1000;
-      runPlans();
-      think(activeMs);
+    if (!tick.dt) return;
+    simMs += tick.dt * 1000;
+    runPlans();
+    think(simMs);
+    for (const person of people) {
+      const moved = walk(person, tick.dt);
+      if (
+        person.route.length ||
+        (!person.pending && !person.pair) ||
+        person.pair?.a.route.length ||
+        person.pair?.b.route.length
+      ) {
+        const motion = person.motion;
+        if (motion.weight > 0) dirty = true;
+        locomotion(
+          person.rig,
+          motion,
+          person.record.needs,
+          person.record.personality,
+          moved,
+          tick.dt,
+        );
+      } else person.motion.weight = 0;
+      if (!person.route.length) interact(person, tick.dt, tick.sleeping);
+    }
+    // One shared clock per pair, after both walks have advanced.
+    for (const person of people)
+      if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
+    for (const { animal } of pets) {
+      animal.update(tick.dt, grid, pathCtx(), people, (c) =>
+        pets.some(
+          ({ animal: other }) =>
+            other !== animal &&
+            ((other.cell?.[0] === c[0] && other.cell[1] === c[1]) ||
+              (other.next?.[0] === c[0] && other.next[1] === c[1])),
+        ),
+      );
+      const note = animal.takeNote();
+      if (note) {
+        showCatNote(note);
+        saveSoon();
+      }
+      if (animal.walking) dirty = true;
+    }
+  }
+  function frame(now: number) {
+    if (document.hidden) {
+      last = now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const seconds = Math.max(0, (now - last) / 1000);
+    const rate = activeRate(speed, paused, building, suspended());
+    const slice = slices(seconds, rate);
+    for (let i = 0; i < slice.count; i++) step(slice.seconds);
+    elapsed += seconds;
+    if (rate) {
       // Idle characters share one redraw cadence. Walking and ongoing
       // interactions still update on every frame.
       if (now - lastIdleFrame >= 100) {
         lastIdleFrame = now;
         dirty = true;
-      }
-      for (const person of people) {
-        const step = walk(person, tick.movementDt);
-        if (
-          person.route.length ||
-          (!person.pending && !person.pair) ||
-          person.pair?.a.route.length ||
-          person.pair?.b.route.length
-        ) {
-          const motion = person.motion;
-          if (motion.weight > 0) dirty = true;
-          locomotion(
-            person.rig,
-            motion,
-            person.record.needs,
-            person.record.personality,
-            step,
-            tick.movementDt,
-          );
-        } else person.motion.weight = 0;
-        if (!person.route.length) interact(person, tick.dt);
-      }
-      // One shared clock per pair, after both walks have advanced.
-      for (const person of people)
-        if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
-      for (const { animal } of pets) {
-        animal.update(tick.movementDt, grid, pathCtx(), people, (c) =>
-          pets.some(
-            ({ animal: other }) =>
-              other !== animal &&
-              ((other.cell?.[0] === c[0] && other.cell[1] === c[1]) ||
-                (other.next?.[0] === c[0] && other.next[1] === c[1])),
-          ),
-        );
-        const note = animal.takeNote();
-        if (note) {
-          showCatNote(note);
-          saveSoon();
-        }
-        if (animal.walking) dirty = true;
       }
     }
     if (elapsed >= 0.2 && selected) {
@@ -1789,7 +1720,7 @@ async function start() {
       now,
       clock,
       walls,
-      dirty: dirty || (!!tick.dt && people.some((p) => p.route.length)),
+      dirty: dirty || (!!rate && people.some((p) => p.route.length)),
       position,
       walking: !!selected?.route.length,
       mode: modes[modeIndex],
@@ -1811,5 +1742,8 @@ async function start() {
 }
 start().catch((error) => {
   console.error(error);
-  hint.textContent = "Oda veya kayıt yüklenemedi. Kayıt üzerine yazılmadı.";
+  hint.textContent =
+    error instanceof NewerSaveError
+      ? "Bu kayıt daha yeni bir sürümle oluşturulmuş. Sayfayı yenile. Kayıt üzerine yazılmadı."
+      : "Oda veya kayıt yüklenemedi. Kayıt üzerine yazılmadı.";
 });

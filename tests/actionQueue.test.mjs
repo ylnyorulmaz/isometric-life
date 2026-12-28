@@ -128,3 +128,12 @@ test("completed and instant steps expose the next order before autonomy without 
   assert.ok(a.queue.active);
   assert.ok(b.queue.waiting);
 });
+test("the timeout only runs once nobody is asleep", () => {
+  const q = actionQueue(),
+    wait = () => "wait";
+  q.append(["sit"], 1);
+  assert.equal(q.tick(0, false, wait, true), "wait");
+  assert.equal(q.tick(200_000, false, wait, true), "wait");
+  assert.equal(q.tick(229_000, false, wait), "wait");
+  assert.equal(q.tick(230_000, false, wait), "skip");
+});
