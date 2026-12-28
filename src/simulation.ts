@@ -1,3 +1,4 @@
+import { fade, type Emotion } from "./emotions.ts";
 import {
   personalDecay,
   socialEffects,
@@ -29,7 +30,7 @@ type Tick = {
   calendarStart: string;
 };
 type Resident = {
-  record: { needs: Needs; personality?: Personality };
+  record: { emotion?: Emotion; needs: Needs; personality?: Personality };
   route: Cell[];
   pending?: { index: number; item: { data: { interactions: Action[] } } };
 };
@@ -97,6 +98,7 @@ export function stepSimulation(t: Tick, people: Resident[]) {
     const mods = seasonDecayModifiers(seasonForIsoDate(date));
     for (const person of people) {
       const { needs, personality } = person.record;
+      fade(person.record, dt * (sleeping ? SLEEP_BOOST : 1));
       const own = personalDecay(mods, personality);
       const { pending } = person;
       if (pending && asleep(person))

@@ -1,3 +1,4 @@
+import { describe, type Emotion } from "./emotions.ts";
 import { meters, keys, mood, type Need, type Needs } from "./needs";
 export function needsPanel(choose: (key: Need) => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#needs")!;
@@ -17,11 +18,15 @@ export function needsPanel(choose: (key: Need) => void) {
     const bar = button.querySelector("i")!;
     return { key, button, bar, output };
   });
-  return (state: Needs) => {
+  const note = document.querySelector<HTMLElement>("#emotion")!;
+  return (state: Needs, emotion?: Emotion) => {
+    const current = emotion && describe(emotion);
+    const reason = current?.reason ?? "";
+    if (note.textContent !== reason) note.textContent = reason;
     const { label, lowest } = mood(state);
     const title =
       "Ruh hâli · " +
-      label +
+      (current?.label ?? label) +
       (state[lowest] <= 25 ? "  —  " + meters[lowest].label + " düşük" : "");
     if (header.textContent !== title) header.textContent = title;
     for (const { key, button, bar, output } of rows) {
