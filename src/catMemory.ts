@@ -76,7 +76,7 @@ function route(
   }
 }
 
-export function attachment(saved?: unknown) {
+export function attachment(saved?: unknown, petName = "Tarçın", dog = false) {
   let memory = restore(saved);
   let seats: Seat[] = [];
   let favorite: Seat | undefined;
@@ -157,19 +157,19 @@ export function attachment(saved?: unknown) {
       resting = true;
       message =
         memory.kind === "sofa"
-          ? "Tarçın eski kanepenin yerinde bekliyor."
-          : "Tarçın eski pufun yerinde bekliyor.";
+          ? `${petName} eski kanepenin yerinde bekliyor.`
+          : `${petName} eski pufun yerinde bekliyor.`;
       return;
     }
     const anchor = center(seat);
     if (memory && memory.naps >= 2) {
       if (memory.absence > 0 || memory.uid !== seat.uid)
-        message = "Tarçın sevdiği köşeye kavuştu!";
+        message = `${petName} sevdiği köşeye kavuştu!`;
       else if (!same(memory.anchor, anchor))
         message =
           memory.kind === "sofa"
-            ? "Tarçın kanepeyi yeni yerinde buldu."
-            : "Tarçın pufu yeni yerinde buldu.";
+            ? `${petName} kanepeyi yeni yerinde buldu.`
+            : `${petName} pufu yeni yerinde buldu.`;
     }
     resting = true;
     favorite = seat;
@@ -189,7 +189,7 @@ export function attachment(saved?: unknown) {
       if (memory.absence >= fadeAfter) {
         memory = undefined;
         stop();
-        message = "Tarçın yeni bir köşe arıyor.";
+        message = `${petName} yeni bir köşe arıyor.`;
       }
     } else if (resting && !credited) {
       rested += dt;
@@ -199,8 +199,8 @@ export function attachment(saved?: unknown) {
         if (memory.naps === 2)
           message =
             memory.kind === "sofa"
-              ? "Tarçın kanepeyi benimsedi."
-              : "Tarçın pufu benimsedi.";
+              ? `${petName} kanepeyi benimsedi.`
+              : `${petName} pufu benimsedi.`;
       }
     }
   }
@@ -223,13 +223,20 @@ export function attachment(saved?: unknown) {
       return memory && memory.naps ? { ...memory } : undefined;
     },
     get description() {
-      if (!memory || memory.naps < 2) return "Tarçın · Mırıl mırıl";
+      if (!memory || memory.naps < 2)
+        return (
+          petName + (dog ? " · Kuyruğu sevinçten durmuyor!" : " · Mırıl mırıl")
+        );
       if (!favorite)
         return memory.kind === "sofa"
-          ? "Tarçın eski kanepesini arıyor."
-          : "Tarçın eski pufunu arıyor.";
+          ? `${petName} eski kanepesini arıyor.`
+          : `${petName} eski pufunu arıyor.`;
       return (
-        "Tarçın · Favorisi " + name(memory.kind) + " · " + memory.naps + " uyku"
+        `${petName} · Favorisi ` +
+        name(memory.kind) +
+        " · " +
+        memory.naps +
+        " uyku"
       );
     },
     takeMessage() {

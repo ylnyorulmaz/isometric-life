@@ -17,7 +17,7 @@ const labels = {
   variety: "O an ne isterse",
   books: "Kitap okur",
   company: "Birini arar",
-  care: "Tarçın’la ilgilenir",
+  care: "Hayvanlarla ilgilenir",
   talk: "Sohbet eder",
   joke: "Şaka yapar",
   hug: "Sarılır",
@@ -30,7 +30,7 @@ const hints = {
   books: "Kitap okumayı tercih eder ve yalnızken daha geç sıkılır.",
   company:
     "Sohbeti daha sık arar ve telefon görüşmelerinden daha çok keyif alır.",
-  care: "Boştayken yanındaki Tarçın’ı sever ve bitkilerle ilgilenmeyi tercih eder.",
+  care: "Boştayken yanındaki hayvanı sever ve bitkilerle ilgilenmeyi tercih eder.",
 };
 export function personalityEditor() {
   const panel = document.querySelector<HTMLElement>("#personality")!;

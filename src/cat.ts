@@ -1,3 +1,4 @@
+import type { Pet } from "./pets.ts";
 import { attachment } from "./catMemory.ts";
 import type { Cell } from "./catalog.ts";
 import { freeCell, isCell } from "./state.ts";
@@ -9,8 +10,23 @@ type Resident = { record: { cell: Cell }; route: Cell[] };
 const same = (a: Cell, b?: Cell) => a[0] === b?.[0] && a[1] === b[1];
 
 // The pet yields to residents. It never takes a household slot or blocks a doorway.
-export function houseCat(random = Math.random, savedMemory?: unknown) {
-  const bond = attachment(savedMemory);
+export function houseCat(
+  random = Math.random,
+  savedMemory?: unknown,
+  pet?: Pet,
+) {
+  const bond = attachment(savedMemory, pet?.name, !!pet && pet.breed !== "cat");
+  const ginger = pet?.breed === "cat" && pet.coat === "ginger";
+  const calm = pet?.temper === "calm",
+    curious = pet?.temper === "curious";
+  const pace = calm ? 0.75 : pet?.temper === "playful" ? 1.25 : 1;
+  const delay = () =>
+    ginger ? (calm ? 2 : 1) * (35 + random() * 65) : Infinity;
+  let mischief = delay(),
+    note = "",
+    spinning = false,
+    burst = 0;
+
   let trip: ReturnType<typeof bond.plan>;
   let explore = false;
   function abandon() {
@@ -33,6 +49,8 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
     affection: 0,
     sleep: 0,
     longing: 0,
+    spin: 0,
+    bounce: 0,
   };
   function reset(
     saved: unknown,
@@ -40,15 +58,18 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
     ctx: PathContext,
     people: Resident[],
     seats: Parameters<typeof bond.layout>[0] = [],
+    reserved: Cell[] = [],
   ) {
     abandon();
     explore = false;
     bond.layout(seats, ctx);
+    burst = pose.spin = pose.bounce = 0;
     pose.sleep = pose.longing = 0;
     const taken = people.flatMap((p) => [
       p.record.cell,
       ...p.route.slice(0, 2),
     ]);
+    taken.push(...reserved);
     const valid = (c: Cell) =>
       grid.isWalkableAt(...c) && !taken.some((t) => same(t, c));
     const favorite: Cell = [
@@ -81,6 +102,7 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
     grid: Grid,
     ctx: PathContext,
     people: Resident[],
+    occupied?: (c: Cell) => boolean,
   ) {
     if (!cell || dt <= 0) return;
     pose.time += dt;
@@ -97,12 +119,51 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
     pose.longing += ((bond.waiting ? 1 : 0) - pose.longing) * blend;
     pose.affection = Math.max(0, pose.affection - dt);
     const blocked = (c: Cell) =>
+      occupied?.(c) ||
       people.some(
         (p) =>
           same(c, p.record.cell) || same(c, p.route[0]) || same(c, p.route[1]),
       );
     const yieldWay = blocked(cell);
-    if (yieldWay) abandon();
+    if (yieldWay) {
+      abandon();
+      burst = pose.spin = pose.bounce = 0;
+    }
+    // Quiet while sleeping or waiting for a missing favorite. Movement still
+    // uses the ordinary wall, furniture and household collision checks.
+    if (
+      ginger &&
+      !bond.sleeping &&
+      !bond.waiting &&
+      !pose.affection &&
+      !yieldWay
+    ) {
+      mischief -= dt;
+      if (mischief <= 0 && !next && !trip) {
+        mischief = delay();
+        explore = true;
+        spinning = random() >= 0.5;
+        if (!spinning) {
+          burst = 3;
+          steps = 10;
+          wait = 0;
+          note = pet!.name + " görünmez bir şeyin peşine düştü!";
+        } else {
+          burst = 1.8;
+          wait = 2;
+          steps = 0;
+          note = pet!.name + " kendi kuyruğuna pusu kurdu!";
+        }
+      }
+    }
+    if (burst > 0) {
+      burst = Math.max(0, burst - dt);
+      if (spinning) {
+        pose.spin = 2 * Math.PI * (1 + Math.cos((Math.PI * burst) / 1.8));
+      }
+      pose.bounce = 0.14 * Math.abs(Math.sin(burst * 8));
+      if (!burst) pose.spin = 0;
+    }
     // Finish the current step before turning, or back out if someone approaches.
     if (next && blocked(next) && !yieldWay) {
       abandon();
@@ -123,7 +184,7 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
                 trip.seat.x + trip.seat.w / 2 - pose.x,
                 trip.seat.z + trip.seat.d / 2 - pose.z,
               );
-            wait = trip.seat ? 10 : 22;
+            wait = trip.seat ? (calm ? 17 : 10) : 22;
             explore = true;
             trip = undefined;
             return;
@@ -138,7 +199,7 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
           const onward = options.filter((c) => !same(c, previous));
           const choices = onward.length ? onward : options;
           next = choices[Math.floor(random() * choices.length)];
-          if (!steps) steps = 2 + Math.floor(random() * 5);
+          if (!steps) steps = (curious ? 6 : 2) + Math.floor(random() * 5);
           if (!next) {
             wait = 1;
             steps = 0;
@@ -152,7 +213,7 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
       pose,
       pose.heading,
       next,
-      dt * (yieldWay ? 1.2 : 0.55),
+      dt * (yieldWay ? 1.2 : burst > 0 ? 1.35 : 0.55 * pace),
     );
     pose.x = move.x;
     pose.z = move.z;
@@ -166,7 +227,7 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
         wait = 0;
       } else if (steps <= 1) {
         steps = 0;
-        wait = 4 + random() * 6;
+        wait = (calm ? 9 : curious ? 2 : 4) + random() * 6;
       } else steps--;
     }
   }
@@ -178,11 +239,20 @@ export function houseCat(random = Math.random, savedMemory?: unknown) {
     get cell() {
       return cell;
     },
+    get next() {
+      return next;
+    },
+    takeNote() {
+      const text = note || bond.takeMessage();
+      note = "";
+      return text;
+    },
     get walking() {
-      return !!next;
+      return !!next || burst > 0;
     },
     pet() {
       abandon();
+      burst = pose.spin = pose.bounce = 0;
       pose.affection = 1.6;
       wait = 4;
       steps = 0;

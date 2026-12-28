@@ -2,6 +2,9 @@
 export type MenuActions = {
   status: () => { count: number; max: number; persistent: boolean };
   create: () => void;
+  pets: () => number;
+  addPet: () => void;
+  maxPets: number;
   edit: () => void;
   remove: () => void;
   reset: () => void;
@@ -11,6 +14,11 @@ export function openMenu(actions: MenuActions) {
   const button = document.querySelector<HTMLButtonElement>("#menu-button")!;
   const panel = document.querySelector<HTMLElement>("#menu")!;
   const create = document.querySelector<HTMLButtonElement>("#new-character")!;
+  const pet = document.querySelector<HTMLButtonElement>("#new-pet")!;
+  pet.onclick = () => {
+    show(false);
+    actions.addPet();
+  };
   const remove =
     document.querySelector<HTMLButtonElement>("#delete-character")!;
   const reset = document.querySelector<HTMLButtonElement>("#new-game")!;
@@ -26,6 +34,9 @@ export function openMenu(actions: MenuActions) {
     button.setAttribute("aria-expanded", String(open));
     if (!open) return;
     const { count, max, persistent } = actions.status();
+    pet.disabled = actions.pets() >= actions.maxPets;
+    pet.textContent =
+      "Yeni evcil hayvan · " + actions.pets() + "/" + actions.maxPets;
     create.disabled = count >= max;
     remove.disabled = count <= 1;
     note.textContent =
@@ -75,7 +86,7 @@ export function openMenu(actions: MenuActions) {
     show(false);
     ask(
       "Yeni oyun başlatılsın mı?",
-      "Tüm karakterler, ihtiyaçlar ve mobilya düzeni silinir. Bu işlem geri alınamaz.",
+      "Tüm karakterler, evcil hayvanlar, ihtiyaçlar ve mobilya düzeni silinir. Bu işlem geri alınamaz.",
       "Sıfırla",
       actions.reset,
     );
