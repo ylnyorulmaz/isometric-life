@@ -25,6 +25,7 @@ type Resident = {
   route: Cell[];
   pending?: unknown;
   pair?: unknown;
+  care?: unknown;
   hold: number;
   recent: History;
   queue: { list: readonly unknown[] };
@@ -44,6 +45,7 @@ type Home<P, I> = {
   taken: (item: I) => boolean;
   useItem: (person: P, item: I, index: number, path: Cell[]) => boolean;
   socialize: (a: P, b: P, kind: Social, path: Cell[]) => boolean;
+  routine?: (person: P) => boolean;
   // Nothing was worth doing.
   idle: (person: P, now: number) => void;
 };
@@ -99,6 +101,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
     !(
       p.queue.list.length ||
       p.pair ||
+      p.care ||
       p.route.length ||
       p.pending ||
       now < p.hold ||
@@ -176,7 +179,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
       const person = people[(cursor + n) % people.length];
       if (!available(person, now)) continue;
       cursor = (cursor + n + 1) % people.length;
-      if (!chooseActivity(person, now)) {
+      if (!home.routine?.(person) && !chooseActivity(person, now)) {
         person.hold = now + THINK_EVERY;
         home.idle(person, now);
       }

@@ -30,7 +30,7 @@ export type Pet = {
   temper: keyof typeof temperaments;
 };
 // bond grows when residents pet and play with the animal (0–100).
-export type PetRecord = Pet & { cell?: Cell; memory?: CatMemory; bond?: number };
+export type PetRecord = Pet & { petKey?: string; cell?: Cell; memory?: CatMemory; bond?: number };
 export const tarcin: Pet = {
   name: "Tarçın",
   breed: "cat",
@@ -59,6 +59,8 @@ export function readPets(world?: WorldRecord): PetRecord[] {
         temper: p.temper,
         cell: isCell(p.cell) ? p.cell : undefined,
         memory: p.memory,
+        ...(typeof p.petKey === "string" && /^pet-[a-z0-9-]{1,80}$/i.test(p.petKey)
+          ? { petKey: p.petKey } : {}),
         ...(readBond(p.bond) ? { bond: readBond(p.bond) } : {}),
       });
     }

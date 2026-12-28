@@ -18,6 +18,8 @@ const steps: ((save: Save) => Save)[] = [
   },
   // v4 adds optional, transient feelings. Never replay historical arguments.
   (save) => save,
+  // v5 starts with no learned routines in older households.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 
