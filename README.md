@@ -6,6 +6,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Emotions | The needs panel shows the current feeling, its cause and remaining game minutes. After an argument, residents take a break from each other. You can start a conversation to ease tension. |
 | Relationships | Menü → Sosyalleş → Ortak anılar. Each resident remembers the last six encounters per partner across moves. Talking can ease tension after an argument. |
 | Live Journal | J, Günlük on tablets or Menü → Günlük. The game pauses while you write. |
 | Touch controls | Tap to walk, drag to pan, pinch to zoom. In wall mode, drag with one finger to draw and two to move the camera. Duvar sil erases walls. |

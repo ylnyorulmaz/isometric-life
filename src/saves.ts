@@ -16,6 +16,8 @@ const steps: ((save: Save) => Save)[] = [
       if (resident && typeof resident === "object") identify(resident);
     return save;
   },
+  // v4 adds optional, transient feelings. Never replay historical arguments.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

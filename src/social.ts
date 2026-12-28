@@ -1,3 +1,4 @@
+import { wantsQuiet } from "./emotions.ts";
 import { refusesHug } from "./relationships.ts";
 import type { Cell } from "./catalog.ts";
 import {
@@ -117,6 +118,7 @@ export function preferredSocial(
     )
   )
     return;
+  if (wantsQuiet(a, b) || wantsQuiet(b, a)) return;
   if (refusesHug(b, a) || refusesHug(a, b)) return "talk";
   if (a.personality.bond === "joke") return "joke";
   if (a.personality.bond === "hug" && b.personality.bond === "hug")

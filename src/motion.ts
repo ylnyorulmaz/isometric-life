@@ -1,3 +1,4 @@
+import { intensity, type Emotion } from "./emotions.ts";
 import type { character } from "./actor.ts";
 import { THIGH_LENGTH as thigh, SHIN_LENGTH as shin } from "./anatomy.ts";
 import { moodScore, type Needs } from "./needs.ts";
@@ -65,6 +66,7 @@ export function locomotion(
   step: number,
   dt: number,
   running = false,
+  emotion?: Emotion,
 ) {
   if (dt <= 0) return;
   state.time += dt;
@@ -137,6 +139,34 @@ export function locomotion(
   expression[0] = 0.32 + 0.68 * stress - 0.5 * joy;
   expression[1] = 0.98 * yawn;
   expression[2] = -0.78 * stress - 0.18 * joy;
+  // Blend over the existing needs pose, leaving planted feet and task poses alone.
+  if (emotion) {
+    const strength = intensity(emotion);
+    const impulse = idle * strength ** 8;
+    const angry = emotion.trigger === "anger";
+    const hurt = emotion.trigger === "hurt";
+    if (angry || hurt) {
+      expression[0] += (1 - expression[0]) * strength;
+      expression[2] += ((angry ? -1 : 0.6) - expression[2]) * strength;
+      if (angry) {
+        head.rotation.y += 0.32 * Math.sin(t * 6) * impulse;
+        spine.rotation.x += 0.09 * strength;
+        for (const elbow of elbows) elbow.rotation.x -= 0.7 * impulse;
+      } else {
+        head.rotation.x += 0.24 * strength;
+        head.rotation.y -= 0.45 * impulse;
+        spine.rotation.x += 0.12 * strength;
+      }
+    } else {
+      const laugh = emotion.trigger === "joy" || emotion.trigger === "play";
+      const lift = laugh ? 0.5 + 0.5 * Math.sin(9 * t) : 0.4;
+      expression[0] -= (expression[0] + 0.22) * strength * (1 - stress * 0.6);
+      expression[1] = Math.max(expression[1], impulse * lift * (laugh ? 0.7 : 0.22));
+      head.rotation.x -= impulse * lift * 0.18;
+      head.rotation.z += idle * strength * (laugh ? 0.07 : 0.14);
+      spine.rotation.x -= 0.055 * strength;
+    }
+  }
   const close = Math.max(blink(t), yawn);
   for (const eye of eyes)
     eye.scale.y = 0.061 * (1 - 0.34 * tired) * (1 - 0.91 * close);

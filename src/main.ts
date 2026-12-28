@@ -1,3 +1,4 @@
+import { reactTogether, reactToPet } from "./emotions.ts";
 import { identify, refusesHug, rememberEncounter } from "./relationships";
 import { readJournal, recordMoment } from "./journal";
 import { journalView } from "./journalView";
@@ -1034,6 +1035,7 @@ export async function start() {
         clock,
         plot.name,
       );
+      reactTogether(pair.a.record, pair.b.record, pair.event.kind);
       const ending = {
         talk: "sohbet etti",
         hug: "birbirine sarıldı",
@@ -1046,7 +1048,7 @@ export async function start() {
       if (milestone) log(milestone);
       if (selected === pair.a || selected === pair.b) {
         status.textContent = "✓ " + socials[pair.event.kind].label;
-        update(selected.record.needs);
+        update(selected.record.needs, selected.record.emotion);
       }
       saveSoon();
     }
@@ -1211,6 +1213,7 @@ export async function start() {
       const { pet, kind } = care;
       apply(p.record.needs, careKinds[kind].gains);
       pet.data.bond = addBond(pet.data.bond, kind);
+      reactToPet(p.record, pet.data.name, careKinds[kind].play);
       pet.animal.pet();
       remember(p.recent, "pet:" + kind, simMs);
       p.hold = simMs + 6000;
@@ -1218,7 +1221,7 @@ export async function start() {
       showCatNote(pet.data.name + " · Bağ: " + bondLabel(pet.data.bond));
       if (p === selected) {
         status.textContent = "✓ " + careKinds[kind].label;
-        update(p.record.needs);
+        update(p.record.needs, p.record.emotion);
       }
       saveSoon();
     } else p.grace = grace(15);
@@ -1694,7 +1697,7 @@ export async function start() {
     if (building) return;
     enqueue(person, { type: "need", need: key, label: meters[key].label });
   });
-  update(selected!.record.needs);
+  update(selected!.record.needs, selected!.record.emotion);
 
   function move(person: Person, goal: Cell, planned?: Cell[]) {
     const from = person.route[0] || person.record.cell;
@@ -2011,7 +2014,7 @@ export async function start() {
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     clearPending(person);
     if (mine) {
-      update(person.record.needs);
+      update(person.record.needs, person.record.emotion);
       status.textContent = "✓ " + action.action;
     }
     saveSoon();
@@ -2589,6 +2592,7 @@ export async function start() {
           moved,
           tick.dt,
           person.run,
+          person.record.emotion,
         );
       } else person.motion.weight = 0;
       if (!person.route.length) interact(person, tick.dt, tick.sleeping);
@@ -2666,7 +2670,7 @@ export async function start() {
     )
       dirty = true;
     if (elapsed >= 0.2 && selected) {
-      update(selected.record.needs);
+      update(selected.record.needs, selected.record.emotion);
       elapsed = 0;
     }
     showClock();
