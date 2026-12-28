@@ -41,7 +41,7 @@ export const friendly = {
   unexpected:
     "Beklenmedik bir sorun oldu. Oyun devam ediyor; bir şey ters giderse sayfayı yenileyebilirsin.",
   action: "Bu işlem şu an yapılamadı. Biraz sonra tekrar dene.",
-  reset: "Yeni oyun başlatılamadı. Sayfayı yenileyip tekrar dene.",
+  reset: "Oyun sıfırlanamadı. Sayfayı yenileyip tekrar dene.",
   parcel: "Parsel değiştirilemedi. Evin olduğu gibi duruyor.",
   save: "İlerleme kaydedilemedi. Tekrar denenecek; sayfayı şimdilik kapatma.",
   storage:
