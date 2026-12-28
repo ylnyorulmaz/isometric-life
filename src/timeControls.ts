@@ -23,7 +23,8 @@ export function timeControls({
   // Oyun içi saat, takvim ve hız denetimleri.
   const clockText = document.querySelector<HTMLElement>("#clock")!,
     dayText = document.querySelector<HTMLElement>("#day")!,
-    pace = document.querySelector<HTMLElement>("#pace")!;
+    pace = document.querySelector<HTMLElement>("#pace")!,
+    badge = document.querySelector<HTMLElement>("#pause-badge");
   const speedButtons = [
     ...document.querySelectorAll<HTMLButtonElement>("#speed button"),
   ];
@@ -43,6 +44,7 @@ export function timeControls({
         : sleeping
           ? "uyurken zaman hızlandı"
           : "";
+    if (badge) badge.hidden = !paused || building;
   }
   function setSpeed(next: Speed) {
     change(next, false);

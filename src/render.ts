@@ -1,3 +1,4 @@
+import { friendly, log } from "./log.ts";
 import * as THREE from "three";
 import type { worldScene } from "./worldscene";
 import type { WallMode } from "./visibility";
@@ -21,7 +22,9 @@ export function createView(hint: HTMLElement) {
   try {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   } catch {
-    hint.textContent = "Bu sahne için WebGL desteği gerekiyor.";
+    hint.textContent = friendly.webgl;
+    document.body.classList.add("no-webgl");
+    log("error", "WebGL başlatılamadı");
     return;
   }
   document.body.append(renderer.domElement);

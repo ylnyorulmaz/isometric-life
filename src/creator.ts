@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 // Yeni karakter oluşturucu: canlı önizleme, isim ve görünüm seçenekleri.
 import { personalityEditor } from "./personalityEditor.ts";
 import type { Personality } from "./personality.ts";
@@ -93,7 +94,7 @@ export function openCreator(options: {
   try {
     preview = createPreview(canvas);
   } catch (error) {
-    console.warn("Önizleme açılamadı.", error);
+    log("warn", "Karakter önizlemesi açılamadı", error);
     canvas.hidden = true;
   }
 

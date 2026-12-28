@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 import * as THREE from "three";
 import { gingerCat } from "./catModel.ts";
 import { breeds, colorsFor, coats, temperaments, type Pet } from "./pets.ts";
@@ -111,7 +112,8 @@ export function petCreator(add: (pet: Pet) => string | undefined) {
       if (!draw && !canvas.hidden)
         try {
           draw = preview(canvas);
-        } catch {
+        } catch (error) {
+          log("warn", "Evcil hayvan önizlemesi açılamadı", error);
           canvas.hidden = true;
         }
       colors();

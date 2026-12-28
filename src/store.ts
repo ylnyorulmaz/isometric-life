@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 // Kalıcı kayıt: IndexedDB (Dexie). Açılamazsa oyun bellek içi kayıtla sürer.
 import Dexie from "dexie";
 import type { CharacterRecord, WorldRecord } from "./state.ts";
@@ -98,7 +99,7 @@ export async function openStore(): Promise<Store> {
     await store.load();
     return store;
   } catch (error) {
-    console.warn("IndexedDB kullanılamıyor; kayıt bu oturumla sınırlı.", error);
+    log("warn", "IndexedDB kullanılamıyor; kayıt bu oturumla sınırlı", error);
     return new MemoryStore();
   }
 }

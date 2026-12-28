@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Sayfa bulunamadı • SUDE</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: radial-gradient(ellipse at 50% 40%, #fff9ea, #ebdfce);
+        font: 16px/1.5 system-ui, sans-serif;
+        color: #254539;
+      }
+      main {
+        max-width: 440px;
+        padding: 32px 28px;
+        border-radius: 22px;
+        background: #fffdf5;
+        box-shadow: 0 12px 44px #57382026;
+        text-align: center;
+      }
+      svg {
+        width: 64px;
+        fill: none;
+        stroke: #c36040;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1 { margin: 12px 0 6px; font: bold 28px Georgia, serif; letter-spacing: -0.5px; }
+      p { margin: 0; color: #547268; }
+      a {
+        display: inline-flex;
+        margin-top: 22px;
+        padding: 13px 22px;
+        min-height: 44px;
+        border-radius: 16px;
+        background: #214d41;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:hover { background: #326854; }
+      a:focus-visible { outline: 3px solid #b75430; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 14 16 4l13 10M6 12v15h20V12M16 27v-7q-7 0-7-6 7 0 7 6 0-9 7-9 0 7-7 7" /></svg>
+      <h1>Bu sayfa bulunamadı</h1>
+      <p>Aradığın adres burada yok ya da taşınmış. Evin ve kaydın yerinde duruyor.</p>
+      <a id="home" href="/isometric-life/">Eve dön</a>
+    </main>
+    <script>
+      // Oyun hangi klasörde yayınlanıyorsa oraya dön: /isometric-life/ ya da kök.
+      (function () {
+        var link = document.getElementById("home");
+        var first = location.pathname.split("/").filter(Boolean)[0];
+        if (first && first.toLowerCase() === "isometric-life") return;
+        link.setAttribute("href", "/");
+      })();
+    </script>
+  </body>
+</html>

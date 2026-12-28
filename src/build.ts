@@ -98,6 +98,7 @@ export function openBuild(host: BuildHost) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = tool.label;
+    button.title = hints[tool.id];
     button.onclick = () => {
       host.setTool(tool.id);
       refresh();

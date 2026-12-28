@@ -12,7 +12,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 | Extend the front wall | İnşaat → Parsel → Evi yola doğru +1 büyüt. Clear the next row first. |
 | Bird calls | Menü → Kuş sesleri. Daytime calls start after a user gesture. Birds land on the grass, trees and wall tops, fly off the map and make way for others. |
 | Walk or use furniture | Click or tap |
-| Select a character | Tap the name tag or use Kontrolü devral in the social dialog |
+| Select a character | Tap the name tag or use Seçilen kişiye geç in the social dialog |
 | Social interaction | Tap another resident’s body or use Menü → Sosyalleş |
 | Pan | Drag with mouse or finger |
 | Zoom | Wheel, pinch, + or − |
@@ -24,7 +24,8 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 | Follow selected character | Takip. Drag or reset to stop. |
 | Undo and redo | Geri al and Yinele, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl+Y. Last 40 changes in the current build session. |
 | Build mode | İnşaat button or Menu → İnşaat modu (D): walls, windows, doors, floors, paint, roof, fence, parcels, place/move/delete furniture |
-| Menu | ☰ button, bottom left |
+| Menu | ☰ button, bottom left. Grouped into Ev, Hane, Ayarlar and Geri alınamaz |
+| Keyboard shortcuts | ? or Menü → Kısayollar |
 
 The actor walks to furniture before applying a timed effect. Tap the sofa to choose Otur (sit) or Uyu (sleep). Tap a queued step or press Escape to cancel the current step. Effects apply only at completion, except for sleep. Tap a need to use the item with the largest reachable matching gain among available items. Furniture takes part in the action: the fridge door swings open, and the phone handset or a book leaves the furniture while the character uses it and returns afterwards. Hunger (shown as fullness), energy, hygiene, fun, social and bladder satisfaction decay only during active simulation. Each meter loses a share of its current value: the listed per-minute rate applies at 100 and shrinks in proportion as the meter empties, so needs fall fast when full and slowly when low. All six meters range from 0 to 100. Mood weighs the mean (65%) and the lowest meter (35%), with overrides at 25 and 10. Prices are metadata for a future shop. The in-game calendar follows your browser’s local date and time zone when you start or reset a world; seasons adjust how quickly needs fall (for example faster hygiene loss in summer, faster energy loss in winter). Build mode pauses the clock and needs.
 

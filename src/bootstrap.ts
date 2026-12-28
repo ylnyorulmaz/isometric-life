@@ -1,10 +1,10 @@
 import { NewerSaveError } from "./saves";
 import { start } from "./main";
+import { friendly, installErrorHandlers, log } from "./log";
 
+installErrorHandlers();
 start().catch((error) => {
-  console.error(error);
+  log("error", "Oyun başlatılamadı", error);
   document.querySelector<HTMLElement>("#hint")!.textContent =
-    error instanceof NewerSaveError
-      ? "Bu kayıt daha yeni bir sürümle oluşturulmuş. Sayfayı yenile. Kayıt üzerine yazılmadı."
-      : "Oda veya kayıt yüklenemedi. Kayıt üzerine yazılmadı.";
+    error instanceof NewerSaveError ? friendly.newerSave : friendly.load;
 });

@@ -87,7 +87,7 @@
       }
       #status {
         display: block;
-        font-size: 12px;
+        font-size: 13px;
         color: #547268;
       }
       @media (max-width: 650px) {
@@ -128,7 +128,7 @@
         box-shadow: 0 5px 20px #57382016;
         border-radius: 18px;
         padding: 9px 12px;
-        width: 318px;
+        width: 340px;
       }
       #needs summary {
         font-size: 13px;
@@ -149,7 +149,7 @@
         border-radius: 8px;
         background: transparent;
         color: #254539;
-        font: 600 12px system-ui;
+        font: 600 14px system-ui;
         padding: 6px;
         text-align: left;
       }
@@ -162,7 +162,7 @@
       }
       #needs i {
         grid-column: 1/-1;
-        height: 6px;
+        height: 10px;
         background: linear-gradient(
           to right,
           var(--tone) var(--value),
@@ -221,7 +221,7 @@
       #actions button,
       #cancel {
         position: static;
-        font-size: 12px;
+        font-size: 13px;
         padding: 7px 11px;
         box-shadow: none;
         min-height: 34px;
@@ -276,7 +276,7 @@
       }
       #day,
       #pace {
-        font-size: 12px;
+        font-size: 13px;
         color: #547268;
       }
       #pace:empty {
@@ -298,7 +298,7 @@
         border-radius: 9px;
         background: #f1ead9;
         color: #254539;
-        font: 600 12px system-ui;
+        font: 600 13px system-ui;
         cursor: pointer;
       }
       #speed button:hover {
@@ -316,7 +316,7 @@
       }
   #who {
         margin: 2px 6px 6px;
-        font-size: 12px;
+        font-size: 14px;
         font-weight: 600;
         color: #547268;
         overflow: hidden;
@@ -551,7 +551,7 @@
         color: #fff;
       }
       #build-status {
-        font-size: 12px;
+        font-size: 13px;
         color: #547268;
       }
       #build-context {
@@ -650,7 +650,7 @@
         #needs{top:148px}
         #build-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
         #build-tools button{padding:5px 3px;min-height:34px}
-        #build-status{display:none}
+        #build-status{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         #build-context [data-pane]{scrollbar-width:none}
         #build-context{gap:4px}
       }
@@ -674,7 +674,7 @@
         #build{left:auto;right:6px;top:6px;bottom:auto;transform:none;width:246px;max-height:calc(100dvh - 12px);overflow:auto}
         #build-tools,#build-context [data-pane],#build-actions{display:flex;flex-wrap:wrap;overflow:visible}
         #build-context{display:block}
-        #build-status{display:none}
+        #build-status{font-size:12px}
         #build button{padding:5px 7px;min-height:33px;font-size:12px}
         body.editing nav{left:10px;right:auto;bottom:var(--safe);transform:none}
         body.editing #view-tools{top:8px;bottom:auto}
@@ -754,7 +754,7 @@
       #task:has(#plan:not([hidden])){width:max-content;border-radius:18px}
       #plan{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
       #steps{display:flex;align-items:center;overflow-x:auto;gap:5px;scrollbar-width:thin;max-width:min(calc(100vw - 132px),480px)}
-      #plan button{position:static;box-shadow:none;min-height:34px;font-size:12px;padding:6px 10px;flex:none;border-radius:13px}
+      #plan button{position:static;box-shadow:none;min-height:34px;font-size:13px;padding:6px 10px;flex:none;border-radius:13px}
       #steps button{padding-inline:8px;background:#edeada;color:#214d41}
       #steps button:first-child{background:#214d41;color:white}
       #steps button[data-wait]{background:#ffdfa6;color:#623d0c}
@@ -790,6 +790,24 @@
       #neighborhood p {margin:6px 0 0;font-size:13px}
     </style>
     <style>
+      .menu-heading{padding:8px 10px 2px;font:700 11px system-ui;letter-spacing:.6px;text-transform:uppercase;color:#7b8a80}
+      .menu-heading:not(:first-of-type){border-top:1px solid #e5dcc6;margin-top:4px;padding-top:10px}
+      .menu-danger{color:#a4472f}
+      #menu button.danger:not(:disabled){color:#9c3922}
+      #menu button.danger:not(:disabled):hover{background:#f8e5d9}
+      #pause-badge{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;padding:8px 16px;border-radius:16px;background:#214d41;color:#fffaf0;font:600 14px system-ui;box-shadow:0 5px 20px #57382026;pointer-events:none;white-space:nowrap}
+      body.editing #pause-badge{display:none}
+      @media(max-width:740px){#pause-badge{top:auto;bottom:calc(var(--safe) + 150px);font-size:13px;padding:7px 13px}}
+      #error-note:not([hidden]){position:fixed;z-index:31;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(520px,92vw);padding:10px 8px 10px 16px;border-radius:14px;background:#fff4ec;color:#7a2d1c;border:1px solid #e9b9a3;box-shadow:0 8px 28px #57382030;font:600 14px/1.4 system-ui}
+      #error-note button{position:static;padding:0;width:36px;height:36px;justify-content:center;border-radius:10px;background:transparent;color:#7a2d1c;box-shadow:none;font-size:20px}
+      #social-choices button{flex-direction:column;gap:3px;line-height:1.2}
+      #social-choices small{font:500 12px system-ui;opacity:.8}
+      body.no-webgl :is(nav,#view-tools,#needs,#open-journal,#menu-button,#decorate-toggle,#task,#pause-badge){display:none!important}
+      #shortcuts{width:min(420px,94vw)}
+      #shortcuts dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:16px 0 0;font-size:14px}
+      #shortcuts dt{font:600 13px ui-monospace,monospace;background:#f1ead9;border-radius:7px;padding:3px 8px;justify-self:start;white-space:nowrap}
+      #shortcuts dd{margin:0;align-self:center;color:#3a574c}
+      #shortcuts-close{background:#214d41;color:#fff}
       #journal{width:min(840px,94vw);max-width:94vw;padding:0;background:#fffbef;max-height:min(90dvh,var(--journal-height,90dvh));overscroll-behavior:contain}
       #journal header,#journal footer,#journal .dates{display:flex;align-items:center;gap:8px;padding:12px 20px}
       #journal header{background:#214d41;color:#fff9e9}
@@ -851,7 +869,7 @@
         #build-tools button{justify-content:center}
         #build-context:has([data-pane="lot"]:not([hidden])){flex-direction:column}
         #build-context [data-pane]{min-width:0}
-        #build-status{display:none}
+        #build-status{font-size:14px}
         #build button{font-size:14px;padding-inline:12px}
         #build-actions{overflow:auto}
         #build-context button{scroll-snap-align:start}
@@ -914,16 +932,21 @@
     </button>
     <div id="menu" hidden>
       <b>Menü</b>
-      <button id="journal-menu">Günlük · J</button>
-      <button id="show-map">Mahalle haritası · M</button>
-      <button id="birds">Kuş sesleri · Açık</button>
-      <button id="evening">Akşam rutini · Yemek, yıkan, uyu</button>
-      <button id="socialize">Sosyalleş</button>
+      <span class="menu-heading">Ev</span>
+      <button id="journal-menu" title="Günlük sayfasını aç (J)">Günlük · J</button>
+      <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
+      <button id="evening" title="Seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · Yemek, yıkan, uyu</button>
+      <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <span class="menu-heading">Hane</span>
       <button id="new-character">Yeni karakter</button>
       <button id="new-pet">Yeni evcil hayvan</button>
       <button id="edit-personality">Kişiliği düzenle</button>
-      <button id="decorate-menu" aria-pressed="false">İnşaat modu</button>
-    <button id="shuffle" disabled>
+      <button id="decorate-menu" aria-pressed="false" title="Duvar, zemin ve eşyaları düzenle (D)">İnşaat modu · D</button>
+      <span class="menu-heading">Ayarlar</span>
+      <button id="birds">Kuş sesleri · Açık</button>
+      <button id="show-shortcuts" title="Klavye kısayollarını göster (?)">Kısayollar · ?</button>
+      <span class="menu-heading menu-danger">Geri alınamaz</span>
+    <button id="shuffle" class="danger" disabled title="Evdeki mobilyaları rastgele yeniden dizer">
       <svg viewBox="0 0 24 24">
         <path
           d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"
@@ -931,8 +954,8 @@
       >Yeni Mobilya Düzeni
     </button>
 
-      <button id="delete-character">Karakteri sil</button>
-      <button id="new-game">Yeni oyun</button>
+      <button id="delete-character" class="danger">Karakteri sil</button>
+      <button id="new-game" class="danger">Yeni oyun</button>
       <small id="menu-note"></small>
     </div>
     <dialog id="pet-creator" aria-labelledby="pet-title">
@@ -1012,7 +1035,7 @@
         <div id="social-choices"></div>
         <p id="social-error" role="alert"></p>
         <div class="dialog-actions">
-          <button type="button" id="switch-person">Kontrolü devral</button>
+          <button type="button" id="switch-person" title="Seçtiğin kişiyi kontrol etmeye başla">Seçilen kişiye geç</button>
           <button id="social-close">Vazgeç</button>
         </div>
       </form>
@@ -1054,24 +1077,46 @@
       </div>
       <div id="build-actions">
         <button type="button" id="wall-erase" aria-pressed="false" hidden>Duvar sil</button>
-        <button type="button" id="build-undo">Geri al</button>
-        <button type="button" id="build-redo" title="Ctrl+Y">Yinele</button>
+        <button type="button" id="build-undo" title="Geri al (Ctrl+Z)">Geri al</button>
+        <button type="button" id="build-redo" title="Yinele (Ctrl+Y)">Yinele</button>
         <button type="button" id="build-rotate">Döndür ↻</button>
         <button type="button" id="build-done">Bitti</button>
       </div>
     </div>
     <div id="view-tools">
-      <button id="walls" title="Duvarlar · Kesit / Alçak / Tam">Kesit</button>
-      <button id="follow" aria-pressed="false" title="Seçili karakteri takip et">Takip</button>
+      <button id="walls" title="Duvar görünümü: Kesit · tıkla: Alçak">Kesit</button>
+      <button id="follow" aria-pressed="false" title="Kamera seçili karakteri izlesin · sürükleyince durur">Takip</button>
     </div>
     <nav aria-label="Kamera">
-      <button id="ccw" aria-label="Sola döndür (Q)">↶</button>
-      <button id="out" aria-label="Uzaklaştır">−</button>
-      <button id="reset" aria-label="Merkeze dön (Home)">⌂</button>
-      <button id="in" aria-label="Yakınlaştır">+</button>
-      <button id="cw" aria-label="Sağa döndür (E)">↷</button>
+      <button id="ccw" aria-label="Sola döndür (Q)" title="Sola döndür (Q)">↶</button>
+      <button id="out" aria-label="Uzaklaştır (−)" title="Uzaklaştır (−)">−</button>
+      <button id="reset" aria-label="Merkeze dön (Home)" title="Merkeze dön (Home)">⌂</button>
+      <button id="in" aria-label="Yakınlaştır (+)" title="Yakınlaştır (+)">+</button>
+      <button id="cw" aria-label="Sağa döndür (E)" title="Sağa döndür (E)">↷</button>
     </nav>
     <div id="cat-note" role="status"></div>
+    <div id="pause-badge" hidden>Duraklatıldı · devam için Boşluk veya 1×</div>
+    <div id="error-note" role="alert" hidden><span></span><button type="button" aria-label="Uyarıyı kapat" title="Kapat">×</button></div>
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <form method="dialog">
+        <b id="shortcuts-title">Klavye kısayolları</b>
+        <dl>
+          <dt>Boşluk</dt><dd>Duraklat / devam et</dd>
+          <dt>1 · 2 · 3</dt><dd>Oyun hızı</dd>
+          <dt>J</dt><dd>Günlük</dd>
+          <dt>M</dt><dd>Mahalle haritası</dd>
+          <dt>D</dt><dd>İnşaat modu</dd>
+          <dt>Q · E</dt><dd>Kamerayı sola / sağa döndür</dd>
+          <dt>+ · −</dt><dd>Yakınlaştır / uzaklaştır</dd>
+          <dt>Home</dt><dd>Kamerayı merkeze al</dd>
+          <dt>Esc</dt><dd>Sıradaki ilk eylemi iptal et, pencereyi kapat</dd>
+          <dt>Ctrl+Z · Ctrl+Y</dt><dd>İnşaatta geri al / yinele</dd>
+          <dt>Alt + sürükle</dt><dd>İnşaatta duvar sil</dd>
+          <dt>?</dt><dd>Bu listeyi aç</dd>
+        </dl>
+        <div class="dialog-actions"><button id="shortcuts-close">Kapat</button></div>
+      </form>
+    </dialog>
     <script src="./avlu.js"></script>
   </body>
 </html>
