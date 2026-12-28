@@ -63,10 +63,11 @@ test("personality drives idle choices but urgent needs come first", () => {
   const a = first(),
     b = first();
   assert.equal(preferredSocial(a, b), "talk");
-  a.personality.playful = 8;
+  a.personality.bond = "joke";
   assert.equal(preferredSocial(a, b), "joke");
-  a.personality.playful = 3;
-  a.personality.kind = b.personality.kind = 9;
+  a.personality.bond = "hug";
+  assert.equal(preferredSocial(a, b), "talk");
+  b.personality.bond = "hug";
   assert.equal(preferredSocial(a, b), "hug");
   b.needs.energy = 2;
   assert.equal(preferredSocial(a, b), undefined);

@@ -56,7 +56,7 @@ export function companion(
     name: first.name.toLocaleLowerCase("tr") === "deniz" ? "Ege" : "Deniz",
     cell: spot,
     look: { hair: "kisa", hairColor: "siyah", skin: "esmer", outfit: "yesil" },
-    personality: { neat: 3, outgoing: 8, active: 4, playful: 6, kind: 4 },
+    personality: { leisure: "company", bond: "joke", pace: "steady" },
     needs: initialNeeds(),
     createdAt: Math.max(Date.now(), first.createdAt + 1),
   };
@@ -99,7 +99,12 @@ export function preferredSocial(
   b: CharacterRecord,
 ): Social | undefined {
   if (
-    a.needs.social >= 40 + a.personality.outgoing * 1.5 ||
+    a.needs.social >=
+      (a.personality.leisure === "company"
+        ? 56
+        : a.personality.leisure === "books"
+          ? 36
+          : 48) ||
     [a, b].some(
       (p) =>
         Math.min(
@@ -111,8 +116,9 @@ export function preferredSocial(
     )
   )
     return;
-  if (a.personality.playful >= 6 && b.personality.playful >= 4) return "joke";
-  if (a.personality.kind >= 7 && b.personality.kind >= 6) return "hug";
+  if (a.personality.bond === "joke") return "joke";
+  if (a.personality.bond === "hug" && b.personality.bond === "hug")
+    return "hug";
   return "talk";
 }
 export function advanceSocial(
@@ -125,12 +131,12 @@ export function advanceSocial(
   event.remaining = Math.max(0, event.remaining - dt);
   if (event.remaining > 0) return false;
   for (const person of [a, b]) {
-    const { kind, playful, outgoing } = person.personality;
+    const { bond } = person.personality;
     const effects = {
-      talk: { social: 20 + outgoing, fun: 3 },
-      joke: { social: 14, fun: 10 + playful * 2 },
-      hug: { social: 20 + kind, fun: kind },
-      argue: { social: -8 - kind, fun: -6, energy: -4 },
+      talk: { social: bond === "talk" ? 29 : 22, fun: 3 },
+      joke: { social: 14, fun: bond === "joke" ? 28 : 16 },
+      hug: { social: bond === "hug" ? 30 : 21, fun: bond === "hug" ? 10 : 4 },
+      argue: { social: -13, fun: -6, energy: -4 },
     };
     apply(person.needs, effects[event.kind]);
   }

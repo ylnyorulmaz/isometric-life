@@ -1,8 +1,8 @@
 {
-  "Dengeli": {"neat":5,"outgoing":5,"active":5,"playful":5,"kind":5},
-  "Kitap kurdu": {"neat":8,"outgoing":3,"active":4,"playful":3,"kind":7},
-  "Parti yıldızı": {"neat":2,"outgoing":9,"active":7,"playful":6,"kind":1},
-  "Hayvan dostu": {"neat":4,"outgoing":2,"active":3,"playful":6,"kind":10},
-  "Sporcu": {"neat":6,"outgoing":4,"active":10,"playful":3,"kind":2},
-  "Şakacı": {"neat":2,"outgoing":6,"active":3,"playful":10,"kind":4}
+  "Dengeli": {"leisure":"variety","bond":"talk","pace":"steady"},
+  "Kitap kurdu": {"leisure":"books","bond":"talk","pace":"slow"},
+  "Parti yıldızı": {"leisure":"company","bond":"joke","pace":"brisk"},
+  "Hayvan dostu": {"leisure":"care","bond":"hug","pace":"steady"},
+  "Sporcu": {"leisure":"variety","bond":"talk","pace":"brisk"},
+  "Şakacı": {"leisure":"variety","bond":"joke","pace":"steady"}
 }

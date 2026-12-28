@@ -13,7 +13,7 @@ export function urgency(action: Action, needs: Needs, p?: Personality) {
     const gain = effect(action, key);
     if (gain <= 0) continue;
     const threshold =
-      key === "hygiene" && p ? ACT_BELOW + 3 * (p.neat - 5) : ACT_BELOW;
+      key === "hygiene" && p?.leisure === "care" ? ACT_BELOW + 8 : ACT_BELOW;
     const value = gain * Math.max(0, threshold - needs[key]);
     if (value > best) best = value;
   }
