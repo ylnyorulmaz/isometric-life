@@ -1,6 +1,11 @@
 // Sims tarzı build modu arayüzü ve araç seçimi.
 import type { Definition } from "./catalog.ts";
-import { floorSwatches, roofStyles, wallSwatches, type RoofStyle } from "./materials.ts";
+import {
+  floorSwatches,
+  roofStyles,
+  wallSwatches,
+  type RoofStyle,
+} from "./materials.ts";
 import { parcels } from "./world.ts";
 
 export type BuildTool =
@@ -66,7 +71,8 @@ const hints: Record<BuildTool, string> = {
 };
 
 export function openBuild(host: BuildHost) {
-  const menuButton = document.querySelector<HTMLButtonElement>("#decorate-menu")!;
+  const menuButton =
+    document.querySelector<HTMLButtonElement>("#decorate-menu")!;
   const panel = document.querySelector<HTMLElement>("#build")!;
   const toolHost = document.querySelector<HTMLElement>("#build-tools")!;
   const context = document.querySelector<HTMLElement>("#build-context")!;
@@ -80,6 +86,12 @@ export function openBuild(host: BuildHost) {
   const roofHost = document.querySelector<HTMLElement>("#build-roofs")!;
   const expand = document.querySelector<HTMLButtonElement>("#build-expand")!;
   const fence = document.querySelector<HTMLButtonElement>("#build-fence")!;
+  const erase = document.querySelector<HTMLButtonElement>("#wall-erase")!;
+  erase.onclick = () =>
+    erase.setAttribute(
+      "aria-pressed",
+      String(erase.getAttribute("aria-pressed") !== "true"),
+    );
   const undoBtn = document.querySelector<HTMLButtonElement>("#build-undo")!;
 
   const toolButtons = tools.map((tool) => {
@@ -111,7 +123,9 @@ export function openBuild(host: BuildHost) {
       hostEl.append(button);
     }
     return () => {
-      for (const button of hostEl.querySelectorAll<HTMLButtonElement>("button")) {
+      for (const button of hostEl.querySelectorAll<HTMLButtonElement>(
+        "button",
+      )) {
         const id = list.find((s) => button.textContent?.includes(s.label))?.id;
         if (id) button.setAttribute("aria-pressed", String(id === current()));
       }
@@ -190,6 +204,8 @@ export function openBuild(host: BuildHost) {
     toggle.setAttribute("aria-pressed", String(active));
     panel.hidden = !active;
     const tool = host.tool();
+    erase.hidden = tool !== "wall" || !active;
+    if (erase.hidden) erase.setAttribute("aria-pressed", "false");
     status.textContent = hints[tool];
     for (const { button, id } of toolButtons)
       button.setAttribute("aria-pressed", String(id === tool));

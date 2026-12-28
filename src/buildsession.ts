@@ -52,12 +52,20 @@ export function attachWallStroke(
     setWallStroke: (e: Edge | undefined) => void;
   },
 ) {
+  canvas.addEventListener("lostpointercapture", () =>
+    deps.setWallStroke(undefined),
+  );
   canvas.addEventListener("pointercancel", () => deps.setWallStroke(undefined));
   canvas.addEventListener(
     "pointerdown",
     (e) => {
       if (!deps.isBuilding() || deps.getTool() !== "wall" || e.button !== 0)
         return;
+      // A second finger hands control to the camera and cancels the stroke.
+      if (!e.isPrimary || deps.getWallStroke() !== undefined) {
+        deps.setWallStroke(undefined);
+        return;
+      }
       const detail = deps.pickDetail(e);
       if (detail && e.isPrimary) {
         canvas.setPointerCapture(e.pointerId);
@@ -76,7 +84,17 @@ export function attachWallStroke(
       const detail = deps.pickDetail(e);
       deps.setWallStroke(undefined);
       if (!detail) return;
+      const erase =
+        e.altKey ||
+        document.querySelector("#wall-erase")?.getAttribute("aria-pressed") ===
+          "true";
       if (detail.edge === start) {
+        if (
+          erase &&
+          !deps.world.structure.edges.has(start) &&
+          !deps.world.structure.openings.some((o) => o.edge === start)
+        )
+          return;
         if (
           toggleEdge(
             deps.world.structure,
@@ -97,7 +115,7 @@ export function attachWallStroke(
         detail.edge,
         deps.world.lotW,
         deps.world.lotD,
-        !e.altKey,
+        !erase,
       );
       deps.refreshWorld();
       deps.saveSoon();
