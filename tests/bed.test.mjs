@@ -69,3 +69,32 @@ test("sleepers lie along the bed with the head at the headboard", () => {
         assert.equal(rig.body.position.length(), 0);
       }
 });
+
+test("a runner stays on the treadmill belt and faces the console", () => {
+  const mills = [
+    { x: 6, z: 4, w: 2, d: 3, rot: 0, data: { model: "treadmill" } },
+    { x: 4, z: 6, w: 3, d: 2, rot: 1, data: { model: "treadmill" } },
+  ];
+  for (const mill of mills)
+    for (const yaw of [0, Math.PI / 2, Math.PI]) {
+      const rig = character(new Scene());
+      rig.actor.rotation.y = yaw;
+      rig.actor.position.set(5.5, 0.05, 8.5);
+      pose(rig, mill, "run", 1.3, 4);
+      const head = rig.eyes[0].getWorldPosition(new Vector3());
+      const foot = rig.ankles[0].getWorldPosition(new Vector3());
+      for (const v of [head, foot]) {
+        assert.ok(v.x > mill.x && v.x < mill.x + mill.w, "over the belt");
+        assert.ok(v.z > mill.z && v.z < mill.z + mill.d, "over the belt");
+      }
+      assert.ok(foot.y > 0.2, "standing on the deck");
+      // The console end is the low z end, or the low x end when turned.
+      const forward = new Vector3(0, 0, 1).applyQuaternion(
+        rig.body.getWorldQuaternion(new rig.body.quaternion.constructor()),
+      );
+      if (mill.rot) assert.ok(forward.x < -0.9);
+      else assert.ok(forward.z < -0.9);
+      resetPose(rig);
+      assert.equal(rig.body.position.length(), 0);
+    }
+});
