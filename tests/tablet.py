@@ -41,6 +41,30 @@ def pinch(page):
     send('touchEnd',[])
     session.detach()
 
+def run_tap(page):
+    # A tap walks, a newer tap replaces that walk and a double tap runs.
+    page.tap("[data-speed=pause]")
+    vp=page.viewport_size
+    steps=page.locator('#steps button')
+    for fx,fy in [(0.5,0.55),(0.45,0.6),(0.55,0.5),(0.4,0.45),(0.6,0.62),(0.35,0.6)]:
+        x,y=vp['width']*fx,vp['height']*fy
+        page.touchscreen.tap(x,y)
+        page.wait_for_timeout(500)
+        if steps.count()!=1 or 'Yürü' not in steps.first.inner_text():
+            if page.locator('#cancel').is_visible():
+                page.tap('#cancel')
+            continue
+        page.touchscreen.tap(x+36,y+18)
+        page.wait_for_timeout(500)
+        expect(steps).to_have_count(1)
+        page.touchscreen.tap(x,y)
+        page.touchscreen.tap(x,y)
+        expect(steps).to_have_count(1)
+        expect(steps.first).to_contain_text('Koş')
+        print('Double tap run passed')
+        return
+    raise AssertionError('no walkable spot to tap')
+
 def check(p):
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--enable-unsafe-swiftshader'])
     page=browser.new_page(has_touch=True,is_mobile=True,viewport=dict(width=768,height=1024))
@@ -76,6 +100,8 @@ def check(p):
     page.tap('#build-done')
     page.keyboard.press('j')
     expect(page.locator('#journal')).to_be_visible()
+    page.tap('#journal-close')
+    run_tap(page)
     assert not errors,errors
     browser.close()
     print('Journal and touch checks passed')

@@ -12,7 +12,7 @@ import { isCell } from "./state.ts";
 export type SavedOrder = { label: string } & (
   | { type: "need"; need: Need; animation?: Animation }
   | { type: "item"; uid: string; index: number }
-  | { type: "walk"; goal: Cell }
+  | { type: "walk"; goal: Cell; run?: boolean }
   | { type: "social"; with: number; kind: Social }
   | { type: "pet"; pet: string; kind: CareKind }
 );
@@ -69,7 +69,12 @@ function readOrder(v: unknown): SavedOrder | undefined {
       return { type: "item", label, uid: v.uid, index: v.index };
     case "walk":
       if (!isCell(v.goal)) return;
-      return { type: "walk", label, goal: [v.goal[0], v.goal[1]] };
+      return {
+        type: "walk",
+        label,
+        goal: [v.goal[0], v.goal[1]],
+        ...(v.run === true && { run: true }),
+      };
     case "social":
       if (!stamp(v.with) || !isSocial(v.kind)) return;
       return { type: "social", label, with: v.with, kind: v.kind };

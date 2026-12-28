@@ -20,7 +20,7 @@ import {
 } from "./social";
 import { animatePair } from "./socialPose";
 import { socialDialog } from "./socialDialog";
-import { balanced, walkPace, type Personality } from "./personality";
+import { balanced, walkPace, RUN_PACE, type Personality } from "./personality";
 import { canCross } from "./structure";
 import { houseCat } from "./cat";
 import { FRIEND, stray, strayCat } from "./strayCat";
@@ -48,6 +48,7 @@ import {
 } from "./navigation";
 import { worldScene } from "./worldscene";
 import { pose, resetPose } from "./poses";
+import { doubleTap, type GroundTap } from "./doubleTap";
 import { character } from "./actor";
 import { addItem, loadItems, removeItem, type Item, type Cell } from "./items";
 import { type Definition } from "./catalog";
@@ -127,14 +128,14 @@ const status = document.querySelector<HTMLElement>("#status")!;
 const who = document.querySelector<HTMLElement>("#who")!;
 const instruction =
   typeof navigator !== "undefined" && navigator.maxTouchPoints
-    ? "Dokun ve yürü · İki parmakla yakınlaştır"
-    : "Zemine tıkla · Sürükleyerek kaydır";
+    ? "Dokun ve yürü · Çift dokun ve koş · İki parmakla yakınlaştır"
+    : "Zemine tıkla · Çift tıkla ve koş · Sürükleyerek kaydır";
 const buildHint = "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod";
 
 type Command = { label: string } & (
   | { type: "need"; need: Need; animation?: Animation }
   | { type: "item"; item: Item; index: number }
-  | { type: "walk"; goal: Cell }
+  | { type: "walk"; goal: Cell; run?: boolean }
   | { type: "social"; other: Person; kind: Social }
   | {
       type: "pet";
@@ -151,6 +152,8 @@ type Person = {
   tag: ReturnType<typeof nameTag>;
   bar: ReturnType<typeof actionBar>;
   route: Cell[];
+  // The current route is a run order.
+  run: boolean;
   // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
   pending?: { item: Item; index: number; remaining: number; elapsed: number };
   pair?: Pair;
@@ -607,6 +610,7 @@ export async function start() {
       tag,
       bar,
       route: [],
+      run: false,
       motion: motionState(people.length + 1),
       hold: 0,
       grace: 0,
@@ -643,13 +647,23 @@ export async function start() {
   function busy(p: Person) {
     return !!(p.route.length || p.pending || p.pair || p.care);
   }
+  const isWalk = (c: Command) => c.type === "walk";
   function enqueue(person: Person, ...batch: Command[]) {
     if (building || !people.includes(person)) return false;
-    const idle = !person.queue.list.length;
-    if (!person.queue.append(batch, ticket)) {
+    // The latest order wins over walks not yet done: a new walk, run or
+    // interaction drops them and the resident heads straight to it.
+    const kept = person.queue.list.filter((e) => !isWalk(e.command)).length;
+    if (kept + batch.length > LIMIT) {
       showCatNote("Sıra dolu · En fazla " + LIMIT + " eylem");
       return false;
     }
+    if (person.queue.drop(isWalk)) {
+      // Finish the step underway, then start the next order from there.
+      person.route = person.route.slice(0, 1);
+      target.visible = false;
+    }
+    const idle = !person.queue.list.length;
+    person.queue.append(batch, ticket);
     ticket += batch.length;
     // Direct orders take over from autonomous activities. A shared
     // interaction ordered by another player-controlled resident may finish.
@@ -669,7 +683,9 @@ export async function start() {
     switch (c.type) {
       case "walk":
         if (occupied(p, c.goal)) return "wait";
-        return move(p, c.goal) ? "started" : "skip";
+        if (!move(p, c.goal)) return "skip";
+        p.run = !!c.run;
+        return "started";
       case "item":
         if (!items.includes(c.item)) return "skip";
         if (owner.has(c.item)) return "wait";
@@ -1254,7 +1270,12 @@ export async function start() {
       case "item":
         return { type: "item", label: c.label, uid: c.item.uid, index: c.index };
       case "walk":
-        return { type: "walk", label: c.label, goal: [...c.goal] };
+        return {
+          type: "walk",
+          label: c.label,
+          goal: [...c.goal],
+          ...(c.run && { run: true }),
+        };
       case "social":
         if (!byStamp(stampOf(c.other))) return;
         return { type: "social", label: c.label, with: stampOf(c.other), kind: c.kind };
@@ -1520,6 +1541,7 @@ export async function start() {
     if (!path.length) return false;
     if (person.pair) endSocial(person.pair);
     person.route = person.route.length ? path : path.slice(1);
+    person.run = false;
     dirty = true;
     if (person !== selected) return true;
     target.position.set(goal[0] + 0.5, 0.065, goal[1] + 0.5);
@@ -1536,6 +1558,7 @@ export async function start() {
     for (let node: THREE.Object3D | null = object; node; node = node.parent)
       for (const person of people) if (person.rig.actor === node) return person;
   }
+  let lastTap: GroundTap | undefined;
   function tap(event: PointerEvent) {
     const person = selected;
     if (!person) return;
@@ -1607,7 +1630,11 @@ export async function start() {
     if (!item) {
       if (!goal) return;
       if (!grid.isWalkableAt(...goal)) return notice("Bu kareye yol yok.");
-      enqueue(person, { type: "walk", goal, label: "Yürü" });
+      const here: GroundTap = { at: performance.now(), cell: goal, who: person };
+      // A second tap close by turns the walk into a run to that spot.
+      const run = doubleTap(lastTap, here);
+      lastTap = run ? undefined : here;
+      enqueue(person, { type: "walk", goal, run, label: run ? "Koş" : "Yürü" });
       return;
     }
     const order = (index: number) =>
@@ -1910,7 +1937,8 @@ export async function start() {
         else person.route = path.slice(1);
         break;
       }
-      const pace = walkPace(person.record.personality);
+      const pace =
+        walkPace(person.record.personality) * (person.run ? RUN_PACE : 1);
       const move = stepMovement(
         actor.position,
         actor.rotation.y,
@@ -1925,6 +1953,7 @@ export async function start() {
       person.record.cell = route.shift()!;
       dt = move.left / pace;
     }
+    if (!person.route.length) person.run = false;
     return travelled;
   }
 
@@ -2254,6 +2283,7 @@ export async function start() {
           person.record.personality,
           moved,
           tick.dt,
+          person.run,
         );
       } else person.motion.weight = 0;
       if (!person.route.length) interact(person, tick.dt, tick.sleeping);
