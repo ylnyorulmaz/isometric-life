@@ -916,6 +916,58 @@
         #view-tools button{padding-inline:9px}
       }
     </style>
+    <style>
+      /* Üç düzeltme: menü/katalog/form yerleşimi, rehber, kritik uyarı ve özet */
+      @media(min-width:741px) and (min-height:520px){
+        #menu{grid-template-columns:repeat(2,minmax(0,1fr));width:min(540px,calc(100vw - 24px));min-width:0;column-gap:6px;row-gap:3px;padding:10px}
+        #menu>b,#menu>.menu-heading,#menu>small{grid-column:1/-1}
+        #menu>.menu-heading:not(:first-of-type){margin-top:2px;padding-top:7px}
+        #menu button{padding:8px 10px;min-height:44px;font-size:13.5px;gap:8px;white-space:normal;text-align:left;line-height:1.2}
+        #menu #shuffle{white-space:normal}
+        #build #build-catalog{display:flex;flex-wrap:wrap;overflow-x:visible;scroll-snap-type:none;gap:4px}
+        #build-catalog button{flex:0 0 auto}
+      }
+      #creator .creator-options{padding:2px 4px 76px 2px;scroll-padding-bottom:70px}
+      @media(max-height:620px){#creator .creator-options{padding-bottom:64px;scroll-padding-bottom:58px}}
+      #guide{position:fixed;left:12px;top:168px;z-index:3;width:min(268px,calc(100vw - 24px));padding:9px 12px;border-radius:16px;background:#fffdf5f2;box-shadow:0 5px 20px #57382016;font-size:12.5px;line-height:1.35;color:#254539}
+      #guide summary{font:700 13px system-ui;cursor:pointer;color:#214d41;list-style:none;display:flex;align-items:center;gap:6px;min-height:24px}
+      #guide summary::-webkit-details-marker{display:none}
+      #guide summary::before{content:"▾";font-size:11px;color:#8a9a90}
+      #guide:not([open]) summary::before{content:"▸"}
+      #guide[data-mode="onboarding"]{border-left:4px solid #bd5534}
+      #guide[data-mode="daily"]{border-left:4px solid #348568}
+      .guide-row{display:flex;gap:7px;margin:5px 0 0;color:#5a7065;font-weight:500}
+      .guide-row>span{flex:none;width:15px;text-align:center;color:#8a9a90;font-weight:700}
+      .guide-row[data-done="true"]{color:#214d41}
+      .guide-row[data-done="true"]>span{color:#2f7d54}
+      .guide-row[data-current="true"]{background:#fdecc8;border-radius:8px;padding:3px 6px;margin-left:-6px;margin-right:-6px;color:#6f3a16;font-weight:650}
+      .guide-row[data-current="true"]>span{color:#bd5534}
+      #focus-menu.guide-pulse{animation:guidePulse 1.3s ease-in-out infinite}
+      @keyframes guidePulse{0%,100%{box-shadow:0 0 0 0 #bd553466}50%{box-shadow:0 0 0 6px #bd553422}}
+      #need-alert{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 24px)}
+      #need-alert:empty{display:none}
+      #need-alert button{position:static;background:#a9472c;color:#fff;padding:8px 13px;border-radius:14px;font:600 13px system-ui;box-shadow:0 4px 16px #57382033;min-height:36px}
+      #need-alert button:hover{background:#bd5534}
+      #day-summary{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;width:min(330px,calc(100vw - 24px));padding:16px 18px;border-radius:20px;background:#fffdf5;box-shadow:0 12px 40px #57382033;color:#254539;pointer-events:auto}
+      #day-summary b{font:bold 20px Georgia;letter-spacing:-0.4px}
+      #day-summary ul{list-style:none;padding:0;margin:10px 0 12px;display:grid;gap:6px;font-size:13.5px}
+      #day-summary li{color:#6a5a44}
+      #day-summary li[data-done="true"]{color:#214d41;font-weight:600}
+      #day-summary li[data-done="false"]{color:#9a4a2c}
+      #day-summary button{position:static;margin-left:auto;display:flex;background:#214d41;color:#fff;padding:8px 14px;border-radius:12px;font:600 13px system-ui;min-height:36px}
+      #need-warning{margin:0 6px 4px;font-size:12.5px;font-weight:700;color:#9a3a24;background:#fbe3d8;border-radius:8px;padding:5px 8px}
+      #need-warning:empty{display:none}
+      #needs button.critical{background:#fbe3d8}
+      #needs button.critical output{color:#a53c25}
+      body.editing :is(#guide,#need-alert,#day-summary){display:none!important}
+      body.no-webgl :is(#guide,#need-alert,#day-summary){display:none!important}
+      @media(max-width:740px){
+        #guide{left:10px;top:378px;width:min(262px,calc(100vw - 20px));padding:8px 10px}
+        #need-alert{top:106px}
+        #day-summary{width:min(320px,calc(100vw - 20px))}
+      }
+      @media(max-height:519px){#guide{display:none}}
+    </style>
   </head>
   <body>
     <div id="save-warning" role="alert"></div>
@@ -1095,10 +1147,15 @@
     </div>
     <details id="needs">
       <summary>İhtiyaçlar</summary>
+      <p id="need-warning" role="status"></p>
       <p id="who"></p>
       <p id="traits-summary" title="Kişilik · değiştirmek için Menü › Kişiliği düzenle"></p>
       <p id="emotion"></p>
       <div></div>
+    </details>
+    <details id="guide" hidden open>
+      <summary id="guide-title">İlk adımlar</summary>
+      <div id="guide-body"></div>
     </details>
     <button id="decorate-toggle" hidden aria-pressed="false" title="İnşaat modu (D)">
       <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9M14 6h7v7" /></svg>
@@ -1142,6 +1199,12 @@
       <button id="in" aria-label="Yakınlaştır (+)" title="Yakınlaştır (+)">+</button>
       <button id="cw" aria-label="Sağa döndür (E)" title="Sağa döndür (E)">↷</button>
     </nav>
+    <div id="need-alert" aria-live="polite"></div>
+    <section id="day-summary" hidden aria-labelledby="day-summary-title" role="dialog" aria-modal="false">
+      <b id="day-summary-title"></b>
+      <ul id="day-summary-body"></ul>
+      <button type="button" id="day-summary-close">Kapat</button>
+    </section>
     <div id="cat-note" role="status"></div>
     <div id="pause-badge" hidden>Duraklatıldı · devam için Boşluk veya 1×</div>
     <div id="error-note" role="alert" hidden><span></span><button type="button" aria-label="Uyarıyı kapat" title="Kapat">×</button></div>

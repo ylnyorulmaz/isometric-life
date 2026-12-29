@@ -24,6 +24,7 @@ import {
   advanceSocial,
   companion,
   encounter,
+  socialGains,
   socials,
   type Encounter,
   type Social,
@@ -46,7 +47,17 @@ import {
   wakes,
 } from "./simulation";
 import { createView } from "./render";
-import { apply, effect, initialNeeds, meters } from "./needs";
+import {
+  apply,
+  criticalKeys,
+  effect,
+  initialNeeds,
+  isWeary,
+  keys,
+  meters,
+  WEARY_GAIN,
+  WEARY_PACE,
+} from "./needs";
 import { needsPanel } from "./hud";
 import * as THREE from "three";
 import {
@@ -105,6 +116,18 @@ import { history, snapshot } from "./undo";
 import { timeControls } from "./timeControls";
 import { openStore } from "./store";
 import { SAVE_VERSION, upgradeSave } from "./saves";
+import {
+  emptyDaily,
+  markRaised,
+  onboardingDone,
+  onboardingStep,
+  readDaily,
+  readOnboarding,
+  type DailyState,
+  type OnboardingState,
+} from "./goals";
+import { guidePanel, type GuideAlert } from "./guide";
+import { stackTags, type TagBox } from "./tagLayout";
 import { remember, tryActions, type History } from "./ai";
 import { autonomy } from "./autonomy";
 import {
@@ -118,6 +141,7 @@ import {
   activeRate,
   isNight,
   formatMinutes,
+  MINUTES_PER_DAY,
   sanitizeClock,
   SLEEP_BOOST,
   sanitizeSpeed,
@@ -168,7 +192,13 @@ type Person = {
   // The current route is a run order.
   run: boolean;
   // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
-  pending?: { item: Item; index: number; remaining: number; elapsed: number };
+  pending?: {
+    item: Item;
+    index: number;
+    remaining: number;
+    elapsed: number;
+    ordered?: boolean;
+  };
   pair?: Pair;
   // Tending a household pet: walking over, then crouching beside it.
   care?: Care;
@@ -180,7 +210,13 @@ type Person = {
   recent: History;
 };
 
-type Pair = { a: Person; b: Person; event: Encounter; bubble: THREE.Sprite };
+type Pair = {
+  a: Person;
+  b: Person;
+  event: Encounter;
+  bubble: THREE.Sprite;
+  ordered?: boolean;
+};
 declare const HEADLESS: boolean;
 export async function start() {
   const store = await openStore();
@@ -194,6 +230,9 @@ export async function start() {
     warning.textContent =
       "Kalıcı kayıt kapalı. İlerleme yalnızca bu oturumda saklanır.";
   let clock = sanitizeClock(saved.world?.clock);
+  let currentDay = Math.floor(clock / MINUTES_PER_DAY);
+  let onboarding: OnboardingState = readOnboarding(saved.world?.onboarding);
+  let daily: DailyState = readDaily(saved.world?.daily, currentDay);
   let speed: Speed = sanitizeSpeed(saved.world?.speed);
   let paused = saved.world?.paused === true;
   // Game milliseconds since load. Stops with the simulation, scales with speed.
@@ -295,6 +334,7 @@ export async function start() {
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
+  const tagPoint = new THREE.Vector3();
   // Which wall a hanging decoration faces, or undefined with no wall there.
   function hangTurn(cell: Cell) {
     return wallFacing(
@@ -368,7 +408,7 @@ export async function start() {
   let hovered: THREE.Object3D | undefined,
     menuTarget: THREE.Object3D | undefined;
   function pointedAt(): THREE.Object3D | undefined {
-    if (people.length > 1) {
+    if (people.length) {
       const hit = ray
         .intersectObjects(
           people.map((p) => p.rig.actor),
@@ -552,6 +592,8 @@ export async function start() {
       paused,
       clock,
       speed,
+      onboarding,
+      daily,
     });
   };
   async function flush() {
@@ -731,6 +773,14 @@ export async function start() {
     actions.hidden = true;
     refreshUi();
     steps.scrollLeft = 0;
+    if (!onboarding.done) {
+      const patch: Partial<OnboardingState> = {};
+      if (batch.some((c) => c.type === "walk" && !c.run)) patch.walk = true;
+      if (batch.some((c) => c.type === "walk" && c.run)) patch.run = true;
+      if (batch.some((c) => c.type === "item" || c.type === "need"))
+        patch.interact = true;
+      if (Object.keys(patch).length) saveOnboarding(patch);
+    }
     return true;
   }
   function execute(p: Person, c: Command): Outcome {
@@ -743,7 +793,9 @@ export async function start() {
       case "item":
         if (!items.includes(c.item)) return "skip";
         if (owner.has(c.item)) return "wait";
-        return useItem(p, c.item, c.index) ? "started" : "skip";
+        return useItem(p, c.item, c.index, undefined, true)
+          ? "started"
+          : "skip";
       case "need": {
         let claimed = false;
         const ok = tryActions(
@@ -757,7 +809,7 @@ export async function start() {
             }
             return gain;
           },
-          (item, index) => useItem(p, item, index),
+          (item, index) => useItem(p, item, index, undefined, true),
         );
         return ok ? "started" : claimed ? "wait" : "skip";
       }
@@ -783,7 +835,9 @@ export async function start() {
           (c.other === selected && choosing)
         )
           return "wait";
-        return startSocial(p, c.other, c.kind) ? "started" : "skip";
+        return startSocial(p, c.other, c.kind, undefined, true)
+          ? "started"
+          : "skip";
       case "pet":
         return startCare(p, c.pet, c.kind);
     }
@@ -894,6 +948,96 @@ export async function start() {
     clearTimeout(catTimer);
     catNotePanel.textContent = text;
     catTimer = setTimeout(() => (catNotePanel.textContent = ""), 3200);
+  }
+  const guide = guidePanel({
+    onAlert: (alert) => {
+      const person =
+        people.find((p) => p.record.personKey === alert.personKey) ??
+        people.find((p) => p.record.name === alert.name);
+      if (!person) return;
+      select(person);
+      const { x, z } = person.rig.actor.position;
+      cam.focus(x, z);
+      dirty = true;
+    },
+  });
+  function refreshGuide() {
+    guide.render({ onboarding, people: people.length, daily, day: currentDay });
+    const step = onboarding.done
+      ? "done"
+      : onboardingStep(onboarding, people.length);
+    const pulse = !building && step === "switch";
+    focusMenu?.classList?.toggle?.("guide-pulse", pulse);
+  }
+  function saveOnboarding(patch: Partial<OnboardingState>) {
+    if (onboarding.done) return;
+    const next = { ...onboarding, ...patch };
+    if (onboardingDone(next, people.length)) {
+      onboarding = {
+        walk: true,
+        run: true,
+        interact: true,
+        switched: true,
+        done: true,
+      };
+      showCatNote("İlk adımlar tamam! Bugünün hedefi seni bekliyor.");
+      log("İlk adımlar tamamlandı.");
+    } else onboarding = next;
+    refreshGuide();
+    saveSoon();
+  }
+  const criticalAlerts = new Set<string>();
+  function checkCriticals() {
+    const alerts: GuideAlert[] = [];
+    for (const p of people) {
+      for (const k of criticalKeys(p.record.needs)) {
+        const id = (p.record.personKey ?? p.record.name) + ":" + k;
+        alerts.push({
+          id,
+          personKey: p.record.personKey,
+          name: p.record.name,
+          need: k,
+          text: "⚠ " + p.record.name + " · " + meters[k].label + " kritik",
+        });
+        if (!criticalAlerts.has(id)) {
+          criticalAlerts.add(id);
+          showCatNote(
+            "⚠ " + p.record.name + " · " + meters[k].label + " kritik!",
+          );
+          log(
+            p.record.name +
+              " · " +
+              meters[k].label +
+              " kritik seviyeye düştü.",
+          );
+          saveSoon();
+        }
+      }
+    }
+    for (const id of [...criticalAlerts])
+      if (!alerts.some((a) => a.id === id)) criticalAlerts.delete(id);
+    guide.alerts(alerts);
+  }
+  function finishDay(ended: number, next: number) {
+    const critical: { name: string; needs: Need[] }[] = [];
+    for (const p of people) {
+      const lacks = criticalKeys(p.record.needs);
+      if (!lacks.length) continue;
+      critical.push({ name: p.record.name, needs: lacks });
+      apply(p.record.needs, { fun: -6, social: -4 });
+      log(
+        p.record.name +
+          " günü kritik ihtiyaçla kapattı: " +
+          lacks.map((k) => meters[k].label).join(", ") +
+          ".",
+      );
+    }
+    guide.summary({ day: ended, daily: readDaily(daily, ended), critical });
+    log("Gün " + (ended + 1) + " bitti.");
+    daily = emptyDaily(next);
+    currentDay = next;
+    refreshGuide();
+    saveSoon();
   }
   // Cats napping on a sofa where someone sleeps. See tickNaps.
   type Nap = { pet: PetEntry; sleeper: Person; item: Item; lap: boolean };
@@ -1035,7 +1179,13 @@ export async function start() {
         : socials[event.kind].verb + " · " + Math.ceil(event.remaining) + " sn";
     if (socialStatus.textContent !== text) socialStatus.textContent = text;
   }
-  function startSocial(a: Person, b: Person, kind: Social, planned?: Cell[]) {
+  function startSocial(
+    a: Person,
+    b: Person,
+    kind: Social,
+    planned?: Cell[],
+    ordered = false,
+  ) {
     if (
       building ||
       a === b ||
@@ -1053,7 +1203,7 @@ export async function start() {
     b.route = b.route.slice(0, 1);
     const bubble = socialBubble(kind);
     scene.add(bubble);
-    a.pair = b.pair = { a, b, event: encounter(kind), bubble };
+    a.pair = b.pair = { a, b, event: encounter(kind), bubble, ordered };
     if (selected === a || selected === b) {
       choosing = undefined;
       actions.hidden = true;
@@ -1094,6 +1244,18 @@ export async function start() {
         pair.a.record.name + " ve " + pair.b.record.name + " " + ending + ".",
       );
       if (milestone) log(milestone);
+      if (pair.ordered) {
+        const gainsA = socialGains(pair.event.kind, pair.a.record);
+        const gainsB = socialGains(pair.event.kind, pair.b.record);
+        const raised = keys.filter(
+          (k) => effect(gainsA, k) > 0 || effect(gainsB, k) > 0,
+        );
+        daily = markRaised(
+          { ...daily, social: daily.social + 1 },
+          raised,
+        );
+        refreshGuide();
+      }
       if (selected === pair.a || selected === pair.b) {
         status.textContent = "✓ " + socials[pair.event.kind].label;
         update(selected.record.needs, selected.record.emotion);
@@ -1715,6 +1877,7 @@ export async function start() {
         btn.onclick = () => {
           // The household may have changed while the list was open.
           if (!people.includes(p)) return showRoster(true);
+          if (p !== selected) saveOnboarding({ switched: true });
           select(p);
           const { x, z } = p.rig.actor.position;
           cam.focus(x, z);
@@ -1747,8 +1910,22 @@ export async function start() {
     enqueue(person, { type: "need", need: key, label: meters[key].label });
   });
   update(selected!.record.needs, selected!.record.emotion);
+  refreshGuide();
+  checkCriticals();
 
   function move(person: Person, goal: Cell, planned?: Cell[]) {
+    if (
+      people.some(
+        (other) =>
+          other !== person &&
+          ((other.record.cell[0] === goal[0] &&
+            other.record.cell[1] === goal[1]) ||
+            (other.route[0] &&
+              other.route[0][0] === goal[0] &&
+              other.route[0][1] === goal[1])),
+      )
+    )
+      return false;
     const from = person.route[0] || person.record.cell;
     const path = planned ?? pathTo(reservedFor(person), from, goal, pathCtx());
     if (!path.length) return false;
@@ -1913,6 +2090,10 @@ export async function start() {
     saveSoon,
     notice,
     showEdgePreview: walls.showEdgePreview,
+    onPlace: () => {
+      daily = { ...daily, placed: daily.placed + 1 };
+      refreshGuide();
+    },
   });
   buildTap = createBuildTap(buildDeps());
   attachWallStroke(canvas, {
@@ -1932,6 +2113,7 @@ export async function start() {
     item: Item,
     index: number,
     planned?: Cell[],
+    ordered = false,
   ) {
     const mine = person === selected;
     const held = owner.get(item);
@@ -1956,7 +2138,13 @@ export async function start() {
     const action = item.data.interactions[index];
     clearPending(person);
     owner.set(item, person);
-    person.pending = { item, index, remaining: action.duration, elapsed: 0 };
+    person.pending = {
+      item,
+      index,
+      remaining: action.duration,
+      elapsed: 0,
+      ordered,
+    };
     if (!mine) return true;
     choosing = undefined;
     actions.hidden = true;
@@ -2019,7 +2207,14 @@ export async function start() {
     const sleep = isSleep(action);
     const done = sleep
       ? wakes(needs, clock, everyone)
-      : stepAction(needs, action, pending, dt, personality);
+      : stepAction(
+          needs,
+          action,
+          pending,
+          dt,
+          personality,
+          isWeary(needs) ? WEARY_GAIN : 1,
+        );
     if (!done) {
       if (mine) {
         progress.hidden = false;
@@ -2063,6 +2258,13 @@ export async function start() {
     if (!sleep)
       practice(person, clock - pending.elapsed, itemActivity(pending.item, pending.index));
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
+    if (pending.ordered) {
+      const raised = keys.filter((k) => effect(action, k) > 0);
+      if (raised.length) {
+        daily = markRaised(daily, raised);
+        refreshGuide();
+      }
+    }
     clearPending(person);
     if (mine) {
       update(person.record.needs, person.record.emotion);
@@ -2155,7 +2357,9 @@ export async function start() {
         break;
       }
       const pace =
-        walkPace(person.record.personality) * (person.run ? RUN_PACE : 1);
+        walkPace(person.record.personality) *
+        (person.run ? RUN_PACE : 1) *
+        (isWeary(person.record.needs) ? WEARY_PACE : 1);
       const move = stepMovement(
         actor.position,
         actor.rotation.y,
@@ -2200,6 +2404,7 @@ export async function start() {
     const person = spawn(record);
     people.push(person);
     select(person);
+    refreshGuide();
     if (roster && !roster.hidden) showRoster(true);
     log(record.name + " eve taşındı.");
     void flush();
@@ -2229,6 +2434,7 @@ export async function start() {
     people.splice(people.indexOf(person), 1);
     selected = undefined;
     select(people[0]);
+    refreshGuide();
     if (roster && !roster.hidden) showRoster(true);
   }
   // Without lasting storage a reload would lose both houses, so the street
@@ -2403,6 +2609,7 @@ export async function start() {
     syncSpeed();
     refreshUi();
     buildUi.refresh();
+    refreshGuide();
     dirty = true;
   }
   const menu = openMenu({
@@ -2617,6 +2824,8 @@ export async function start() {
       people,
     );
     clock = tick.clock;
+    const today = Math.floor(clock / MINUTES_PER_DAY);
+    while (currentDay < today) finishDay(currentDay, currentDay + 1);
     if (sleeping !== tick.sleeping) {
       sleeping = tick.sleeping;
       syncSpeed();
@@ -2692,6 +2901,32 @@ export async function start() {
     }
     if (visitor.walking) dirty = true;
   }
+  // İlk adımların "parlayan eşya" hedefi: seçili karaktere en yakın,
+  // erişilebilir ve boşta duran eşya.
+  function guideItem(): Item | undefined {
+    const person = selected;
+    if (!person || building) return undefined;
+    const from = person.route[0] || person.record.cell;
+    let best: Item | undefined;
+    let nearest = Infinity;
+    for (const item of items) {
+      if (!item.data.interactions.length || item.data.wall || owner.has(item))
+        continue;
+      const reachable = approachCells(item, from, pathCtx()).some(
+        ([x, z]) => grid.isWalkableAt(x, z) && !occupied(person, [x, z]),
+      );
+      if (!reachable) continue;
+      const distance = Math.hypot(
+        item.x + item.w / 2 - (from[0] + 0.5),
+        item.z + item.d / 2 - (from[1] + 0.5),
+      );
+      if (distance < nearest) {
+        nearest = distance;
+        best = item;
+      }
+    }
+    return best;
+  }
   function frame(now: number) {
     if (document.hidden) {
       last = now;
@@ -2721,30 +2956,118 @@ export async function start() {
       )
     )
       dirty = true;
-    if (elapsed >= 0.2 && selected) {
-      update(selected.record.needs, selected.record.emotion);
+    if (elapsed >= 0.2) {
+      if (selected) update(selected.record.needs, selected.record.emotion);
+      checkCriticals();
       elapsed = 0;
     }
     showClock();
     const position = selected?.rig.actor.position;
     if (position) cam.track(position.x, position.z);
+    const guideStep = onboarding.done
+      ? "done"
+      : onboardingStep(onboarding, people.length);
+    const guideLit =
+      !building && !loadingEdit && guideStep === "interact"
+        ? guideItem()?.model
+        : undefined;
     const lit =
       building || loadingEdit
         ? undefined
         : hovered && isVisible(hovered)
           ? hovered
           : actions.hidden
-            ? undefined
+            ? guideLit
             : menuTarget;
     if (glow.set(lit)) dirty = true;
     const roofed =
       building && buildTool === "roof" && worldState.roof !== "none";
-    for (const p of people) {
+    const hoveredPerson = hovered
+      ? people.find((p) => p.rig.actor === hovered)
+      : undefined;
+    const ppu = innerHeight / Math.max(1e-6, camera.top - camera.bottom);
+    // İzometrik kamerada dünya dikey ekseni ekrana eğim kosinüsü kadar yansır.
+    // Etiket ile çubuk arasındaki boşluğun ekranda doğru kalması için gerçek
+    // dikey ölçeği (px / dünya birimi) ölçüyoruz.
+    tagPoint.set(0, 0, 0);
+    tagPoint.project(camera);
+    const zero = tagPoint.y;
+    tagPoint.set(0, 1, 0);
+    tagPoint.project(camera);
+    const ypp = Math.max(1, Math.abs(tagPoint.y - zero) * 0.5 * innerHeight);
+    const LABEL_GAP = 4;
+    const tagBoxes: TagBox[] = [];
+    const tagBase: number[] = [];
+    const tagCounts: ({ fill: number; text: string } | undefined)[] = [];
+    for (const [i, p] of people.entries()) {
+      p.tag.update(p.record.name, p === selected, p === hoveredPerson);
+      let baseY = 2.72;
+      if (p.pair) {
+        const partner = p.pair.a === p ? p.pair.b : p.pair.a;
+        const near =
+          p.rig.actor.position.distanceToSquared(camera.position) <
+          partner.rig.actor.position.distanceToSquared(camera.position);
+        baseY = near ? 2.58 : 3.02;
+      }
+      tagBase[i] = baseY;
+      const h = (p.tag.height ?? 0.56) * ppu;
+      const w = (p.tag.width ?? 1.6) * ppu;
+      const count = !roofed && !building ? countdown(p) : undefined;
+      tagCounts[i] = count;
+      const barPx = (p.bar.height ?? 0.72) * ppu;
+      const barW = (p.bar.width ?? 2.5) * ppu;
+      tagPoint.copy(p.rig.actor.position);
+      tagPoint.y += baseY;
+      tagPoint.project(camera);
+      const sx = (tagPoint.x * 0.5 + 0.5) * innerWidth;
+      const sy = (-tagPoint.y * 0.5 + 0.5) * innerHeight;
+      // Etiket ve görünen eylem çubuğu tek blok gibi istiflenir; böylece
+      // sosyal çiftte birinin çubuğu diğerinin etiketinin üstüne binmez.
+      const above = count ? barPx + LABEL_GAP : 0;
+      tagBoxes.push({
+        id: String(i),
+        x: sx,
+        top: sy - h / 2 - above,
+        width: Math.max(w, count ? barW : 0),
+        height: h + above,
+        priority: p === selected ? 2 : p === hoveredPerson ? 1 : 0,
+      });
+    }
+    const placements = stackTags(tagBoxes);
+    const blockTop = new Map<Person, number>();
+    for (const [i, p] of people.entries()) {
       p.tag.sprite.visible = !roofed;
-      // Stay just above the name tag, which moves during a conversation.
-      p.bar.sprite.position.y = p.tag.sprite.position.y + 0.4;
-      const left = !roofed && !building ? countdown(p) : undefined;
+      const lift = placements[i]?.lift ?? 0;
+      const tagY = tagBase[i] + lift / ypp;
+      if (p.tag.setLift) p.tag.setLift(tagY);
+      else p.tag.sprite.position.y = tagY;
+      const tagH = p.tag.height ?? 0.56;
+      const barH = p.bar.height ?? 0.72;
+      // Çubuk etiketin LABEL_GAP px üstünde durur; ekran ölçüsünü dünya y'sine çevir.
+      p.bar.sprite.position.y =
+        tagY + ((tagH / 2 + barH / 2) * ppu + LABEL_GAP) / ypp;
+      const left = tagCounts[i];
+      blockTop.set(
+        p,
+        tagY +
+          (tagH * ppu * 0.5 + (left ? barH * ppu + LABEL_GAP : 0)) / ypp,
+      );
       if (left ? p.bar.show(left.fill, left.text) : p.bar.hide()) dirty = true;
+    }
+    // Konuşma balonu, çiftin istiflenmiş etiket ve çubuklarının üstünde durur.
+    const raised = new Set<Pair>();
+    for (const p of people) {
+      const pair = p.pair;
+      if (!pair || pair.a !== p || raised.has(pair)) continue;
+      raised.add(pair);
+      const top = Math.max(
+        blockTop.get(pair.a) ?? 0,
+        blockTop.get(pair.b) ?? 0,
+      );
+      pair.bubble.position.y =
+        top +
+        (10 + 0.555 * ppu) / ypp +
+        0.05 * Math.sin(pair.event.remaining * 5);
     }
     if (dirty)
       for (const { animal, view } of pets)

@@ -50,6 +50,9 @@ export type WorldRecord = {
   strayTrust?: number;
   // Running actions and plans, restored after a reload. See resume.ts.
   activities?: import("./resume.ts").SavedActivity[];
+  // Etkileşimli ilk adımlar ve günlük hedef ilerlemesi.
+  onboarding?: import("./goals.ts").OnboardingState;
+  daily?: import("./goals.ts").DailyState;
   key: "world";
   layout: Record<string, Cell>;
   camera: CameraState;
