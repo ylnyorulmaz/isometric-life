@@ -129,3 +129,9 @@ Catalog entries marked `outdoor: true` are available in build mode and excluded 
 Each game day has an editable page. Notes are saved with the household in this browser's IndexedDB and are erased by Her şeyi sıfırla. The 240 most recent automatic events are retained separately from personal pages. Identical events have a one-hour cooldown in game time.
 
 Run `npm test` for the unit and simulation suites. After `npm run build`, the optional browser checks use Python Playwright and Chromium. Run `python -m pip install playwright`, `python -m playwright install chromium`, then `python tests/tablet.py`. Set the CHROMIUM environment variable to use another Chromium executable. The checks use a fresh browser profile and cover layout changes, touch gestures, journal shortcuts, autosave and reload. CI runs them on every pull request in the `tablet` job, at iPad, iPad mini, iPad Air, iPad Pro and Galaxy Tab sizes in both orientations.
+
+## Living stories
+
+Open **Menü → Bugünkü isteğim** or tap the resident’s wish below the daily goals after the tutorial. Each morning, residents choose from reachable activities based on their interests, habits, pet bonds and recent encounters. A conversation after a disagreement can matter to both people. Use **Sıraya ekle** or order the matching action yourself. Completion awards +5 fun once that day and records a journal entry. Ignoring a wish carries no penalty.
+
+Each resident can act freely (default), use items only for needs below 30, or wait for your orders. Changes affect the next decision. This panel also shows the last autonomous choice in this session, familiar objects and pets’ favourite seats. The day recap includes personal wishes and recent journal moments. Version 8 saves store each resident’s choice of autonomy and current wish.

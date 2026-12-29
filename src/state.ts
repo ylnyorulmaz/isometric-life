@@ -1,3 +1,4 @@
+import { readAgency, readWish, type Wish, type Agency } from "./stories.ts";
 import { readHabits, type Habit } from "./habits.ts";
 import { readEmotion, type Emotion } from "./emotions.ts";
 import { readTies, validKey, type Ties } from "./relationships.ts";
@@ -24,6 +25,8 @@ export type CharacterRecord = {
   ties?: Ties;
   emotion?: Emotion;
   habits?: Habit[];
+  agency?: Agency;
+  wish?: Wish;
   name: string;
   look: Look;
   needs: Needs;
@@ -121,10 +124,15 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     typeof value === "object" && value !== null ? value : {}
   ) as Record<string, unknown>;
   return {
-    bedUid: typeof v.bedUid === 'string' && v.bedUid.length <= 128 ? v.bedUid : undefined,
+    bedUid:
+      typeof v.bedUid === "string" && v.bedUid.length <= 128
+        ? v.bedUid
+        : undefined,
     personKey: validKey(v.personKey) ? v.personKey : undefined,
     ties: readTies(v.ties),
     emotion: readEmotion(v.emotion),
+    agency: readAgency(v.agency),
+    wish: readWish(v.wish),
     habits: readHabits(v.habits),
     id: typeof v.id === "number" && Number.isInteger(v.id) ? v.id : undefined,
     name: sanitizeName(v.name, "Sakin " + (index + 1)),

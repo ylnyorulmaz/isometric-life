@@ -1,3 +1,5 @@
+import { candidates, planWish, fulfill, socialKey, petKey } from "./stories.ts";
+import { showStory } from "./storyView.ts";
 import { reservations } from "./reservations";
 import { due, itemActivity, learn, periods, petActivity } from "./habits.ts";
 import { showHabits } from "./habitsView.ts";
@@ -63,6 +65,7 @@ import { needsPanel } from "./hud";
 import * as THREE from "three";
 import {
   approachCells,
+  neighbors,
   gridFor,
   pathTo,
   shuffleLayout,
@@ -538,6 +541,9 @@ export async function start() {
   let choosing: Item | undefined;
   const people: Person[] = [];
   let selected: Person | undefined;
+  const story = document.querySelector<HTMLDialogElement>("#story")!;
+  const storyLink = document.querySelector<HTMLButtonElement>("#story-link")!;
+  const decisions = new WeakMap<Person,string>();
   const socialize = document.querySelector<HTMLButtonElement>("#socialize")!;
   const socialStatus = document.querySelector<HTMLElement>("#social-status")!;
   const socialPanel = document.querySelector<HTMLDialogElement>("#social")!;
@@ -910,6 +916,7 @@ export async function start() {
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
+    updateStoryLink();
     person.grace = Math.max(person.grace, grace(10));
     for (const p of people) p.tag.update(p.record.name, p === person);
     who.textContent = person.record.name;
@@ -975,7 +982,130 @@ export async function start() {
       dirty = true;
     },
   });
+  function updateStoryLink() {
+    const wish = selected?.record.wish;
+    storyLink.hidden = !onboarding.done || !selected;
+    storyLink.textContent =
+      (selected?.record.name ?? "") +
+      " · " +
+      (wish ? (wish.done ? "✓ " : "") + wish.label : "Bugün") +
+      " ›";
+  }
+  function wishOptions(p: Person) {
+    const from = p.record.cell;
+    const ctx = pathCtx();
+    // One flood fill per resident, independent of the number of objects.
+    const id = ([x, z]: Cell) => x + z * ctx.lotW;
+    const seen = new Set([id(from)]);
+    const cells = [from];
+    for (const cell of cells)
+      for (const next of neighbors(cell, ctx, grid)) {
+        if (seen.has(id(next))) continue;
+        seen.add(id(next));
+        cells.push(next);
+      }
+    const reachable = (cell: Cell) => seen.has(id(cell));
+    return candidates(
+      p.record,
+      people.map((x) => x.record),
+      items,
+      pets.map((x) => x.data),
+      map.active,
+      currentDay,
+    ).filter(({ target: t }) => {
+      if (t.type === "item")
+        return approachCells(t.item, from, ctx).some(reachable);
+      if (t.type === "social") return reachable(t.other.cell);
+      const cell = pets.find((x) => x.data === t.pet)?.animal.cell;
+      return !!cell && reachable(cell);
+    });
+  }
+  function planStories() {
+    for (const p of people)
+      planWish(p.record, wishOptions(p), map.active, currentDay);
+    updateStoryLink();
+  }
+  function creditWish(p: Person, key?: string) {
+    if (!fulfill(p.record, key, map.active, currentDay)) return;
+    apply(p.record.needs, { fun: 5 });
+    const message =
+      p.record.name + " bugün istediğini yaptı · " + p.record.wish!.label;
+    log(message);
+    showCatNote(message);
+    updateStoryLink();
+  }
+  function queueWish(p: Person) {
+    const w = p.record.wish;
+    const t = wishOptions(p).find((o) => o.key === w?.key)?.target;
+    if (!t || !w || w.done) return "Bu istek artık geçerli değil.";
+    const label = w.label;
+    let command: Command;
+    if (t.type === "social") {
+      const other = people.find((x) => x.record === t.other)!;
+      command = { type: "social", kind: t.kind, other, label };
+    } else if (t.type === "pet") {
+      command = {
+        type: "pet",
+        kind: "pet",
+        pet: pets.find((x) => x.data === t.pet)!,
+        label,
+      };
+    } else command = { ...t, label };
+    if (
+      p.queue.list.some(({ command: c }) => {
+        if (c.type === "social" && command.type === "social")
+          return c.other === command.other && c.kind === command.kind;
+        if (c.type === "item" && command.type === "item")
+          return c.item === command.item && c.index === command.index;
+        return (
+          c.type === "pet" && command.type === "pet" && c.pet === command.pet
+        );
+      })
+    )
+      return "Bu istek zaten sırada.";
+    if (!enqueue(p, command)) return "Sırada yer açmalısın.";
+    saveSoon();
+  }
+  function openStory() {
+    const p = selected;
+    if (!p || building) return;
+    menu.close();
+    showRoster(false);
+    planStories();
+    const memories: string[] = [];
+    for (const h of p.record.habits ?? []) {
+      if (h.home !== map.active || h.count < 2 || !h.key.startsWith('["item",'))
+        continue;
+      const present = items.some((i) =>
+        i.data.interactions.some((_, j) => itemActivity(i, j)?.key === h.key),
+      );
+      memories.push(
+        h.label +
+          " · " +
+          periods[h.period] +
+          " · " +
+          (present
+            ? "Bunu " + h.count + " gün üst üste yaptım."
+            : "O eşya artık burada yok."),
+      );
+      if (memories.length === 3) break;
+    }
+    for (const { animal } of pets)
+      if ((animal.bond.snapshot?.naps ?? 0) >= 2)
+        memories.push(animal.bond.description);
+    showStory(
+      story,
+      p.record,
+      decisions.get(p) ?? "Bu oturumda henüz bir karar vermedi.",
+      memories,
+      () => queueWish(p),
+      saveSoon,
+    );
+  }
+  storyLink.onclick = openStory;
+  document.querySelector<HTMLButtonElement>("#show-story")!.onclick = openStory;
   function refreshGuide() {
+    updateStoryLink();
     guide.render({ onboarding, people: people.length, daily, day: currentDay });
     const step = onboarding.done
       ? "done"
@@ -1046,10 +1176,39 @@ export async function start() {
           ".",
       );
     }
-    guide.summary({ day: ended, daily: readDaily(daily, ended), critical });
+    const stories = people.flatMap(({ record: p }) =>
+      p.wish
+        ? [
+            {
+              done: p.wish.done,
+              text:
+                p.name +
+                (p.wish.done ? " · Gerçekleşti · " : " · Aklında kaldı · ") +
+                p.wish.label,
+            },
+          ]
+        : [],
+    );
+    const moments = book.events
+      .filter(
+        (e) =>
+          Math.floor(e.minute / MINUTES_PER_DAY) === ended &&
+          !e.text.includes("bugün istediğini yaptı"),
+      )
+      .slice(-2)
+      .map((e) => e.text);
+    guide.summary({
+      day: ended,
+      daily: readDaily(daily, ended),
+      critical,
+      stories,
+      moments,
+      residents: people.length,
+    });
     log("Gün " + (ended + 1) + " bitti.");
     daily = emptyDaily(next);
     currentDay = next;
+    planStories();
     refreshGuide();
     saveSoon();
   }
@@ -1092,6 +1251,7 @@ export async function start() {
       return "Evde boş bir kare gerekli.";
     }
     pets.push(p);
+    planStories();
     dirty = true;
     saveSoon();
     log(data.name + " eve geldi!");
@@ -1161,6 +1321,7 @@ export async function start() {
     useItem,
     socialize: startSocial,
     routine: tryRoutine,
+    explain:(p,reason)=>decisions.set(p,reason),
     idle: petNearby,
   });
   function practice(p: Person, started: number, activity: ReturnType<typeof itemActivity>) {
@@ -1179,6 +1340,7 @@ export async function start() {
     if (!options.length) return false;
     nextRoutine.set(p, clock + 15);
     function started(label: string) {
+      decisions.set(p,"Alışkanlık · "+label);
       if (p === selected) showCatNote("Günlük rutin · " + label);
       return true;
     }
@@ -1272,6 +1434,8 @@ export async function start() {
       );
       if (milestone) log(milestone);
       if (pair.ordered) {
+        creditWish(pair.a,socialKey(pair.b.record,pair.event.kind));
+        creditWish(pair.b,socialKey(pair.a.record,pair.event.kind));
         const gainsA = socialGains(pair.event.kind, pair.a.record);
         const gainsB = socialGains(pair.event.kind, pair.b.record);
         const raised = keys.filter(
@@ -1455,6 +1619,7 @@ export async function start() {
       pet.animal.pet();
       remember(p.recent, "pet:" + kind, simMs);
       p.hold = simMs + 6000;
+      if(p.queue.active)creditWish(p,petKey(pet.data));
       log(careSentence(p.record.name, pet.data.name, kind));
       showCatNote(pet.data.name + " · Bağ: " + bondLabel(pet.data.bond));
       if (p === selected) {
@@ -1558,6 +1723,7 @@ export async function start() {
     }
     const [entry] = pets.splice(i, 1);
     tending.delete(pet);
+    planStories();
     entry.view.dispose();
     if (menuTarget === entry.view.root) menuTarget = undefined;
     dirty = true;
@@ -1580,6 +1746,7 @@ export async function start() {
         ),
     );
     if (!nearby) return;
+    decisions.set(person,"Hayvan sevgisi · "+nearby.data.name+" yakındaydı.");
     const cat = nearby.animal;
     const pos = person.rig.actor.position;
     person.rig.actor.rotation.y = Math.atan2(
@@ -1937,6 +2104,7 @@ export async function start() {
     if (building) return;
     enqueue(person, { type: "need", need: key, label: meters[key].label });
   });
+  planStories();
   update(selected!.record.needs, selected!.record.emotion);
   refreshGuide();
   checkCriticals();
@@ -2305,6 +2473,7 @@ export async function start() {
       practice(person, clock - pending.elapsed, itemActivity(pending.item, pending.index));
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     if (pending.ordered) {
+      creditWish(person,itemActivity(pending.item,pending.index)?.key);
       const raised = keys.filter((k) => effect(action, k) > 0);
       if (raised.length) {
         daily = markRaised(daily, raised);
@@ -2450,6 +2619,7 @@ export async function start() {
     const person = spawn(record);
     people.push(person);
     select(person);
+    planStories();
     refreshGuide();
     if (roster && !roster.hidden) showRoster(true);
     log(record.name + " eve taşındı.");
@@ -2480,6 +2650,7 @@ export async function start() {
     people.splice(people.indexOf(person), 1);
     selected = undefined;
     select(people[0]);
+    planStories();
     refreshGuide();
     if (roster && !roster.hidden) showRoster(true);
   }
@@ -2657,6 +2828,7 @@ export async function start() {
       }
       hint.textContent = buildHint;
     }
+    if(!active)planStories();
     shuffle.disabled = active;
     syncSpeed();
     refreshUi();
@@ -2679,6 +2851,8 @@ export async function start() {
       if (record)
         creator.edit(record.name, record.personality, (p) => {
           record.personality = p;
+          if(!record.wish?.done)record.wish=undefined;
+          planStories();
           if (traitLine && selected?.record === record)
             traitLine.textContent = personalitySummary(p);
           saveSoon();
@@ -2856,6 +3030,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    story.open ||
     habitsPanel.open ||
     diary.open ||
     mapView.open ||
@@ -3164,6 +3339,7 @@ export async function start() {
       enqueue,
       evening,
       assignBed,
+      queueWish, planStories, decisions,
       select,
       stop,
       setBuilding,
