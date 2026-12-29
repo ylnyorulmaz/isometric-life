@@ -1,0 +1,212 @@
+import type { Action } from "./catalog.ts";
+import type { Item } from "./items.ts";
+import { MINUTES_PER_DAY } from "./time.ts";
+
+export const trades = {
+  garden: {
+    title: "Bahçıvan",
+    skill: "Bahçecilik",
+    task: "Bitki sula",
+    animation: "water",
+    tool: "Bitki",
+  },
+  edit: {
+    title: "Editör",
+    skill: "Okuma",
+    task: "Kitap veya dergi oku",
+    animation: "read",
+    tool: "Kitaplık",
+  },
+  art: {
+    title: "Ressam",
+    skill: "Resim",
+    task: "Resim yap",
+    animation: "paint",
+    tool: "Tuval",
+  },
+  fitness: {
+    title: "Antrenör",
+    skill: "Spor",
+    task: "Koş",
+    animation: "run",
+    tool: "Koşu bandı",
+  },
+} as const;
+export type Trade = keyof typeof trades;
+export const jobs = Object.keys(trades) as Trade[];
+export const ranks = ["Çırak", "Uzman", "Usta"];
+export type Career = {
+  job?: Trade;
+  xp: Record<Trade, number>;
+  shifts: Record<Trade, number>;
+  // Each lot keeps its own clock, including when a resident moves back.
+  attendance: Record<string, { day: number; tasks: number; job: Trade }>;
+};
+export type Wallet = {
+  balance: number;
+  sandbox: boolean;
+  resale: Record<string, number>;
+  ledger: { day: number; label: string; amount: number }[];
+};
+const valid = (n: unknown): n is number =>
+  Number.isSafeInteger(n) && Number(n) >= 0;
+const isJob = (v: unknown): v is Trade =>
+  typeof v === "string" && jobs.includes(v as Trade);
+export function readCareer(raw?: Partial<Career>): Career {
+  function counts(src: Career["xp"] | undefined, limit: number) {
+    const out = { garden: 0, edit: 0, art: 0, fitness: 0 };
+    for (const k of jobs)
+      if (src && valid(src[k]))
+        out[k] = Math.min(limit, src[k]);
+    return out;
+  }
+  const attendance: Career["attendance"] = {};
+  for (const [lot, a] of Object.entries(raw?.attendance ?? {})) {
+    if (
+      /^\d{1,2}$/.test(lot) &&
+      a &&
+      valid(a.day) &&
+      valid(a.tasks) &&
+      a.tasks <= 2 &&
+      isJob(a.job)
+    )
+      attendance[lot] = { day: a.day, tasks: a.tasks, job: a.job };
+  }
+  return {
+    job: isJob(raw?.job) ? raw.job : undefined,
+    xp: counts(raw?.xp, 16),
+    shifts: counts(raw?.shifts, 1000000),
+    attendance,
+  };
+}
+export const money = (n: number) => n.toLocaleString("tr-TR") + " ₺";
+export function readWallet(
+  raw: Partial<Wallet> | undefined,
+  items: Pick<Item, "uid" | "data">[],
+  legacy = false,
+): Wallet {
+  const resale: Record<string, number> = {};
+  for (const i of items) {
+    const limit = Math.floor(Math.ceil(i.data.price) * 0.6);
+    const amount = raw ? raw.resale?.[i.uid] : limit;
+    if (valid(amount) && amount > 0) resale[i.uid] = Math.min(limit, amount);
+  }
+  return {
+    balance: valid(raw?.balance) ? raw.balance : 1200,
+    sandbox: raw ? raw.sandbox === true : legacy,
+    resale,
+    ledger: Array.isArray(raw?.ledger)
+      ? raw.ledger
+          .slice(-12)
+          .filter(
+            (e) =>
+              e &&
+              valid(e.day) &&
+              Number.isSafeInteger(e.amount) &&
+              typeof e.label === "string",
+          )
+          .map((e) => ({
+            day: e.day,
+            label: e.label.slice(0, 90),
+            amount: e.amount,
+          }))
+      : [],
+  };
+}
+function post(w: Wallet, day: number, label: string, amount: number) {
+  w.balance += amount;
+  w.ledger.push({ day, label, amount });
+  if (w.ledger.length > 12) w.ledger.shift();
+}
+export function purchase(
+  w: Wallet,
+  day: number,
+  item: Pick<Item, "uid" | "data">,
+) {
+  const cost = Math.ceil(item.data.price);
+  if (w.sandbox) return true;
+  if (cost > w.balance) return false;
+  post(w, day, item.data.name, -cost);
+  w.resale[item.uid] = Math.floor(cost * 0.6);
+  return true;
+}
+export function sell(w: Wallet, day: number, item: Pick<Item, "uid" | "data">) {
+  const value = w.resale[item.uid];
+  delete w.resale[item.uid];
+  if (w.sandbox || !valid(value) || !value) return 0;
+  post(w, day, item.data.name + " satıldı", value);
+  return value;
+}
+export const expenses = (residents: number) => 20 + 10 * residents;
+export function settle(w: Wallet, day: number, residents: number) {
+  if (w.sandbox) return;
+  const charge = Math.min(w.balance, expenses(residents));
+  post(w, day, "Ev giderleri", -charge);
+  // A basic plant costs 45. Preserve a way back into paid work on empty lots.
+  if (w.balance < 45) post(w, day, "Mahalle desteği", 45 - w.balance);
+  return charge;
+}
+export const level = (c: Career, k: Trade) =>
+  Math.min(5, 1 + Math.floor(c.xp[k] / 4));
+export const rank = (c: Career, k: Trade) =>
+  c.shifts[k] >= 7 && level(c, k) >= 4
+    ? 2
+    : c.shifts[k] >= 3 && level(c, k) >= 2
+      ? 1
+      : 0;
+export const salary = (c: Career, k: Trade) =>
+  100 + rank(c, k) * 50 + level(c, k) * 10;
+export function attendance(c: Career, home: number, day: number) {
+  const a = c.attendance[home];
+  return a?.day === day ? a : undefined;
+}
+export function workingHours(clock: number) {
+  const minute = clock % MINUTES_PER_DAY;
+  return minute >= 480 && minute < 1200;
+}
+export function chooseJob(c: Career, k: Trade, home: number, day: number) {
+  if (!isJob(k) || attendance(c, home, day)) return false;
+  c.job = k;
+  return true;
+}
+// Only call after a completed player order. Practice outside paid hours still counts.
+export function practiceTrade(
+  c: Career,
+  w: Wallet,
+  home: number,
+  clock: number,
+  name: string,
+  action: Action,
+) {
+  const k = jobs.find((j) => trades[j].animation === action.animation);
+  if (!k) return [];
+  const notes: string[] = [];
+  const before = level(c, k),
+    oldRank = rank(c, k);
+  c.xp[k] = Math.min(16, c.xp[k] + 1);
+  if (level(c, k) > before)
+    notes.push(name + " · " + trades[k].skill + " seviye " + level(c, k));
+  const day = Math.floor(clock / MINUTES_PER_DAY);
+  const prior = attendance(c, home, day);
+  if (
+    c.job === k &&
+    workingHours(clock) &&
+    (!prior || (prior.job === k && prior.tasks < 2))
+  ) {
+    const tasks = (prior?.tasks ?? 0) + 1;
+    c.attendance[home] = { day, job: k, tasks };
+    if (tasks === 2) {
+      c.shifts[k]++;
+      const amount = salary(c, k);
+      if (!w.sandbox) post(w, day, name + " · " + trades[k].title, amount);
+      notes.push(
+        name + " · Mesai bitti" + (w.sandbox ? "" : " · +" + money(amount)),
+      );
+    } else notes.push(name + " · Mesai 1/2");
+  }
+  if (rank(c, k) > oldRank)
+    notes.push(
+      name + " · " + trades[k].title + " · " + ranks[rank(c, k)] + " oldu!",
+    );
+  return notes;
+}

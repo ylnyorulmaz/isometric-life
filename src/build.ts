@@ -1,4 +1,5 @@
 // Sims tarzı build modu arayüzü ve araç seçimi.
+import { money, type Wallet } from "./economy.ts";
 import type { Definition } from "./catalog.ts";
 import {
   floorSwatches,
@@ -22,6 +23,7 @@ export type BuildTool =
   | "fence";
 
 export type BuildHost = {
+  wallet: Wallet;
   isActive: () => boolean;
   setActive: (active: boolean) => void;
   tool: () => BuildTool;
@@ -159,7 +161,10 @@ export function openBuild(host: BuildHost) {
     for (const def of host.catalog()) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = def.name;
+      const price = Math.ceil(def.price);
+      button.textContent =
+        def.name + (host.wallet.sandbox ? "" : " · " + money(price));
+      button.disabled = !host.wallet.sandbox && price > host.wallet.balance;
       button.onclick = () => {
         host.setPlaceId(def.id);
         host.setTool("place");
@@ -207,7 +212,17 @@ export function openBuild(host: BuildHost) {
     const tool = host.tool();
     erase.hidden = tool !== "wall" || !active;
     if (erase.hidden) erase.setAttribute("aria-pressed", "false");
-    status.textContent = hints[tool];
+    const budget = host.wallet.sandbox
+      ? "Serbest inşaat"
+      : money(host.wallet.balance);
+    status.textContent =
+      budget +
+      " · " +
+      (tool === "erase" && !host.wallet.sandbox
+        ? "Satış %60 · Ücretsiz eşyalar 0 ₺"
+        : hints[tool]);
+    const eraseTool = toolButtons.find((t) => t.id === "erase")!;
+    eraseTool.button.textContent = host.wallet.sandbox ? "Sil" : "Sat";
     for (const { button, id } of toolButtons)
       button.setAttribute("aria-pressed", String(id === tool));
     context.querySelectorAll<HTMLElement>("[data-pane]").forEach((pane) => {

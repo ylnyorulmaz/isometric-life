@@ -1,5 +1,7 @@
 import { candidates, planWish, fulfill, socialKey, petKey } from "./stories.ts";
 import { showStory } from "./storyView.ts";
+import { attendance, money, practiceTrade, readCareer, readWallet, settle, trades, workingHours } from "./economy.ts";
+import { showEconomy } from "./economyView.ts";
 import { reservations } from "./reservations";
 import { due, itemActivity, learn, periods, petActivity } from "./habits.ts";
 import { showHabits } from "./habitsView.ts";
@@ -277,6 +279,14 @@ export async function start() {
   surround(worldState, CATALOG, records, petRecords);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
+  const wallet = readWallet(saved.world?.wallet, items, !!saved.world);
+  const account = document.querySelector<HTMLDialogElement>("#account")!;
+  const cash = document.querySelector<HTMLElement>("#cash")!;
+  function renderCash() {
+    cash.textContent = wallet.sandbox ? "Serbest" : money(wallet.balance);
+    cash.setAttribute("aria-label", "Bütçe ve meslek · " + cash.textContent);
+  }
+  renderCash();
   for (const item of items) place(item);
   const pathCtx = (): PathContext => ({
     lotW: worldState.lotW,
@@ -305,6 +315,7 @@ export async function start() {
       worldState,
       items,
       people.map((p) => p.record.cell),
+      { wallet, placed: daily.placed },
     );
   }
   function syncButtons() {
@@ -315,6 +326,12 @@ export async function start() {
     if (!building || loadingEdit) return;
     const state = edits.step(delta);
     if (!state) return;
+    if (state.budget) {
+      Object.assign(wallet, state.budget.wallet);
+      daily = { ...daily, placed: state.budget.placed };
+      renderCash();
+      refreshGuide();
+    }
     Object.assign(worldState, state.world);
     for (const item of items) removeItem(scene, item);
     items.splice(0, items.length, ...state.models);
@@ -589,6 +606,7 @@ export async function start() {
     syncInstances();
     return serializeWorld(worldState, {
       version: SAVE_VERSION,
+      wallet: structuredClone(wallet),
       journal: book,
       companionSeeded: true,
       pets: pets.map(({ data, animal }) => ({
@@ -699,6 +717,7 @@ export async function start() {
     },
   });
   function spawn(record: CharacterRecord): Person {
+    record.career ??= readCareer();
     identify(record);
     if (people.some((p) => p.record.personKey === record.personKey)) {
       record.personKey = undefined;
@@ -982,6 +1001,74 @@ export async function start() {
       dirty = true;
     },
   });
+  function queueWork(p: Person) {
+    const c = p.record.career!;
+    if (
+      !c.job ||
+      !workingHours(clock) ||
+      attendance(c, map.active, currentDay)?.tasks === 2
+    )
+      return "Şu anda mesai yok.";
+    const task = trades[c.job];
+    const booked = p.queue.list.filter(
+      // The queue retires a completed command at the next simulation tick.
+      ({ command: a }, i) =>
+        !(i === 0 && p.queue.active && !p.pending) &&
+        a.type === "item" &&
+        a.item.data.interactions[a.index]?.animation === task.animation,
+    ).length;
+    if (booked + (attendance(c, map.active, currentDay)?.tasks ?? 0) >= 2)
+      return "Kalan işler zaten sırada.";
+    const from = p.record.cell;
+    const ctx = pathCtx();
+    for (const item of items) {
+      const index = item.data.interactions.findIndex(
+        (a) => a.animation === task.animation,
+      );
+      if (
+        index < 0 ||
+        !approachCells(item, from, ctx).some(
+          (cell) => pathTo(grid, from, cell, ctx).length,
+        )
+      )
+        continue;
+      if (
+        !enqueue(p, {
+          type: "item",
+          item,
+          index,
+          label: "Mesai · " + task.task,
+        })
+      )
+        return "Sıra dolu.";
+      saveSoon();
+      return;
+    }
+    return "İnşaat modundan erişilebilir bir eşya ekle · " + task.tool;
+  }
+  function openAccount() {
+    const p = selected;
+    if (!p || building || loadingEdit || document.querySelector("dialog[open]"))
+      return;
+    menu.close();
+    showRoster(false);
+    showEconomy(
+      account,
+      p.record.name,
+      p.record.career!,
+      wallet,
+      map.active,
+      clock,
+      people.length,
+      () => queueWork(p),
+      () => {
+        renderCash();
+        saveSoon();
+      },
+    );
+  }
+  cash.onclick = openAccount;
+  document.querySelector<HTMLElement>("#show-account")!.onclick = openAccount;
   function updateStoryLink() {
     const wish = selected?.record.wish;
     storyLink.hidden = !onboarding.done || !selected;
@@ -1174,6 +1261,16 @@ export async function start() {
           " günü kritik ihtiyaçla kapattı: " +
           lacks.map((k) => meters[k].label).join(", ") +
           ".",
+      );
+    }
+    const charge = settle(wallet, ended, people.length);
+    if (charge !== undefined) {
+      renderCash();
+      log(
+        "Ev giderleri · " +
+          money(charge) +
+          " · Bakiye " +
+          money(wallet.balance),
       );
     }
     const stories = people.flatMap(({ record: p }) =>
@@ -2273,6 +2370,8 @@ export async function start() {
     return items.find((i) => i.model === node);
   }
   const buildDeps = () => ({
+    wallet,
+    day: () => currentDay,
     scene,
     catalog: CATALOG,
     world: worldState,
@@ -2296,8 +2395,16 @@ export async function start() {
     moveDecor,
     refreshWorld,
     wallsSync: () => walls.sync(),
-    saveSoon,
-    notice,
+    saveSoon: () => {
+      renderCash();
+      buildUi.refresh();
+      saveSoon();
+    },
+    notice: (msg: string) => {
+      const status = document.querySelector<HTMLElement>("#build-status")!;
+      status.textContent =
+        (wallet.sandbox ? "Serbest" : money(wallet.balance)) + " · " + msg;
+    },
     showEdgePreview: walls.showEdgePreview,
     onPlace: () => {
       daily = { ...daily, placed: daily.placed + 1 };
@@ -2473,6 +2580,18 @@ export async function start() {
       practice(person, clock - pending.elapsed, itemActivity(pending.item, pending.index));
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
     if (pending.ordered) {
+      for (const message of practiceTrade(
+        person.record.career!,
+        wallet,
+        map.active,
+        clock,
+        person.record.name,
+        action,
+      )) {
+        renderCash();
+        log(message);
+        showCatNote(message);
+      }
       creditWish(person,itemActivity(pending.item,pending.index)?.key);
       const raised = keys.filter((k) => effect(action, k) > 0);
       if (raised.length) {
@@ -2897,6 +3016,7 @@ export async function start() {
     ],
   );
   buildUi = openBuild({
+    wallet,
     isActive: () => building,
     setActive: (active) => {
       if (active) menu.close();
@@ -2967,6 +3087,7 @@ export async function start() {
           CATALOG,
           next.instances,
         );
+        wallet.resale = {}; // Preset furnishings are free, including repeated parcel switches.
         Object.assign(worldState, next);
         for (const item of items) removeItem(scene, item);
         items.splice(0, items.length, ...incoming);
@@ -3030,6 +3151,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    account.open ||
     story.open ||
     habitsPanel.open ||
     diary.open ||
@@ -3339,7 +3461,7 @@ export async function start() {
       enqueue,
       evening,
       assignBed,
-      queueWish, planStories, decisions,
+      queueWish, planStories, decisions, wallet, queueWork,
       select,
       stop,
       setBuilding,

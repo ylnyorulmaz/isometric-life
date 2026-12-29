@@ -1,9 +1,16 @@
 // İnşaat modu: duvar/eşya araçları ve kenar sürükleme.
+import { money, purchase, sell, type Wallet } from "./economy.ts";
 import type { BuildTool } from "./build.ts";
 import type { Definition } from "./catalog.ts";
 import type { Edge } from "./edges.ts";
 import { isPerimeterEdge, pickEdge } from "./edges.ts";
-import { addItem, removeItem, type Cell, type Item, type Rect } from "./items.ts";
+import {
+  addItem,
+  removeItem,
+  type Cell,
+  type Item,
+  type Rect,
+} from "./items.ts";
 import { anchorAt, fits } from "./placement.ts";
 import { paintRun, setOpeningOnEdge, toggleEdge } from "./structure.ts";
 
@@ -12,6 +19,8 @@ import { footprint, setFloor, setWallColor, type WorldState } from "./world.ts";
 export type BuildPickDetail = { cell: Cell; edge: Edge };
 
 export type BuildSessionDeps = {
+  wallet: Wallet;
+  day: () => number;
   scene: THREE.Scene;
   catalog: Definition[];
   world: WorldState;
@@ -133,11 +142,15 @@ export function createBuildTap(deps: BuildSessionDeps) {
     const item = deps.findItem(event);
     const buildTool = deps.getTool();
     if (buildTool === "erase" && item) {
+      const refund = sell(deps.wallet, deps.day(), item);
       removeItem(deps.scene, item);
       deps.items.splice(deps.items.indexOf(item), 1);
       deps.refreshWorld();
       deps.saveSoon();
-      deps.notice(item.data.name + " kaldırıldı.");
+      deps.notice(
+        item.data.name +
+          (refund ? " satıldı · +" + money(refund) : " kaldırıldı."),
+      );
       return;
     }
     if (buildTool === "move") {
@@ -168,6 +181,8 @@ export function createBuildTap(deps: BuildSessionDeps) {
         );
         return;
       }
+      if (!deps.wallet.sandbox && Math.ceil(def.price) > deps.wallet.balance)
+        return deps.notice("Bütçe yetersiz · " + money(Math.ceil(def.price)));
       const uid = def.id + "-" + Math.random().toString(36).slice(2, 8);
       const created = await addItem(
         deps.scene,
@@ -178,6 +193,10 @@ export function createBuildTap(deps: BuildSessionDeps) {
         deps.getPlaceRot(),
         uid,
       );
+      if (!purchase(deps.wallet, deps.day(), created)) {
+        removeItem(deps.scene, created);
+        return;
+      }
       deps.items.push(created);
       deps.refreshWorld();
       deps.onPlace?.(def, created);

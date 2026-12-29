@@ -26,6 +26,8 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   // v8 keeps daily wishes and autonomy settings per resident.
   (save) => save,
+  // v9 adds per-house finances and personal skills. Prior homes start in sandbox.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

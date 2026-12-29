@@ -1,3 +1,4 @@
+import { readCareer, type Career, type Wallet } from "./economy.ts";
 import { readAgency, readWish, type Wish, type Agency } from "./stories.ts";
 import { readHabits, type Habit } from "./habits.ts";
 import { readEmotion, type Emotion } from "./emotions.ts";
@@ -25,6 +26,7 @@ export type CharacterRecord = {
   ties?: Ties;
   emotion?: Emotion;
   habits?: Habit[];
+  career?: Career;
   agency?: Agency;
   wish?: Wish;
   name: string;
@@ -46,6 +48,7 @@ export type CameraState = {
 export type WorldRecord = {
   // Missing in saves made before versioning. See saves.ts.
   version?: number;
+  wallet?: Wallet;
   journal?: import("./journal.ts").Journal;
   companionSeeded?: boolean;
   pets?: PetRecord[];
@@ -131,6 +134,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     personKey: validKey(v.personKey) ? v.personKey : undefined,
     ties: readTies(v.ties),
     emotion: readEmotion(v.emotion),
+    career: readCareer(v.career as Career),
     agency: readAgency(v.agency),
     wish: readWish(v.wish),
     habits: readHabits(v.habits),

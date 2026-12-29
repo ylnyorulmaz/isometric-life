@@ -1,0 +1,142 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  readCareer,
+  readWallet,
+  chooseJob,
+  practiceTrade,
+  workingHours,
+  level,
+  rank,
+  salary,
+  settle,
+  purchase,
+  sell,
+} from "../src/economy.ts";
+import { snapshot, history } from "../src/undo.ts";
+import { household } from "./support/household.mjs";
+
+const plant = { uid: "p", data: { name: "Bitki", price: 45 } };
+const task = { animation: "water" };
+const wallet = () => readWallet(undefined, []);
+test("legacy homes are free and new lots start with a budget", () => {
+  assert.equal(readWallet(undefined, [], true).sandbox, true);
+  assert.equal(wallet().sandbox, false);
+  assert.equal(wallet().balance, 1200);
+  assert.equal(
+    readWallet({ balance: -30, ledger: [null, {}, {}] }, []).balance,
+    1200,
+  );
+  assert.equal(readCareer({ job: "other", xp: { edit: -1 } }).job, undefined);
+});
+test("transactions use instance IDs and reject unaffordable or repeated sales", () => {
+  const w = wallet();
+  assert.equal(purchase(w, 0, { uid: "x", data: { price: 1201 } }), false);
+  assert.equal(w.ledger.length, 0);
+  assert.ok(purchase(w, 0, plant));
+  assert.equal(w.balance, 1155);
+  const restored = readWallet(w, [plant]);
+  assert.equal(sell(restored, 0, plant), 27);
+  assert.equal(sell(restored, 0, plant), 0);
+  assert.equal(restored.balance, 1182);
+});
+test("sandbox items have no resale value after reload or mode changes", () => {
+  const w = wallet();
+  w.sandbox = true;
+  purchase(w, 0, plant);
+  settle(w, 0, 4);
+  const restored = readWallet(w, [plant]);
+  restored.sandbox = false;
+  assert.equal(sell(restored, 1, plant), 0);
+  assert.equal(restored.balance, 1200);
+});
+test("undo restores both placement credit and funds, redo never double charges", () => {
+  const h = history(),
+    w = wallet();
+  h.begin(snapshot({}, [], [], { wallet: w, placed: 0 }));
+  purchase(w, 0, plant);
+  h.commit(snapshot({}, [plant], [], { wallet: w, placed: 1 }));
+  sell(w, 0, plant);
+  h.commit(snapshot({}, [], [], { wallet: w, placed: 1 }));
+  assert.equal(h.step(-1).budget.wallet.balance, 1155);
+  const initial = h.step(-1).budget;
+  assert.equal(initial.placed, 0);
+  assert.deepEqual(initial.wallet, wallet());
+  assert.equal(h.step(1).budget.wallet.resale.p, 27);
+  assert.equal(h.step(1).budget.wallet.balance, 1182);
+});
+test("one payout per shift, time boundaries and profession lock", () => {
+  const w = wallet(),
+    c = readCareer();
+  assert.deepEqual([479, 480, 1199, 1200].map(workingHours), [
+    false,
+    true,
+    true,
+    false,
+  ]);
+  chooseJob(c, "garden", 0, 0);
+  for (const minute of [400, 480, 1199, 1199, 1200])
+    practiceTrade(c, w, 0, minute, "Ada", task);
+  assert.equal(w.balance, 1310);
+  assert.equal(c.shifts.garden, 1);
+  assert.equal(chooseJob(c, "art", 0, 0), false);
+  assert.equal(chooseJob(c, "art", 0, 1), true);
+  assert.equal(c.xp.garden, 5);
+});
+test("practice and paid shifts unlock two promotions with bounded history", () => {
+  const c = readCareer({ job: "garden" }),
+    w = wallet();
+  for (let day = 0; day < 10; day++) {
+    for (let i = 0; i < 2; i++)
+      practiceTrade(c, w, 0, day * 1440 + 500, "Ada", task);
+    settle(w, day, 1);
+    if (day === 2) assert.equal(rank(c, "garden"), 1);
+  }
+  assert.equal(rank(c, "garden"), 2);
+  assert.equal(level(c, "garden"), 5);
+  assert.equal(salary(c, "garden"), 250);
+  assert.equal(w.ledger.length, 12);
+});
+test("household expenses leave a basic route back to work", () => {
+  const w = wallet();
+  w.balance = 6;
+  settle(w, 0, 6);
+  assert.equal(w.balance, 45);
+  assert.ok(purchase(w, 1, plant));
+  assert.equal(w.balance, 0);
+});
+const solo = () =>
+  household(3, { clock: 480, wallet: wallet(), companionSeeded: true }, [
+    { name: "Ada", createdAt: 1, agency: "manual", career: { job: "garden" } },
+  ]);
+function until(h, fn) {
+  for (let i = 0; i < 900 && !fn(); i++) h.step(50);
+  assert.ok(fn(), fn.toString());
+}
+test("cancellation pays nothing, a resumed order completes the shift only once", async () => {
+  let h = await solo(),
+    p = h.people[0];
+  assert.equal(h.queueWork(p), undefined);
+  h.step(50);
+  h.stop(true);
+  assert.equal(p.record.career.xp.garden, 0);
+  h.queueWork(p);
+  until(h, () => p.record.career.xp.garden === 1);
+  h.queueWork(p);
+  until(h, () => p.pending?.elapsed > 0);
+  const s = h.snapshot();
+  h = await household(4, s.world, s.characters);
+  p = h.people[0];
+  until(h, () => h.wallet.balance === 1310);
+  assert.equal(p.record.career.shifts.garden, 1);
+  assert.ok(h.queueWork(p));
+  assert.equal(h.snapshot().world.wallet.ledger.length, 1);
+});
+test("midnight charges the active home exactly once across a reload", async () => {
+  const h = await household(4, { clock: 1439, wallet: wallet() });
+  until(h, () => h.clock >= 1440);
+  const s = h.snapshot();
+  const next = await household(4, s.world, s.characters);
+  next.step(50);
+  assert.equal(next.wallet.balance, 1160);
+});
