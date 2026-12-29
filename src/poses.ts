@@ -59,6 +59,7 @@ export function pose(
   animation: Animation | undefined,
   t: number,
   left: number,
+  seat?: number,
 ) {
   const { actor, body, legs, arms, knees, elbows, props } = rig;
   resetPose(rig, item);
@@ -102,7 +103,7 @@ export function pose(
         ? 0
         : sleep
           ? 1.12
-          : seatSide(item, actor.position.x, actor.position.z),
+          : seat ?? seatSide(item, actor.position.x, actor.position.z),
       front = bed
         ? 0.7
         : sleep

@@ -5,6 +5,7 @@ import {
   type Personality,
 } from "./personality.ts";
 import {
+  CRITICAL_AT,
   apply,
   decay,
   effect,
@@ -129,13 +130,14 @@ function scaledEffects(
   action: Action,
   personality: Personality | undefined,
   gain: number,
+  needs: Needs,
 ): Effects {
   const base = socialEffects(action, personality);
   if (gain === 1) return base;
   const scaled: Effects = {};
   for (const k of keys) {
     const value = effect(base, k);
-    scaled[k] = value > 0 ? value * gain : value;
+    scaled[k] = value > 0 && needs[k] > CRITICAL_AT ? value * gain : value;
   }
   return scaled;
 }
@@ -150,7 +152,7 @@ export function stepAction(
   if (pending.remaining <= 0 || dt <= 0) return false;
   pending.remaining = Math.max(0, pending.remaining - dt);
   if (pending.remaining > 0) return false;
-  apply(needs, scaledEffects(action, personality, gainScale));
+  apply(needs, scaledEffects(action, personality, gainScale, needs));
   return true;
 }
 // Tiles per game second at a steady pace.

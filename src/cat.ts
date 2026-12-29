@@ -16,6 +16,7 @@ export function houseCat(
   pet?: Pet,
 ) {
   const bond = attachment(savedMemory, pet?.name, !!pet && pet.breed !== "cat");
+  let chase = 0, spin = 0;
   const ginger = pet?.breed === "cat" && pet.coat === "ginger";
   const calm = pet?.temper === "calm",
     curious = pet?.temper === "curious";
@@ -249,12 +250,22 @@ export function houseCat(
           burst = 3;
           steps = 10;
           wait = 0;
-          note = pet!.name + " görünmez bir şeyin peşine düştü!";
+          note = pet!.name + [
+            " görünmez bir şeyin peşine düştü!",
+            " bir anda hızlandı. Yarışı kiminle yaptığı hâlâ belirsiz.",
+            " sanki biri adını seslenmiş gibi fırladı.",
+            " gölgesini geçmeye çalıştı.",
+          ][chase++ % 4];
         } else {
           burst = 1.8;
           wait = 2;
           steps = 0;
-          note = pet!.name + " kendi kuyruğuna pusu kurdu!";
+          note = pet!.name + [
+            " kendi kuyruğuna pusu kurdu!",
+            " kuyruğunu yakalamaya çalışırken başı döndü.",
+            " olduğu yerde fırıldak gibi döndü.",
+            " kuyruğuyla bir rövanş daha yaptı.",
+          ][spin++ % 4];
         }
       }
     }

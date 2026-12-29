@@ -22,6 +22,8 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   // v6 adds optional onboarding and daily goal progress; older saves lack them.
   (save) => save,
+  // v7 stores optional bed assignments and overnight intent.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

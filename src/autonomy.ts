@@ -42,7 +42,8 @@ type Home<P, I> = {
   clock: () => number;
   // The player is directing this resident or did so a moment ago.
   reserved: (person: P) => boolean;
-  taken: (item: I) => boolean;
+  taken: (item: I, person: P, index: number) => boolean;
+  preferred?: (item: I, person: P) => boolean;
   useItem: (person: P, item: I, index: number, path: Cell[]) => boolean;
   socialize: (a: P, b: P, kind: Social, path: Cell[]) => boolean;
   routine?: (person: P) => boolean;
@@ -138,7 +139,6 @@ export function autonomy<P extends Resident, I extends Furniture>(
       }
     let free: ReturnType<typeof reservedFor> | undefined;
     for (const item of items) {
-      if (home.taken(item)) continue;
       let cached: Cell[] | undefined;
       const route = () => {
         if (cached) return cached;
@@ -150,13 +150,16 @@ export function autonomy<P extends Resident, I extends Furniture>(
         }
         return (cached = []);
       };
-      item.data.interactions.forEach((action, index) =>
-        options.push({
-          target: { item, index },
-          key: item.data.id + ":" + index,
-          action,
-          route,
-        }),
+      item.data.interactions.forEach(
+        (action, index) =>
+          !home.taken(item, person, index) &&
+          options.push({
+            preferred: home.preferred?.(item, person),
+            target: { item, index },
+            key: item.data.id + ":" + index,
+            action,
+            route,
+          }),
       );
     }
     const choice = decide(

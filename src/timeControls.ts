@@ -84,8 +84,8 @@ export function timeControls({
     if (e.key === " ") {
       e.preventDefault();
       togglePause();
-    } else if (e.key === "1" || e.key === "2" || e.key === "3")
-      setSpeed(Number(e.key) as Speed);
+    } else if (["1", "2", "3", "5", "0"].includes(e.key))
+      setSpeed(e.key === "0" ? 10 : (Number(e.key) as Speed));
     else if (e.key.toLowerCase() === "d") setBuilding(!building);
   });
   let shownClock = "";
