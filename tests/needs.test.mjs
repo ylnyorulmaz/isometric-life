@@ -7,6 +7,7 @@ import {
   decay,
   initialNeeds,
   meters,
+  MAX_AWAY_SECONDS,
   mood,
   effect,
 } from "../src/needs.ts";
