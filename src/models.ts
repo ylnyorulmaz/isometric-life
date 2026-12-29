@@ -13,6 +13,20 @@ export type Parts = {
 
 const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
+  stereo(g:THREE.Group): Parts {
+    for(const x of [-.76,.76])box(g,dark,x,.23,0,.12,.46,.58);
+    box(g,oak,0,.51,0,1.94,.2,.82);
+    box(g,0x734631,0,.98,0,1.86,.77,.68);
+    box(g,0x254844,0,.98,.35,1.76,.67,.04);
+    for(const x of [-.56,.56]){
+      ball(g,0xd79952,x,.98,.38,.27,.27,.03);
+      ball(g,dark,x,.98,.4,.225,.225,.04);
+      ball(g,cream,x,.98,.44,.08,.08,.025);
+    }
+    box(g,0xa3ddbc,0,1.1,.39,.43,.12,.05);
+    for(const x of [-.13,.13])ball(g,cream,x,.88,.4,.07,.07,.04);
+    return {};
+  },
   orchard(g: THREE.Group): Parts {
     box(g, 0x885437, 0, 1, 0, 0.34, 2, 0.35);
     for (const side of [-1, 1])

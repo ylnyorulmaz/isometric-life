@@ -106,3 +106,31 @@ for (const kind of ["paint", "write"])
       assert.equal(h.people[0].record.works[0].id, work.id);
     },
   );
+test("market demand is shared across sellers, persists and resets the next day", () => {
+  const a = author(),
+    b = { ...author(), personKey: "person-b", name: "Ada" };
+  const first = createWork(a, "paint", 1),
+    second = createWork(a, "write", 1),
+    third = createWork(a, "paint", 1);
+  let w = readWallet(undefined, []);
+  assert.ok(sellWork(a, first, w, 1));
+  assert.ok(gift(a, b, second));
+  w = readWallet(w, []);
+  assert.ok(sellWork(b, second, w, 1));
+  assert.equal(w.balance, 1200 + price(first) + Math.floor(price(second) / 2));
+  w = readWallet(w, []);
+  assert.ok(!sellWork(a, third, w, 1));
+  assert.ok(a.works.includes(third));
+  assert.ok(sellWork(a, third, w, 2));
+  assert.equal(w.ledger.at(-1).amount, price(third));
+});
+test("missing a giver after a sale changes social choices", async () => {
+  const { socialWeight } = await import("../src/emotions.ts");
+  const a = author(),
+    b = { ...author(), personKey: "person-b", name: "Ada" };
+  const w = createWork(a, "paint", 0);
+  gift(a, b, w);
+  assert.ok(socialWeight(b, a) > 1);
+  sellWork(b, w, readWallet(undefined, []), 0);
+  assert.ok(socialWeight(b, a) < 1);
+});

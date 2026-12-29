@@ -98,6 +98,7 @@ const furniture: [string, number, number][] = [
   ["bed", 20, 0],
   ["sofa", 2, 11],
   ["phone", 0, 9],
+  ["stereo", 2, 17],
   ["shelf", 8, 16],
   ["plant", 0, 16],
   ["shelf", 14, 17],

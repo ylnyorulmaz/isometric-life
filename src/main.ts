@@ -1,3 +1,6 @@
+import { applyAbsence } from "./simulation.ts";
+import { mobile } from "./mobile.ts";
+import type { Work } from "./works.ts";
 import { createWork, recall } from "./works.ts";
 import { syncArt } from "./artwork.ts";
 import { openCollection } from "./collection.ts";
@@ -278,11 +281,20 @@ export async function start() {
           createdAt: Date.now(),
         },
       ];
+  let hiddenSince:number|undefined=document.hidden?Date.now():undefined;
+  function catchUp(residents:CharacterRecord[],since:unknown){
+    const elapsed=applyAbsence(residents,since,Date.now(),worldState.calendarStart,clock);
+    if(elapsed>=3600)log("Ev halkının ihtiyaçları "+Math.floor(elapsed/3600)+" saatlik araya göre güncellendi.");
+    return elapsed;
+  }
+  const absent = saved.characters.length && catchUp(records,saved.world?.savedAt);
   const petRecords = fresh ? [] : readPets(saved.world);
   surround(worldState, CATALOG, records, petRecords);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
   const wallet = readWallet(saved.world?.wallet, items, !!saved.world);
+  const phone = document.querySelector<HTMLDialogElement>("#mobile")!;
+  const device = mobile(phone,()=>items.some(i=>i.data.id==="stereo"));
   const gallery = document.querySelector<HTMLDialogElement>("#collection")!;
   const account = document.querySelector<HTMLDialogElement>("#account")!;
   const cash = document.querySelector<HTMLElement>("#cash")!;
@@ -459,7 +471,7 @@ export async function start() {
       let node: THREE.Object3D | null = hit.object;
       while (node && node.parent !== scene) node = node.parent;
       const item = items.find((i) => i.model === node);
-      if (item?.data.interactions.length) best = item.model;
+      if (item?.data.interactions.length || item?.data.id==="stereo") best = item.model;
     }
     const animals = pets.map((p) => p.view.root);
     if (visitorView.root.visible) animals.push(visitorView.root);
@@ -622,7 +634,7 @@ export async function start() {
       activities: activities(),
       camera: cam.state(),
       selected: selected?.record.id ?? 0,
-      savedAt: Date.now(),
+      savedAt: hiddenSince ?? Date.now(),
       paused,
       clock,
       speed,
@@ -1020,7 +1032,7 @@ export async function start() {
         !(i === 0 && p.queue.active && !p.pending) &&
         a.type === "item" &&
         (a.item.data.interactions[a.index]?.animation === task.animation ||
-          (c.job === "edit" && a.item.data.interactions[a.index]?.animation === "write")),
+          (c.job === "edit" && a.item.data.interactions[a.index]?.animation === "read")),
     ).length;
     if (booked + (attendance(c, map.active, currentDay)?.tasks ?? 0) >= 2)
       return "Kalan işler zaten sırada.";
@@ -1077,6 +1089,23 @@ export async function start() {
   }
   cash.onclick = openAccount;
   document.querySelector<HTMLElement>("#show-account")!.onclick = openAccount;
+  function openPhone(screen:"home"|"music"|"market"="home",work?:Work) {
+    if (!selected || building || loadingEdit || resetting || document.querySelector("dialog[open]")) return;
+    menu.close();
+    showRoster(false);
+    actions.hidden=true;
+    choosing=undefined;
+    device.open(selected.record,wallet,currentDay,message=>{
+      log(message);
+      syncCollection();
+      renderCash();
+      saveSoon();
+    },screen,work);
+  }
+  document.querySelector<HTMLElement>("#show-mobile")!.onclick=()=>openPhone();
+  document.addEventListener("keydown",event=>{
+    if(event.key.toLowerCase()==="p"&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey)openPhone();
+  });
   function syncCollection() {
     const works = people.flatMap(p => p.record.works ?? []);
     // Keep frame links live through build undo/redo. Only discard missing
@@ -1085,6 +1114,7 @@ export async function start() {
       const free = new Set(items.filter(i => i.data.id === "painting").map(i => i.uid));
       for (const w of works) if (w.frame && !free.delete(w.frame)) w.frame = undefined;
     }
+    device.sync();
     if (!HEADLESS) syncArt(items, works);
     dirty = true;
   }
@@ -1094,7 +1124,8 @@ export async function start() {
     showRoster(false);
     const artist = selected;
     openCollection(gallery, artist.record, people.map(p => p.record),
-      items.filter(i => i.data.id === "painting"), wallet, currentDay,
+      items.filter(i => i.data.id === "painting"),
+      work=>{gallery.close();openPhone("market",work)},
       kind => kind === "paint"
         ? queueTask(artist, kind, "Resim yap", "Tuval")
         : queueTask(artist, kind, "Öykü yaz", "Kitaplık"),
@@ -2367,6 +2398,7 @@ export async function start() {
         index,
         label: item.data.interactions[index].action,
       });
+    if(item.data.id==="stereo")return openPhone("music");
     if (!item.data.interactions.length) return notice(item.data.name);
     if (item.data.interactions.length === 1 && item.data.model !== "bed") return order(0);
     choosing = item;
@@ -2852,6 +2884,8 @@ export async function start() {
       target,
     );
     try {
+      // Inactive plots stay frozen. Do not charge time spent playing another home.
+      if(trip.save.world)trip.save.world.savedAt=Date.now();
       await store.travel(trip.neighborhood, trip.save);
     } catch (error) {
       resetting = false;
@@ -3194,12 +3228,25 @@ export async function start() {
   resume(readActivities(saved.world?.activities));
 
   last = performance.now();
-  document.addEventListener("visibilitychange", () => {
-    last = performance.now();
-    if (document.hidden) void flush();
-    else dirty = true;
-  });
-  window.addEventListener("pagehide", () => void flush());
+  if(absent)void flush();
+  function leavePage(){
+    hiddenSince??=Date.now();
+    void flush();
+  }
+  function returnToGame(){
+    last=performance.now();
+    if(hiddenSince===undefined || document.hidden)return;
+    const since=hiddenSince;
+    hiddenSince=undefined;
+    catchUp(people.map(p=>p.record),since);
+    if(selected)update(selected.record.needs,selected.record.emotion);
+    checkCriticals();
+    dirty=true;
+    void flush();
+  }
+  document.addEventListener("visibilitychange",()=>document.hidden?leavePage():returnToGame());
+  window.addEventListener("pagehide",leavePage);
+  window.addEventListener("pageshow",returnToGame);
   setInterval(() => {
     if (!document.hidden) void flush();
   }, 3000);
@@ -3208,6 +3255,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    phone.open ||
     gallery.open ||
     account.open ||
     story.open ||

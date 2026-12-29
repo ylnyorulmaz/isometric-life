@@ -221,8 +221,10 @@ export function autonomy<P extends Resident, I extends Furniture>(
       if (!available(person, now)) continue;
       cursor = (cursor + n + 1) % people.length;
       const needsOnly = person.record.agency === "needs";
+      // Learned routines must not postpone urgent self-care.
+      const urgent=keys.some(k=>person.record.needs[k]<25);
       if (
-        (needsOnly || !home.routine?.(person)) &&
+        (needsOnly || urgent || !home.routine?.(person)) &&
         !chooseActivity(person, now)
       ) {
         person.hold = now + THINK_EVERY;

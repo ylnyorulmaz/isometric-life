@@ -1,6 +1,7 @@
 import { describe, type Emotion } from "./emotions.ts";
 import {
   CRITICAL_AT,
+  HUNGRY_AT,
   criticalKeys,
   keys,
   meters,
@@ -42,7 +43,7 @@ export function needsPanel(choose: (key: Need) => void) {
       const low = criticalKeys(state);
       const text = low.length
         ? "⚠ Kritik: " + low.map((k) => meters[k].label).join(", ")
-        : "";
+        : state.hunger<HUNGRY_AT?"Acıktı · Şakalardan daha az keyif alıyor":"";
       if (warning.textContent !== text) warning.textContent = text;
     }
     for (const { key, button, bar, output } of rows) {

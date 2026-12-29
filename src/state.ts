@@ -91,7 +91,7 @@ export type WorldRecord = {
   timeZone?: string;
 };
 
-// Legacy elapsed-time helper. Offline time no longer drives simulation.
+// Wall-clock time affects satisfaction only, capped per absence.
 export function awaySeconds(savedAt: unknown, now = Date.now()): number {
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt) || savedAt <= 0)
     return 0;

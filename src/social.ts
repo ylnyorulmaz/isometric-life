@@ -12,6 +12,7 @@ import {
   effect,
   initialNeeds,
   isWeary,
+  impatience,
   keys,
   CRITICAL_AT,
   WEARY_GAIN,
@@ -167,5 +168,8 @@ export function socialGains(kind: Social, person: CharacterRecord) {
     hug: { social: bond === "hug" ? 30 : 21, fun: bond === "hug" ? 10 : 4 },
     argue: { social: -13, fun: -6, energy: -4 },
   };
+  const strain = impatience(person.needs?.hunger ?? 100);
+  if(kind==="argue") effects.argue.fun-=4*strain;
+  if(kind==="joke") effects.joke.fun*=1-.5*strain;
   return effects[kind];
 }

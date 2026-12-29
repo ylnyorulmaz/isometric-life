@@ -77,24 +77,24 @@ test("one payout per shift, time boundaries and profession lock", () => {
   chooseJob(c, "garden", 0, 0);
   for (const minute of [400, 480, 1199, 1199, 1200])
     practiceTrade(c, w, 0, minute, "Ada", task);
-  assert.equal(w.balance, 1310);
+  assert.equal(w.balance, 1270);
   assert.equal(c.shifts.garden, 1);
   assert.equal(chooseJob(c, "art", 0, 0), false);
   assert.equal(chooseJob(c, "art", 0, 1), true);
-  assert.equal(c.xp.garden, 5);
+  assert.equal(c.xp.garden, 1);
 });
 test("practice and paid shifts unlock two promotions with bounded history", () => {
   const c = readCareer({ job: "garden" }),
     w = wallet();
-  for (let day = 0; day < 10; day++) {
+  for (let day = 0; day < 16; day++) {
     for (let i = 0; i < 2; i++)
       practiceTrade(c, w, 0, day * 1440 + 500, "Ada", task);
     settle(w, day, 1);
-    if (day === 2) assert.equal(rank(c, "garden"), 1);
+    if (day === 3) assert.equal(rank(c, "garden"), 1);
   }
   assert.equal(rank(c, "garden"), 2);
   assert.equal(level(c, "garden"), 5);
-  assert.equal(salary(c, "garden"), 250);
+  assert.equal(salary(c, "garden"), 120);
   assert.equal(w.ledger.length, 12);
 });
 test("household expenses leave a basic route back to work", () => {
@@ -127,7 +127,7 @@ test("cancellation pays nothing, a resumed order completes the shift only once",
   const s = h.snapshot();
   h = await household(4, s.world, s.characters);
   p = h.people[0];
-  until(h, () => h.wallet.balance === 1310);
+  until(h, () => h.wallet.balance === 1270);
   assert.equal(p.record.career.shifts.garden, 1);
   assert.ok(h.queueWork(p));
   assert.equal(h.snapshot().world.wallet.ledger.length, 1);
@@ -139,4 +139,18 @@ test("midnight charges the active home exactly once across a reload", async () =
   const next = await household(4, s.world, s.characters);
   next.step(50);
   assert.equal(next.wallet.balance, 1160);
+});
+test("daily practice survives reload and respects independent home clocks", () => {
+  let c = readCareer();
+  const w = wallet();
+  for (let i = 0; i < 16; i++) {
+    practiceTrade(c, w, 1, 480 + i, "Ada", task);
+    c = readCareer(c);
+  }
+  assert.equal(c.xp.garden, 1);
+  practiceTrade(c, w, 2, 480, "Ada", task);
+  practiceTrade(c, w, 1, 600, "Ada", task);
+  assert.equal(c.xp.garden, 2);
+  practiceTrade(c, w, 1, 1440, "Ada", task);
+  assert.equal(c.xp.garden, 3);
 });

@@ -1,3 +1,4 @@
+import { awaySeconds } from "./state.ts";
 import { fade, type Emotion } from "./emotions.ts";
 import {
   personalDecay,
@@ -91,6 +92,27 @@ export const sleepMinutesLeft = (needs: Needs, action: Action) =>
 // A rested household stays in bed until morning when nobody is up.
 export const wakes = (needs: Needs, clock: number, everyone: boolean) =>
   needs.energy >= 100 - 1e-6 && !(everyone && isNight(clock));
+
+// Only satisfaction changes outside the game. No clock, bills, XP or queue ticks.
+// One real hour away is one simulated hour, regardless of the last speed.
+export function applyAbsence(
+  records: Resident["record"][],
+  savedAt: unknown,
+  now: number,
+  calendarStart: string,
+  clock: number,
+) {
+  const seconds = Math.floor(awaySeconds(savedAt, now));
+  if (!seconds) return 0;
+  const date = calendarOnGameDay(
+    calendarStart,
+    Math.floor(clock / MINUTES_PER_DAY),
+  );
+  const mods = seasonDecayModifiers(seasonForIsoDate(date));
+  for (const person of records)
+    decay(person.needs, seconds / 60, personalDecay(mods, person.personality));
+  return seconds;
+}
 
 // While everyone sleeps the clock runs faster and sleep keeps pace with it.
 export function stepSimulation(t: Tick, people: Resident[]) {

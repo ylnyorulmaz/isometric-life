@@ -145,7 +145,12 @@ export function locomotion(
     const impulse = idle * strength ** 8;
     const angry = emotion.trigger === "anger";
     const hurt = emotion.trigger === "hurt";
-    if (angry || hurt) {
+    if(emotion.trigger==="longing"){
+      head.rotation.x+=.16*strength;
+      head.rotation.z-=.08*strength;
+      spine.rotation.x+=.06*strength;
+      expression[0]+=(.48-expression[0])*strength;
+    } else if (angry || hurt) {
       expression[0] += (1 - expression[0]) * strength;
       expression[2] += ((angry ? -1 : 0.6) - expression[2]) * strength;
       if (angry) {
