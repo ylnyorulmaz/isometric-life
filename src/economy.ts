@@ -12,7 +12,7 @@ export const trades = {
   },
   edit: {
     title: "Editör",
-    skill: "Okuma",
+    skill: "Okuma ve yazma",
     task: "Kitap veya dergi oku",
     animation: "read",
     tool: "Kitaplık",
@@ -56,8 +56,7 @@ export function readCareer(raw?: Partial<Career>): Career {
   function counts(src: Career["xp"] | undefined, limit: number) {
     const out = { garden: 0, edit: 0, art: 0, fitness: 0 };
     for (const k of jobs)
-      if (src && valid(src[k]))
-        out[k] = Math.min(limit, src[k]);
+      if (src && valid(src[k])) out[k] = Math.min(limit, src[k]);
     return out;
   }
   const attendance: Career["attendance"] = {};
@@ -113,7 +112,7 @@ export function readWallet(
       : [],
   };
 }
-function post(w: Wallet, day: number, label: string, amount: number) {
+export function post(w: Wallet, day: number, label: string, amount: number) {
   w.balance += amount;
   w.ledger.push({ day, label, amount });
   if (w.ledger.length > 12) w.ledger.shift();
@@ -178,7 +177,10 @@ export function practiceTrade(
   name: string,
   action: Action,
 ) {
-  const k = jobs.find((j) => trades[j].animation === action.animation);
+  const k =
+    action.animation === "write"
+      ? "edit"
+      : jobs.find((j) => trades[j].animation === action.animation);
   if (!k) return [];
   const notes: string[] = [];
   const before = level(c, k),

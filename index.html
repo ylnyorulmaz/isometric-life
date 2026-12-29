@@ -938,6 +938,17 @@
       @media(max-height:620px){#creator .creator-options{padding-bottom:64px;scroll-padding-bottom:58px}}
       #guide{position:fixed;left:12px;top:168px;z-index:3;width:min(268px,calc(100vw - 24px));padding:9px 12px;border-radius:16px;background:#fffdf5f2;box-shadow:0 5px 20px #57382016;font-size:12.5px;line-height:1.35;color:#254539}
       #cash{position:static;display:inline-flex;pointer-events:auto;padding:5px 11px;margin-left:10px;box-shadow:none;color:#214d41;background:#e1ecdf;letter-spacing:0;font:700 14px system-ui;border-radius:20px}
+      #collection{background:#fffbf1;color:#214d41;border:0;border-radius:22px;width:min(455px,94vw);max-height:90dvh;overflow:auto;padding:18px;overflow-wrap:anywhere}
+      #collection header,#collection div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+      #collection h2{font:bold 22px Georgia;margin:0}
+      #collection section{background:#f4ebd9;padding:14px;border-radius:16px;margin-top:10px}
+      #collection canvas{width:100%;height:auto;cursor:default;touch-action:pan-y;border:6px solid #865535}
+      #collection button,#collection input,#collection select,#collection textarea{position:static;box-shadow:none;border-radius:12px;min-height:44px;padding:9px 12px;font:600 16px system-ui}
+      #collection button{flex-shrink:0;cursor:pointer}
+      #collection input,#collection select,#collection textarea{min-width:0;width:100%;color:inherit;background:#fffaf0;border:1px solid #d8cbaa}
+      #collection textarea{font:17px/1.55 Georgia;height:170px;resize:vertical}
+      #collection>div,#collection>button{margin-top:10px}
+      #collection p:empty{margin:6px}
       #account{padding:22px;background:#fffbf1;color:#214d41;border:0;border-radius:22px;width:min(425px,94vw);max-height:89dvh;overflow:auto}
       #account header,#account li,#account label{display:flex;justify-content:space-between;align-items:center;gap:10px}
       #account h2,#account h3,#account p{margin:0 0 9px}
@@ -1063,6 +1074,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-collection">Eserlerim</button>
       <button id="show-account">Bütçe ve meslek</button>
       <button id="show-story">Bugünkü isteğim</button>
       <button id="show-habits">Alışkanlıklar</button>
@@ -1156,6 +1168,7 @@
         <button type="button" id="confirm-yes">Evet</button>
       </div>
     </dialog>
+    <dialog id="collection" aria-label="Eserlerim"></dialog>
     <dialog id="account" aria-labelledby="account-title">
       <header><h2 id="account-title">Hane bütçesi</h2><form method="dialog"><button>Kapat</button></form></header>
       <div id="balance"></div>

@@ -6,6 +6,7 @@
   "position": [12, 1],
   "model": "shelf",
   "interactions": [
-    { "action": "Kitap oku", "duration": 2, "fun": 35, "animation": "read" }
+    { "action": "Kitap oku", "duration": 2, "fun": 35, "animation": "read" },
+    { "action": "Öykü yaz", "duration": 8, "fun": 12, "animation": "write" }
   ]
 }

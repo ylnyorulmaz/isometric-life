@@ -5,6 +5,7 @@ export const animations = [
   "sit",
   "sleep",
   "read",
+  "write",
   "water",
   "call",
   "wash",

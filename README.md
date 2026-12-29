@@ -6,6 +6,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Creative works | Menü → Eserlerim. Order a painting at an easel or a story at a bookshelf. Rename, edit your own text, gift, display in a Manzara tablosu frame or sell with the budget enabled. Each resident carries up to 60 works and each work remembers the last 12 owners. Autonomous practice creates no inventory. |
 | Habits | Menü → Alışkanlıklar shows progress for the selected resident in this home. Repeat a leisure activity or pet interaction on three mornings (06–12), afternoons (12–18) or evenings (18–22). A missed day costs one step. Unut clears the learned preference. |
 | Emotions | The needs panel shows the current feeling, its cause and remaining game minutes. After an argument, residents take a break from each other. You can start a conversation to ease tension. |
 | Relationships | Menü → Sosyalleş → Ortak anılar. Each resident remembers the last six encounters per partner across moves. Talking can ease tension after an argument. |
