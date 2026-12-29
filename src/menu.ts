@@ -92,7 +92,7 @@ export function openMenu(actions: MenuActions) {
     ask(
       name ? name + " silinsin mi?" : "Karakter silinsin mi?",
       (name ?? "Seçili karakter") +
-        " ve ihtiyaçları kalıcı olarak silinir. Bu işlem geri alınamaz.",
+        " ve koleksiyonundaki eserler kalıcı olarak silinir. Bu işlem geri alınamaz.",
       "Sil",
       () =>
         ask(

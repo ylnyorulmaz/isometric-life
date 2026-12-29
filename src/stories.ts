@@ -60,6 +60,7 @@ export function candidates(
   day: number,
 ) {
   const options: Candidate[] = [];
+  const writing: Candidate[] = [];
   const { leisure, bond, pace } = p.personality;
   for (const other of people) {
     if (other === p) continue;
@@ -115,7 +116,8 @@ export function candidates(
       );
       const reading = action.animation === "read" && leisure === "books";
       const running = action.animation === "run" && pace === "brisk";
-      options.push({
+      // Append writing last so existing daily rotations keep their indices.
+      (action.animation === "write" ? writing : options).push({
         key: activity.key,
         label: activity.label,
         why: habit
@@ -140,7 +142,7 @@ export function candidates(
       });
     });
   // A small deterministic daily rotation keeps comparable choices varied.
-  return options
+  return options.concat(writing)
     .map((o, i) => ({
       ...o,
       score: o.score + ((day * 7 + i * 11 + p.name.length) % 17),

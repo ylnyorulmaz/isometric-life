@@ -28,6 +28,8 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   // v9 adds per-house finances and personal skills. Prior homes start in sandbox.
   (save) => save,
+  // v10 stores a portable collection per resident.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

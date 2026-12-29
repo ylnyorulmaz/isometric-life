@@ -78,7 +78,7 @@ export function pose(
   const part =
     animation === "call"
       ? item.parts?.handset
-      : animation === "read"
+      : animation === "read" || animation === "write"
         ? (item.parts?.book ?? item.parts?.magazine)
         : animation === "eat"
           ? item.parts?.food
@@ -219,7 +219,7 @@ export function pose(
     elbows[1].rotation.x = -(0.25 * out + 2.24 * inHand) * f;
     arms[1].rotation.y = 0.2 * f * inHand;
     arms[0].rotation.x = -(0.5 + 0.4 * beat) * f * inHand;
-  } else if (animation === "read") {
+  } else if (animation === "read" || animation === "write") {
     props.book.visible = show;
     props.book.position.y = 1.32 + 0.032 * beat;
     rig.head.rotation.y = 0.1 * Math.sin(t * 3) * f;
@@ -232,6 +232,7 @@ export function pose(
     elbows[0].rotation.x = -1.18 * f * inHand;
     arms[1].rotation.x = -(1.35 * out + 0.92 * inHand) * f;
     elbows[1].rotation.x = -(0.2 * out + 1.18 * inHand) * f;
+    if (animation === "write") arms[1].rotation.y += (0.37 + 0.1 * Math.sin(14*t)) * f * inHand;
   } else if (animation === "water" || animation === "wash") {
     const plant = animation === "water";
     props.can.visible = plant && show;
@@ -296,7 +297,7 @@ export function pose(
     props.handset.position.lerpVectors(start, EAR, hold);
     props.handset.rotation.z = ((1 - hold) * Math.PI) / 2;
     part!.visible = hold < 0.5;
-  } else if (animation === "read") {
+  } else if (animation === "read" || animation === "write") {
     props.book.visible = taken;
     temp.copy(props.book.position);
     props.book.position.lerpVectors(start, temp, hold);

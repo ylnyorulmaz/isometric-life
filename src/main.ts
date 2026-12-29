@@ -1,3 +1,6 @@
+import { createWork, recall } from "./works.ts";
+import { syncArt } from "./artwork.ts";
+import { openCollection } from "./collection.ts";
 import { candidates, planWish, fulfill, socialKey, petKey } from "./stories.ts";
 import { showStory } from "./storyView.ts";
 import { attendance, money, practiceTrade, readCareer, readWallet, settle, trades, workingHours } from "./economy.ts";
@@ -280,6 +283,7 @@ export async function start() {
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
   const wallet = readWallet(saved.world?.wallet, items, !!saved.world);
+  const gallery = document.querySelector<HTMLDialogElement>("#collection")!;
   const account = document.querySelector<HTMLDialogElement>("#account")!;
   const cash = document.querySelector<HTMLElement>("#cash")!;
   function renderCash() {
@@ -1015,15 +1019,19 @@ export async function start() {
       ({ command: a }, i) =>
         !(i === 0 && p.queue.active && !p.pending) &&
         a.type === "item" &&
-        a.item.data.interactions[a.index]?.animation === task.animation,
+        (a.item.data.interactions[a.index]?.animation === task.animation ||
+          (c.job === "edit" && a.item.data.interactions[a.index]?.animation === "write")),
     ).length;
     if (booked + (attendance(c, map.active, currentDay)?.tasks ?? 0) >= 2)
       return "Kalan işler zaten sırada.";
+    return queueTask(p, task.animation, "Mesai · " + task.task, task.tool);
+  }
+  function queueTask(p: Person, animation: string, label: string, tool: string) {
     const from = p.record.cell;
     const ctx = pathCtx();
     for (const item of items) {
       const index = item.data.interactions.findIndex(
-        (a) => a.animation === task.animation,
+        (a) => a.animation === animation,
       );
       if (
         index < 0 ||
@@ -1037,14 +1045,14 @@ export async function start() {
           type: "item",
           item,
           index,
-          label: "Mesai · " + task.task,
+          label,
         })
       )
         return "Sıra dolu.";
       saveSoon();
       return;
     }
-    return "İnşaat modundan erişilebilir bir eşya ekle · " + task.tool;
+    return "İnşaat modundan erişilebilir bir eşya ekle · " + tool;
   }
   function openAccount() {
     const p = selected;
@@ -1069,6 +1077,34 @@ export async function start() {
   }
   cash.onclick = openAccount;
   document.querySelector<HTMLElement>("#show-account")!.onclick = openAccount;
+  function syncCollection() {
+    const works = people.flatMap(p => p.record.works ?? []);
+    // Keep frame links live through build undo/redo. Only discard missing
+    // frames on exit or on reload. Furniture never owns the artwork.
+    if (!building) {
+      const free = new Set(items.filter(i => i.data.id === "painting").map(i => i.uid));
+      for (const w of works) if (w.frame && !free.delete(w.frame)) w.frame = undefined;
+    }
+    if (!HEADLESS) syncArt(items, works);
+    dirty = true;
+  }
+  document.querySelector<HTMLElement>("#show-collection")!.onclick = () => {
+    if (!selected || building || loadingEdit || resetting || document.querySelector("dialog[open]")) return;
+    menu.close();
+    showRoster(false);
+    const artist = selected;
+    openCollection(gallery, artist.record, people.map(p => p.record),
+      items.filter(i => i.data.id === "painting"), wallet, currentDay,
+      kind => kind === "paint"
+        ? queueTask(artist, kind, "Resim yap", "Tuval")
+        : queueTask(artist, kind, "Öykü yaz", "Kitaplık"),
+      message => {
+        if (message) log(message);
+        syncCollection();
+        renderCash();
+        saveSoon();
+      });
+  };
   function updateStoryLink() {
     const wish = selected?.record.wish;
     storyLink.hidden = !onboarding.done || !selected;
@@ -1944,6 +1980,9 @@ export async function start() {
       const plan: SavedOrder[] = [];
       let queued = p.queue.active && !!doing;
       for (const [i, { command }] of p.queue.list.entries()) {
+        // Completion effects run one tick before the queue retires its head.
+        // Never replay that head when a save falls between those two ticks.
+        if (i === 0 && p.queue.active && !busy(p)) continue;
         const order = saveOrder(command);
         if (order) plan.push(order);
         else if (i === 0) queued = false;
@@ -2049,6 +2088,7 @@ export async function start() {
     for (const item of items) if (item.data.wall) place(item);
     settlePets();
     walls.sync();
+    syncCollection();
     syncInstances();
   }
   function repositionPeople() {
@@ -2592,6 +2632,21 @@ export async function start() {
         log(message);
         showCatNote(message);
       }
+      const kind = action.animation;
+      if (kind === "paint" || kind === "write") {
+        const work = createWork(person.record, kind, currentDay, book.events.at(-1)?.text);
+        if (work) {
+          log(person.record.name + " “" + work.title + "” adlı " + (kind === "paint" ? "tabloyu" : "öyküyü") + " tamamladı.");
+          showCatNote("“" + work.title + "” · Menü → Eserlerim");
+        } else showCatNote("Koleksiyon dolu · Eser sat veya hediye et.");
+      } else if (pending.item.data.id === "painting") {
+        const art = people.flatMap(p => p.record.works ?? []).find(w => w.frame === pending.item.uid);
+        if (art) {
+          const message = recall(person.record, art) ?? art.title + " · " + art.author.name;
+          log(message);
+          showCatNote(message);
+        }
+      }
       creditWish(person,itemActivity(pending.item,pending.index)?.key);
       const raised = keys.filter((k) => effect(action, k) > 0);
       if (raised.length) {
@@ -2767,6 +2822,7 @@ export async function start() {
     person.tag.dispose();
     person.bar.dispose();
     people.splice(people.indexOf(person), 1);
+    syncCollection();
     selected = undefined;
     select(people[0]);
     planStories();
@@ -2843,7 +2899,7 @@ export async function start() {
       return;
     if (resetting || !people.includes(person)) return;
     // The database key is local to a house. Social identity travels with the resident.
-    const record = { ...person.record, bedUid: undefined, id: undefined, cell: [0, 0] as Cell };
+    const record = { ...person.record, works: person.record.works?.map(w => ({...w, frame: undefined})), bedUid: undefined, id: undefined, cell: [0, 0] as Cell };
     const nextMap = moveResident(map, record, i);
     if (last) return leaveFor(nextMap, i, []);
     resetting = true;
@@ -2947,7 +3003,7 @@ export async function start() {
       }
       hint.textContent = buildHint;
     }
-    if(!active)planStories();
+    if(!active) { syncCollection(); planStories(); }
     shuffle.disabled = active;
     syncSpeed();
     refreshUi();
@@ -3134,6 +3190,7 @@ export async function start() {
     notice("Ev bir sıra büyüdü.");
   };
   shuffle.disabled = false;
+  syncCollection();
   resume(readActivities(saved.world?.activities));
 
   last = performance.now();
@@ -3151,6 +3208,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    gallery.open ||
     account.open ||
     story.open ||
     habitsPanel.open ||

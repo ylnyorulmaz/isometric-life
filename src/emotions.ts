@@ -5,6 +5,8 @@ import type { Social } from "./social.ts";
 // Unlike a relationship, a feeling fades on the resident's simulation clock.
 // Remaining minutes travel with the person even when houses have different dates.
 const reactions = {
+  keepsake: ["Mutlu", "bir hediyeyi hatırladı", 30],
+  longing: ["Buruk", "bir anı canlandı", 25],
   anger: ["Öfkeli", "tartışma", 35],
   hurt: ["Kırgın", "tartışma", 55],
   joy: ["Neşeli", "şakalaşma", 25],
