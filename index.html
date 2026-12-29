@@ -937,6 +937,24 @@
       #creator .creator-options{padding:2px 4px 76px 2px;scroll-padding-bottom:70px}
       @media(max-height:620px){#creator .creator-options{padding-bottom:64px;scroll-padding-bottom:58px}}
       #guide{position:fixed;left:12px;top:168px;z-index:3;width:min(268px,calc(100vw - 24px));padding:9px 12px;border-radius:16px;background:#fffdf5f2;box-shadow:0 5px 20px #57382016;font-size:12.5px;line-height:1.35;color:#254539}
+      #cash{position:static;display:inline-flex;pointer-events:auto;padding:5px 11px;margin-left:10px;box-shadow:none;color:#214d41;background:#e1ecdf;letter-spacing:0;font:700 14px system-ui;border-radius:20px}
+      #account{padding:22px;background:#fffbf1;color:#214d41;border:0;border-radius:22px;width:min(425px,94vw);max-height:89dvh;overflow:auto}
+      #account header,#account li,#account label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+      #account h2,#account h3,#account p{margin:0 0 9px}
+      #account h2,#balance{font:bold 22px Georgia}
+      #account h3{font:bold 18px Georgia;margin-top:15px}
+      #account p{font:14px/1.45 system-ui}
+      #account label{justify-content:start;min-height:44px}
+      #account input{width:20px;height:20px;accent-color:#214d41}
+      #account section{padding:14px;border-radius:16px;background:#f4ebd9}
+      #account button,#account select{position:static;box-shadow:none;border-radius:12px;min-height:44px;padding:8px 12px;font:600 15px system-ui;cursor:pointer}
+      #account button[hidden]{display:none}
+      #account select{width:100%;color:inherit;background:#fffaf0;border:1px solid #d8cbaa;margin-bottom:8px}
+      #account button:disabled,#build-catalog button:disabled{opacity:.6;cursor:default}
+      #account ul{padding:0;margin:8px 0;list-style:none}
+      #account li{font-size:14px;padding:5px 0}
+      #account strong{white-space:nowrap}
+      #account progress{display:block;position:static;width:37%;height:9px;accent-color:#368769}
       #story{width:min(410px,94vw);max-height:88dvh;overflow:auto;padding:22px;color:#214d41;background:#fffaf0;border:0;border-radius:22px}
       #story h2{margin:0 0 18px;font:700 24px Georgia}
       #story h3{margin:6px 0;font:700 19px Georgia}
@@ -1008,7 +1026,7 @@
         />
       </svg>
       <div>
-        <b>SUDE</b><span id="hint" role="status">Oda yükleniyor…</span
+        <b>SUDE<button id="cash" title="Bütçe ve meslek" aria-label="Bütçe ve meslek"></button></b><span id="hint" role="status">Oda yükleniyor…</span
         ><small id="status"></small
         ><progress id="progress" aria-label="Eylem" hidden></progress>
         <div id="time" hidden>
@@ -1045,6 +1063,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-account">Bütçe ve meslek</button>
       <button id="show-story">Bugünkü isteğim</button>
       <button id="show-habits">Alışkanlıklar</button>
       <span class="menu-heading">Hane</span>
@@ -1136,6 +1155,23 @@
         <button type="button" id="confirm-no">Vazgeç</button>
         <button type="button" id="confirm-yes">Evet</button>
       </div>
+    </dialog>
+    <dialog id="account" aria-labelledby="account-title">
+      <header><h2 id="account-title">Hane bütçesi</h2><form method="dialog"><button>Kapat</button></form></header>
+      <div id="balance"></div>
+      <label><input type="checkbox" id="sandbox"> Serbest oyun · Ücretsiz inşaat</label>
+      <p id="bills"></p>
+      <section>
+        <h3 id="career-name"></h3>
+        <select id="job" aria-label="Meslek"></select>
+        <p id="shift"></p>
+        <button type="button" id="work">İşi sıraya ekle</button>
+        <p role="status" id="work-note"></p>
+        <p>08.00–20.00 arasında iki işi tamamla. İlk işten sonra meslek gün sonuna kadar sabit kalır.</p>
+      </section>
+      <ul id="skills"></ul>
+      <p>Her 4 uygulamada bir seviye kazanırsın. 3 mesai ve 2. seviyede uzman, 7 mesai ve 4. seviyede usta olursun.</p>
+      <h3>Son hareketler</h3><ul id="entries"></ul>
     </dialog>
     <dialog id="story" aria-labelledby="story-title">
       <h2 id="story-title"></h2>
