@@ -113,7 +113,7 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
           p.raised >= DAILY_GOAL.raised,
         ),
       );
-      rows.push(
+      if(view.people>1)rows.push(
         row(
           p.social >= DAILY_GOAL.social ? "✓" : "○",
           "1 sosyal etkileşim · " + p.social + "/" + DAILY_GOAL.social,
@@ -167,6 +167,11 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
         return item;
       }),
     );
+    for(const text of data.moments??[]){
+      const line=document.createElement("li");
+      line.textContent="“"+text+"”";
+      summaryBody.append(line);
+    }
     summaryCard.hidden = false;
     clearTimeout(summaryTimer);
     summaryTimer = setTimeout(hideSummary, 14000);

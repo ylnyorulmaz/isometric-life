@@ -1,3 +1,4 @@
+import { effect, keys, meters } from "./needs.ts";
 import { socialWeight } from "./emotions.ts";
 import { affinity } from "./relationships.ts";
 // Idle residents pick their own activities. Knows nothing about the DOM or
@@ -46,6 +47,7 @@ type Home<P, I> = {
   preferred?: (item: I, person: P) => boolean;
   useItem: (person: P, item: I, index: number, path: Cell[]) => boolean;
   socialize: (a: P, b: P, kind: Social, path: Cell[]) => boolean;
+  explain?: (person: P, reason: string) => void;
   routine?: (person: P) => boolean;
   // Nothing was worth doing.
   idle: (person: P, now: number) => void;
@@ -106,6 +108,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
       p.route.length ||
       p.pending ||
       now < p.hold ||
+      p.record.agency === "manual" ||
       home.reserved(p)
     );
 
@@ -114,9 +117,15 @@ export function autonomy<P extends Resident, I extends Furniture>(
     const options: Option<Target>[] = [];
     const night = isNight(home.clock());
     const { needs, personality, cell } = person.record;
-    if (!night)
+    const essential = person.record.agency === "needs";
+    if (!night && !essential)
       for (const other of people) {
-        if (other === person || !available(other, now)) continue;
+        if (
+          other === person ||
+          other.record.agency === "needs" ||
+          !available(other, now)
+        )
+          continue;
         const kind = preferredSocial(person.record, other.record);
         if (!kind) continue;
         const base = {
@@ -152,6 +161,8 @@ export function autonomy<P extends Resident, I extends Furniture>(
       };
       item.data.interactions.forEach(
         (action, index) =>
+          (!essential ||
+            keys.some((k) => needs[k] < 30 && effect(action, k) > 0)) &&
           !home.taken(item, person, index) &&
           options.push({
             preferred: home.preferred?.(item, person),
@@ -168,9 +179,36 @@ export function autonomy<P extends Resident, I extends Furniture>(
     );
     if (!choice) return false;
     const { target, path } = choice;
-    if ("other" in target)
-      return home.socialize(person, target.other, target.kind, path);
-    return home.useItem(person, target.item, target.index, path);
+    if ("other" in target) {
+      if (!home.socialize(person, target.other, target.kind, path))
+        return false;
+      home.explain?.(
+        person,
+        socials[target.kind].label +
+          " · " +
+          target.other.record.name +
+          " ile vakit geçirmek istedi. Sosyallik " +
+          Math.round(needs.social) +
+          "/100.",
+      );
+      return true;
+    }
+    if (!home.useItem(person, target.item, target.index, path)) return false;
+    const action = target.item.data.interactions[target.index];
+    const gains = keys.filter((k) => effect(action, k) > 0);
+    const low = gains.sort((a, b) => needs[a] - needs[b])[0];
+    const reason =
+      low && needs[low] < 55
+        ? meters[low].label + " " + Math.round(needs[low]) + "/100"
+        : "Kişisel ilgi";
+    home.explain?.(
+      person,
+      action.action +
+        " · " +
+        reason +
+        (home.preferred?.(target.item, person) ? " · Kendi yatağı" : ""),
+    );
+    return true;
   }
 
   // Staggered. At most one idle resident acts per interval. `now` is game
@@ -182,9 +220,13 @@ export function autonomy<P extends Resident, I extends Furniture>(
       const person = people[(cursor + n) % people.length];
       if (!available(person, now)) continue;
       cursor = (cursor + n + 1) % people.length;
-      if (!home.routine?.(person) && !chooseActivity(person, now)) {
+      const needsOnly = person.record.agency === "needs";
+      if (
+        (needsOnly || !home.routine?.(person)) &&
+        !chooseActivity(person, now)
+      ) {
         person.hold = now + THINK_EVERY;
-        home.idle(person, now);
+        if (!needsOnly) home.idle(person, now);
       }
       return;
     }

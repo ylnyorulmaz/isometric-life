@@ -937,6 +937,19 @@
       #creator .creator-options{padding:2px 4px 76px 2px;scroll-padding-bottom:70px}
       @media(max-height:620px){#creator .creator-options{padding-bottom:64px;scroll-padding-bottom:58px}}
       #guide{position:fixed;left:12px;top:168px;z-index:3;width:min(268px,calc(100vw - 24px));padding:9px 12px;border-radius:16px;background:#fffdf5f2;box-shadow:0 5px 20px #57382016;font-size:12.5px;line-height:1.35;color:#254539}
+      #story{width:min(410px,94vw);max-height:88dvh;overflow:auto;padding:22px;color:#214d41;background:#fffaf0;border:0;border-radius:22px}
+      #story h2{margin:0 0 18px;font:700 24px Georgia}
+      #story h3{margin:6px 0;font:700 19px Georgia}
+      #story section{background:#f4ebd9;padding:15px;border-radius:15px}
+      #story p,#story ul{margin:7px 0 12px;line-height:1.45;font-size:14px}
+      #story ul{padding-left:18px}
+      #story label,#story small{display:block;margin-top:14px;font-weight:700}
+      #story select,#story button,#story-link{position:static;box-shadow:none;min-height:44px;border:0;border-radius:12px;padding:8px 12px;background:#214d41;color:white;font:600 14px system-ui;cursor:pointer}
+      #story select,#story-link{width:100%;text-align:left;margin-top:6px;color:#214d41;background:#e3eee4;font-size:16px}
+      #story-link{font-size:13px;overflow-wrap:anywhere}
+      #story button[hidden],#story-link[hidden]{display:none}
+      #story form{display:flex;justify-content:flex-end}
+      #story #wish-notice:empty{display:none}
       #guide summary{font:700 13px system-ui;cursor:pointer;color:#214d41;list-style:none;display:flex;align-items:center;gap:6px;min-height:24px}
       #guide summary::-webkit-details-marker{display:none}
       #guide summary::before{content:"▾";font-size:11px;color:#8a9a90}
@@ -955,7 +968,7 @@
       #need-alert:empty{display:none}
       #need-alert button{position:static;background:#a9472c;color:#fff;padding:8px 13px;border-radius:14px;font:600 13px system-ui;box-shadow:0 4px 16px #57382033;min-height:36px}
       #need-alert button:hover{background:#bd5534}
-      #day-summary{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;width:min(330px,calc(100vw - 24px));padding:16px 18px;border-radius:20px;background:#fffdf5;box-shadow:0 12px 40px #57382033;color:#254539;pointer-events:auto}
+      #day-summary{max-height:85dvh;overflow:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;width:min(330px,calc(100vw - 24px));padding:16px 18px;border-radius:20px;background:#fffdf5;box-shadow:0 12px 40px #57382033;color:#254539;pointer-events:auto}
       #day-summary b{font:bold 20px Georgia;letter-spacing:-0.4px}
       #day-summary ul{list-style:none;padding:0;margin:10px 0 12px;display:grid;gap:6px;font-size:13.5px}
       #day-summary li{color:#6a5a44}
@@ -1032,6 +1045,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-story">Bugünkü isteğim</button>
       <button id="show-habits">Alışkanlıklar</button>
       <span class="menu-heading">Hane</span>
       <button id="new-character">Yeni karakter</button>
@@ -1123,6 +1137,24 @@
         <button type="button" id="confirm-yes">Evet</button>
       </div>
     </dialog>
+    <dialog id="story" aria-labelledby="story-title">
+      <h2 id="story-title"></h2>
+      <section><h3></h3><p id="wish-why"></p>
+        <button type="button" id="wish-order">Sıraya ekle</button>
+        <p role="status" id="wish-notice"></p>
+      </section>
+      <label>Kararları kim versin?
+        <select id="agency">
+          <option value="free">Kendi karar versin</option>
+          <option value="needs">Yalnızca düşük ihtiyaçlar</option>
+          <option value="manual">Ben yöneteceğim</option>
+        </select>
+      </label>
+      <p>Seçim sonraki kararlarda geçerli. İhtiyaç modunda 30’un altındaki ihtiyaçlar için eşya kullanır.</p>
+      <small>Son kendi kararı</small><p id="decision"></p>
+      <small>Eşyaların hatırlattıkları</small><ul></ul>
+      <form method="dialog"><button>Kapat</button></form>
+    </dialog>
     <dialog id="habits" aria-labelledby="habits-title">
       <form method="dialog">
         <b id="habits-title">Alışkanlıklar</b>
@@ -1165,6 +1197,7 @@
     <details id="guide" hidden open>
       <summary id="guide-title">İlk adımlar</summary>
       <div id="guide-body"></div>
+      <button id="story-link" hidden></button>
     </details>
     <button id="decorate-toggle" hidden aria-pressed="false" title="İnşaat modu (D)">
       <svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9M14 6h7v7" /></svg>

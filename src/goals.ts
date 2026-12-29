@@ -30,7 +30,13 @@ export function readOnboarding(value: unknown): OnboardingState {
     done: saved.done === true,
   };
   if (state.done)
-    return { walk: true, run: true, interact: true, switched: true, done: true };
+    return {
+      walk: true,
+      run: true,
+      interact: true,
+      switched: true,
+      done: true,
+    };
   return state;
 }
 
@@ -49,10 +55,7 @@ export function onboardingStep(
   return "done";
 }
 
-export function onboardingDone(
-  state: OnboardingState,
-  peopleCount = 2,
-) {
+export function onboardingDone(state: OnboardingState, peopleCount = 2) {
   return (
     state.walk &&
     state.run &&
@@ -72,7 +75,12 @@ export const DAILY_GOAL = { raised: 3, social: 1, placed: 1 } as const;
 
 // Gün sıfır tabanlıdır: Gün 1 için day = 0.
 export function emptyDaily(day = 0): DailyState {
-  return { day: Math.max(0, Math.floor(day)), raised: [], social: 0, placed: 0 };
+  return {
+    day: Math.max(0, Math.floor(day)),
+    raised: [],
+    social: 0,
+    placed: 0,
+  };
 }
 
 export function readDaily(value: unknown, day: number): DailyState {
@@ -82,7 +90,9 @@ export function readDaily(value: unknown, day: number): DailyState {
   if (saved.day !== day) return empty;
   const list = Array.isArray(saved.raised) ? saved.raised : [];
   const count = (n: unknown) =>
-    typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    typeof n === "number" && Number.isFinite(n)
+      ? Math.max(0, Math.floor(n))
+      : 0;
   return {
     day,
     raised: keys.filter((k) => list.includes(k)),
@@ -121,6 +131,9 @@ export type DaySummaryData = {
   day: number;
   daily: DailyState;
   critical: CriticalEntry[];
+  residents?: number;
+  moments?: string[];
+  stories?: { text: string; done: boolean }[];
 };
 
 export const summaryTitle = (day: number) => "Gün " + (day + 1) + " bitti";
@@ -141,6 +154,8 @@ export function summaryLines(data: DaySummaryData) {
       done: p.placed >= DAILY_GOAL.placed,
     },
   ];
+  if (data.residents === 1) lines.splice(1, 1);
+  if (data.stories?.length) lines.unshift(...data.stories);
   const critical = data.critical.filter((entry) => entry.needs.length);
   if (critical.length)
     for (const entry of critical)
