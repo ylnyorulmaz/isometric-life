@@ -7,7 +7,15 @@ import {
   type gridFor,
   type PathContext,
 } from "./navigation.ts";
-import { apply, initialNeeds } from "./needs.ts";
+import {
+  apply,
+  effect,
+  initialNeeds,
+  isWeary,
+  keys,
+  WEARY_GAIN,
+  type Need,
+} from "./needs.ts";
 import type { CharacterRecord } from "./state.ts";
 import { canCross } from "./structure.ts";
 
@@ -135,7 +143,17 @@ export function advanceSocial(
   event.remaining = Math.max(0, event.remaining - dt);
   if (event.remaining > 0) return false;
   for (const person of [a, b]) {
-    apply(person.needs, socialGains(event.kind, person));
+    const gains = socialGains(event.kind, person);
+    if (!isWeary(person.needs)) {
+      apply(person.needs, gains);
+      continue;
+    }
+    const scaled: Partial<Record<Need, number>> = {};
+    for (const k of keys) {
+      const value = effect(gains, k);
+      scaled[k] = value > 0 ? value * WEARY_GAIN : value;
+    }
+    apply(person.needs, scaled);
   }
   return true;
 }

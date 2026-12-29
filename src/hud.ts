@@ -1,5 +1,13 @@
 import { describe, type Emotion } from "./emotions.ts";
-import { meters, keys, mood, type Need, type Needs } from "./needs";
+import {
+  CRITICAL_AT,
+  criticalKeys,
+  keys,
+  meters,
+  mood,
+  type Need,
+  type Needs,
+} from "./needs";
 export function needsPanel(choose: (key: Need) => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#needs")!;
   const header = panel.querySelector("summary")!;
@@ -19,6 +27,7 @@ export function needsPanel(choose: (key: Need) => void) {
     return { key, button, bar, output };
   });
   const note = document.querySelector<HTMLElement>("#emotion")!;
+  const warning = document.querySelector<HTMLElement>("#need-warning");
   return (state: Needs, emotion?: Emotion) => {
     const current = emotion && describe(emotion);
     const reason = current?.reason ?? "";
@@ -29,8 +38,18 @@ export function needsPanel(choose: (key: Need) => void) {
       (current?.label ?? label) +
       (state[lowest] <= 25 ? "  —  " + meters[lowest].label + " düşük" : "");
     if (header.textContent !== title) header.textContent = title;
+    if (warning) {
+      const low = criticalKeys(state);
+      const text = low.length
+        ? "⚠ Kritik: " + low.map((k) => meters[k].label).join(", ")
+        : "";
+      if (warning.textContent !== text) warning.textContent = text;
+    }
     for (const { key, button, bar, output } of rows) {
       const value = Math.round(state[key]);
+      const critical = state[key] <= CRITICAL_AT;
+      if (button.classList.contains("critical") !== critical)
+        button.classList.toggle("critical", critical);
       if (output.value === String(value)) continue;
       output.value = String(value);
       button.setAttribute(

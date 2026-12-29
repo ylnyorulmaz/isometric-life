@@ -17,6 +17,17 @@ export type Needs = Record<Need, number>;
 export type Effects = Partial<Needs> & { happiness?: number };
 export const initialNeeds = () =>
   Object.fromEntries(keys.map((k) => [k, meters[k].initial])) as Needs;
+// Bu değerin altına düşen ihtiyaç kritik sayılır: görünür uyarı çıkar,
+// karakter yavaşlar ve toparlanma kazancı azalır.
+export const CRITICAL_AT = 15;
+export const WEARY_PACE = 0.65;
+export const WEARY_GAIN = 0.75;
+export function criticalKeys(state: Needs): Need[] {
+  return keys.filter((k) => state[k] <= CRITICAL_AT);
+}
+export function isWeary(state: Needs): boolean {
+  return keys.some((k) => state[k] <= CRITICAL_AT);
+}
 export function decay(
   state: Needs,
   seconds: number,

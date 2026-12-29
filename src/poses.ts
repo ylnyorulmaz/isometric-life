@@ -12,6 +12,7 @@ type Item = Rect & {
 };
 
 import { HIP, phoneAnchor as EAR } from "./anatomy.ts";
+import { edgePoint, seatSide } from "./spots.ts";
 const point = new THREE.Vector3(),
   temp = new THREE.Vector3();
 const smooth = (value: number) => {
@@ -67,7 +68,6 @@ export function pose(
   const dx = item.x + item.w / 2 - actor.position.x,
     dz = item.z + item.d / 2 - actor.position.z;
   const yaw = actor.rotation.y;
-  const distance = Math.hypot(dx, dz) || 1;
   let angle = Math.atan2(dx, dz),
     x = 0,
     y = 0,
@@ -98,7 +98,11 @@ export function pose(
     // A bed is lain along its length with the head on the pillow. The sofa
     // keeps its own offsets: across the seat, feet by the right armrest.
     const bed = sleep && item.data.model === "bed";
-    const side = bed ? 0 : sleep ? 1.12 : 0,
+    const side = bed
+        ? 0
+        : sleep
+          ? 1.12
+          : seatSide(item, actor.position.x, actor.position.z),
       front = bed
         ? 0.7
         : sleep
@@ -261,11 +265,15 @@ export function pose(
     for (const elbow of elbows) elbow.rotation.x = -0.85 * f;
   } else arms[1].rotation.x = -(1 + 0.25 * beat) * f;
 
-  // Uzanırken gövde eşyaya doğru hafifçe yaklaşır.
+  // Uzanırken gövde eşyanın en yakın kenarına doğru hafifçe yaklaşır.
   if (grabbing) {
+    const edge = edgePoint(item, actor.position.x, actor.position.z);
+    const rx = edge.x - actor.position.x,
+      rz = edge.z - actor.position.z;
+    const reachDistance = Math.hypot(rx, rz) || 1;
     const lean = 0.32 * out;
-    x += (dx / distance) * lean;
-    z += (dz / distance) * lean;
+    x += (rx / reachDistance) * lean;
+    z += (rz / reachDistance) * lean;
   }
   // World offsets must be transformed back into the walking parent's frame.
   body.position.set(

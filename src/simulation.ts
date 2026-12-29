@@ -4,7 +4,14 @@ import {
   socialEffects,
   type Personality,
 } from "./personality.ts";
-import { apply, decay, effect, keys, type Needs } from "./needs.ts";
+import {
+  apply,
+  decay,
+  effect,
+  keys,
+  type Effects,
+  type Needs,
+} from "./needs.ts";
 import {
   activeRate,
   advance,
@@ -117,17 +124,33 @@ export function stepSimulation(t: Tick, people: Resident[]) {
     dt,
   };
 }
+// Pozitif kazançlar isteğe bağlı olarak ölçeklenir; yan etkiler aynı kalır.
+function scaledEffects(
+  action: Action,
+  personality: Personality | undefined,
+  gain: number,
+): Effects {
+  const base = socialEffects(action, personality);
+  if (gain === 1) return base;
+  const scaled: Effects = {};
+  for (const k of keys) {
+    const value = effect(base, k);
+    scaled[k] = value > 0 ? value * gain : value;
+  }
+  return scaled;
+}
 export function stepAction(
   needs: Needs,
   action: Action,
   pending: { remaining: number },
   dt: number,
   personality?: Personality,
+  gainScale = 1,
 ) {
   if (pending.remaining <= 0 || dt <= 0) return false;
   pending.remaining = Math.max(0, pending.remaining - dt);
   if (pending.remaining > 0) return false;
-  apply(needs, socialEffects(action, personality));
+  apply(needs, scaledEffects(action, personality, gainScale));
   return true;
 }
 // Tiles per game second at a steady pace.

@@ -34,6 +34,8 @@ const adapters = {
     "export const timeControls=()=>({syncSpeed:noop,showClock:noop})",
   menu: "export const openMenu=()=>({close:noop})",
   hud: "export const needsPanel=()=>noop",
+  guide:
+    "export const guidePanel=()=>({render:noop,alerts:noop,summary:noop,hideSummary:noop})",
   build: "export const openBuild=()=>({refresh:noop})",
   socialDialog: "export const socialDialog=()=>noop",
   petCreator: "export const petCreator=()=>({active:false})",

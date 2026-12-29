@@ -20,6 +20,8 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   // v5 starts with no learned routines in older households.
   (save) => save,
+  // v6 adds optional onboarding and daily goal progress; older saves lack them.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

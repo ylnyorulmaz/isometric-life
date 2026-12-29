@@ -42,6 +42,8 @@ export type BuildSessionDeps = {
   saveSoon: () => void;
   notice: (msg: string, ms?: number) => void;
   showEdgePreview: (edge: Edge | undefined, ok: boolean) => void;
+  // Yeni bir eşya yerleştirildiğinde günlük hedefi ilerletir.
+  onPlace?: (def: Definition, item: Item) => void;
 };
 
 export function attachWallStroke(
@@ -178,6 +180,7 @@ export function createBuildTap(deps: BuildSessionDeps) {
       );
       deps.items.push(created);
       deps.refreshWorld();
+      deps.onPlace?.(def, created);
       deps.saveSoon();
       deps.notice(def.name + " yerleştirildi.");
       return;
