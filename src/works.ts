@@ -110,7 +110,7 @@ export function createWork(
   list.unshift(w);
   return w;
 }
-export const price = (w: Work) => 20 + 15 * w.quality + (seedOf(w.id) % 11);
+export const price = (w: Work) => 8 + 5 * w.quality + (seedOf(w.id) % 5);
 export const attachment = (w: Work) =>
   w.previous.length ? "Hatıra" : "Kendi eserim";
 export function gift(from: CharacterRecord, to: CharacterRecord, w: Work) {
@@ -150,6 +150,12 @@ export function recall(p: CharacterRecord, w: Work) {
       : "hediyeleştiği günü hatırladı.")
   );
 }
+// Demand belongs to the household, independent of creator, gifts or ledger rollover.
+export function offer(w:Work, wallet:Wallet,day:number){
+  const sold=wallet.market?.day===day?wallet.market.sold:0;
+  if(wallet.sandbox || sold>=2)return 0;
+  return sold===0?price(w):Math.floor(price(w)/2);
+}
 export function sellWork(
   p: CharacterRecord,
   w: Work,
@@ -157,9 +163,11 @@ export function sellWork(
   day: number,
 ) {
   const i = p.works?.indexOf(w) ?? -1;
-  if (i < 0 || wallet.sandbox) return false;
+  const amount=offer(w,wallet,day);
+  if (i < 0 || !amount) return false;
+  wallet.market={day,sold:wallet.market?.day===day?wallet.market.sold+1:1};
   p.works!.splice(i, 1);
-  post(wallet, day, "Eser · " + w.title, price(w));
+  post(wallet, day, "Eser · " + w.title, amount);
   const giver = w.previous.at(-1);
   if (giver)
     p.emotion = {

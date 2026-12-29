@@ -938,6 +938,16 @@
       @media(max-height:620px){#creator .creator-options{padding-bottom:64px;scroll-padding-bottom:58px}}
       #guide{position:fixed;left:12px;top:168px;z-index:3;width:min(268px,calc(100vw - 24px));padding:9px 12px;border-radius:16px;background:#fffdf5f2;box-shadow:0 5px 20px #57382016;font-size:12.5px;line-height:1.35;color:#254539}
       #cash{position:static;display:inline-flex;pointer-events:auto;padding:5px 11px;margin-left:10px;box-shadow:none;color:#214d41;background:#e1ecdf;letter-spacing:0;font:700 14px system-ui;border-radius:20px}
+      #mobile{width:min(360px,96vw);max-height:92dvh;overflow:auto;background:linear-gradient(155deg,#225449,#12342e);color:#fff8e8;padding:18px;border:6px solid #102e28;border-radius:32px;overflow-wrap:anywhere;box-shadow:0 18px 55px #142c2855}
+      #mobile header{display:flex;align-items:center;justify-content:space-between}
+      #mobile h2{font:bold 27px Georgia;margin:18px 0 8px}
+      #mobile p{font:15px/1.5 system-ui;color:#f5eada}
+      #mobile button,#mobile select{display:block;position:static;width:100%;padding:12px 10px;min-height:46px;font:600 16px system-ui;border:0;box-shadow:none;background:#fff6e4;color:#214d41;border-radius:16px;margin:6px 0}
+      #mobile header button{width:auto;color:white;background:#ffffff19}
+      #mobile section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:18px 0}
+      #mobile section button{min-height:74px;margin:0}
+      #mobile section button:first-child,#mobile button[aria-pressed=true]{background:#ffc68e}
+      #mobile input{width:100%;min-height:44px;accent-color:#ffc68e}
       #collection{background:#fffbf1;color:#214d41;border:0;border-radius:22px;width:min(455px,94vw);max-height:90dvh;overflow:auto;padding:18px;overflow-wrap:anywhere}
       #collection header,#collection div{display:flex;align-items:center;justify-content:space-between;gap:8px}
       #collection h2{font:bold 22px Georgia;margin:0}
@@ -1074,6 +1084,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-mobile">Cep telefonu · P</button>
       <button id="show-collection">Eserlerim</button>
       <button id="show-account">Bütçe ve meslek</button>
       <button id="show-story">Bugünkü isteğim</button>
@@ -1168,6 +1179,7 @@
         <button type="button" id="confirm-yes">Evet</button>
       </div>
     </dialog>
+    <dialog id="mobile" aria-label="Cep telefonu"></dialog>
     <dialog id="collection" aria-label="Eserlerim"></dialog>
     <dialog id="account" aria-labelledby="account-title">
       <header><h2 id="account-title">Hane bütçesi</h2><form method="dialog"><button>Kapat</button></form></header>
@@ -1175,7 +1187,7 @@
       <label><input type="checkbox" id="sandbox"> Serbest oyun · Ücretsiz inşaat</label>
       <p id="bills"></p>
       <section>
-        <h3 id="career-name"></h3>
+        <h3 id="career-name"></h3><p>Her beceri bu evde günde en fazla bir puan ilerler. Eserlerini cep telefonundan satabilirsin.</p>
         <select id="job" aria-label="Meslek"></select>
         <p id="shift"></p>
         <button type="button" id="work">İşi sıraya ekle</button>

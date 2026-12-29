@@ -1,0 +1,8 @@
+{
+  "id": "stereo",
+  "name": "Müzik seti",
+  "price": 135,
+  "size": [2, 1],
+  "model": "stereo",
+  "interactions": []
+}

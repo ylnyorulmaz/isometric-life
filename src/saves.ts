@@ -30,6 +30,8 @@ const steps: ((save: Save) => Save)[] = [
   (save) => save,
   // v10 stores a portable collection per resident.
   (save) => save,
+  // v11 preserves prior skills and starts fresh practice and demand counters.
+  (save) => save,
 ];
 export const SAVE_VERSION = steps.length;
 

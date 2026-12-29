@@ -13,8 +13,8 @@ export const trades = {
   edit: {
     title: "Editör",
     skill: "Okuma ve yazma",
-    task: "Kitap veya dergi oku",
-    animation: "read",
+    task: "Öykü yaz",
+    animation: "write",
     tool: "Kitaplık",
   },
   art: {
@@ -37,12 +37,14 @@ export const jobs = Object.keys(trades) as Trade[];
 export const ranks = ["Çırak", "Uzman", "Usta"];
 export type Career = {
   job?: Trade;
+  practice: Record<string, Partial<Record<Trade, number>>>;
   xp: Record<Trade, number>;
   shifts: Record<Trade, number>;
   // Each lot keeps its own clock, including when a resident moves back.
   attendance: Record<string, { day: number; tasks: number; job: Trade }>;
 };
 export type Wallet = {
+  market?: { day: number; sold: number };
   balance: number;
   sandbox: boolean;
   resale: Record<string, number>;
@@ -59,6 +61,12 @@ export function readCareer(raw?: Partial<Career>): Career {
       if (src && valid(src[k])) out[k] = Math.min(limit, src[k]);
     return out;
   }
+  const practice: Career["practice"] = {};
+  for (const [lot, days] of Object.entries(raw?.practice ?? {})) {
+    if (!/^\d{1,2}$/.test(lot) || !days) continue;
+    for (const k of jobs)
+      if (valid(days[k])) (practice[lot] ??= {})[k] = days[k];
+  }
   const attendance: Career["attendance"] = {};
   for (const [lot, a] of Object.entries(raw?.attendance ?? {})) {
     if (
@@ -73,6 +81,7 @@ export function readCareer(raw?: Partial<Career>): Career {
   }
   return {
     job: isJob(raw?.job) ? raw.job : undefined,
+    practice,
     xp: counts(raw?.xp, 16),
     shifts: counts(raw?.shifts, 1000000),
     attendance,
@@ -91,6 +100,10 @@ export function readWallet(
     if (valid(amount) && amount > 0) resale[i.uid] = Math.min(limit, amount);
   }
   return {
+    market:
+      raw?.market && valid(raw.market.day) && valid(raw.market.sold)
+        ? { day: raw.market.day, sold: Math.min(2, raw.market.sold) }
+        : undefined,
     balance: valid(raw?.balance) ? raw.balance : 1200,
     sandbox: raw ? raw.sandbox === true : legacy,
     resale,
@@ -154,7 +167,9 @@ export const rank = (c: Career, k: Trade) =>
       ? 1
       : 0;
 export const salary = (c: Career, k: Trade) =>
-  100 + rank(c, k) * 50 + level(c, k) * 10;
+  k === "art" || k === "edit"
+    ? 46 + rank(c, k) * 12 + level(c,k) * 2
+    : 65 + rank(c, k) * 15 + level(c,k) * 5;
 export function attendance(c: Career, home: number, day: number) {
   const a = c.attendance[home];
   return a?.day === day ? a : undefined;
@@ -178,17 +193,21 @@ export function practiceTrade(
   action: Action,
 ) {
   const k =
-    action.animation === "write"
+    action.animation === "read"
       ? "edit"
       : jobs.find((j) => trades[j].animation === action.animation);
   if (!k) return [];
   const notes: string[] = [];
   const before = level(c, k),
     oldRank = rank(c, k);
-  c.xp[k] = Math.min(16, c.xp[k] + 1);
+  const day = Math.floor(clock / MINUTES_PER_DAY);
+  const practice = (c.practice[home] ??= {});
+  if (practice[k] !== day) {
+    practice[k] = day;
+    c.xp[k] = Math.min(16, c.xp[k] + 1);
+  }
   if (level(c, k) > before)
     notes.push(name + " · " + trades[k].skill + " seviye " + level(c, k));
-  const day = Math.floor(clock / MINUTES_PER_DAY);
   const prior = attendance(c, home, day);
   if (
     c.job === k &&

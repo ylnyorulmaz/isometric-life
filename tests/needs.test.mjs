@@ -7,7 +7,6 @@ import {
   decay,
   initialNeeds,
   meters,
-  MAX_AWAY_SECONDS,
   mood,
   effect,
 } from "../src/needs.ts";
@@ -36,13 +35,8 @@ test("decay slows down in proportion to the meter", () => {
     assert.ok(Math.abs(50 - half[k] - lost / 2) < 1e-9);
   }
 });
-test("a single decay never applies more than 24 hours", () => {
+test("one simulated hour uses the base exponential rates", () => {
   assert.equal(MAX_AWAY_SECONDS, 24 * 60 * 60);
-  const day = initialNeeds(),
-    month = initialNeeds();
-  decay(day, MAX_AWAY_SECONDS);
-  decay(month, MAX_AWAY_SECONDS * 30);
-  assert.deepEqual(day, month);
   const minute = initialNeeds();
   decay(minute, 60);
   assert.ok(Math.abs(minute.hunger - 64 * Math.exp(-0.12)) < 1e-9);
@@ -85,4 +79,51 @@ test("all six needs can be restored from reachable furniture", () => {
       key,
     );
   }
+});
+
+test("a missed meal reduces patience, full and hungry curves compose exactly", async () => {
+  const { socialGains } = await import("../src/social.ts");
+  const a = initialNeeds(),
+    b = initialNeeds();
+  a.hunger = b.hunger = 100;
+  decay(a, 1440);
+  for (let i = 0; i < 1440; i++) decay(b, 1);
+  assert.ok(Math.abs(a.hunger - b.hunger) < 1e-8);
+  assert.ok(a.hunger > 10 && a.hunger < 15);
+  const person = (hunger) => ({
+    needs: { hunger },
+    personality: { bond: "talk" },
+  });
+  assert.ok(
+    socialGains("joke", person(25)).fun < socialGains("joke", person(70)).fun,
+  );
+  assert.ok(
+    socialGains("argue", person(25)).fun < socialGains("argue", person(70)).fun,
+  );
+});
+
+test("offline hours follow the real elapsed time and stop at 24 hours", async () => {
+  const { applyAbsence } = await import("../src/simulation.ts");
+  const now = 2e12;
+  const after = (h) => {
+    const needs = initialNeeds();
+    needs.hunger = 100;
+    const elapsed = applyAbsence(
+      [{ needs }],
+      now - h * 3600000,
+      now,
+      "2026-04-03",
+      480,
+    );
+    assert.equal(elapsed, Math.min(24, Math.max(0, h)) * 3600);
+    return needs;
+  };
+  const two = after(2),
+    twelve = after(12),
+    day = after(24);
+  assert.ok(Math.abs(two.hunger - 100 * Math.exp(-0.24)) < 1e-8);
+  for (const k of keys)
+    assert.ok(two[k] > twelve[k] && twelve[k] > day[k] && day[k] > 0);
+  for (const h of [25, 48, 24 * 14]) assert.deepEqual(after(h), day);
+  assert.deepEqual(after(-1), after(0));
 });

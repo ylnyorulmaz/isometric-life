@@ -1,5 +1,5 @@
 // All meters measure satisfaction. Positive hunger means a fuller stomach.
-// perMinute is the loss per minute of a full meter (100). The loss shrinks in
+// At normal speed 60 real seconds = one simulated hour. The loss shrinks in
 // proportion to the meter, so needs fall fast when full and slowly when low.
 export const meters = {
   hunger: { label: "Tokluk", initial: 64, perMinute: 12 },
@@ -20,6 +20,10 @@ export const initialNeeds = () =>
 // Bu değerin altına düşen ihtiyaç kritik sayılır: görünür uyarı çıkar,
 // karakter yavaşlar ve toparlanma kazancı azalır.
 export const CRITICAL_AT = 15;
+export const HUNGRY_AT = 45;
+// A missed meal affects patience before the critical threshold. No starvation damage.
+export const impatience = (hunger: number) =>
+  Math.min(1, Math.max(0, (HUNGRY_AT - hunger) / (HUNGRY_AT - CRITICAL_AT)));
 export const WEARY_PACE = 0.85;
 export const WEARY_GAIN = 0.9;
 export function criticalKeys(state: Needs): Need[] {
@@ -30,14 +34,23 @@ export function isWeary(state: Needs): boolean {
 }
 export function decay(
   state: Needs,
-  seconds: number,
+  gameMinutes: number,
   modifiers?: Partial<Record<Need, number>>,
 ) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return;
-  const elapsed = Math.min(seconds, MAX_AWAY_SECONDS);
+  if (!Number.isFinite(gameMinutes) || gameMinutes <= 0) return;
+  const elapsed = gameMinutes;
   for (const k of keys) {
     const scale = modifiers?.[k] ?? 1;
-    state[k] *= Math.exp((-meters[k].perMinute * scale * elapsed) / 6000);
+    const rate = (meters[k].perMinute * scale) / 6000;
+    // Below 25, hunger falls at half rate. Split at the exact crossing so
+    // a long absence and minute-by-minute simulation follow the same curve.
+    if (k === "hunger" && rate > 0 && state[k] > 0) {
+      const normal = Math.min(
+        elapsed,
+        Math.max(0, Math.log(state[k] / 25) / rate),
+      );
+      state[k] *= Math.exp(-rate * (normal + (elapsed - normal) / 2));
+    } else state[k] *= Math.exp(-rate * elapsed);
   }
 }
 export function effect(a: Effects, k: Need) {

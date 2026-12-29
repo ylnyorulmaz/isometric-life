@@ -1,14 +1,6 @@
 import type { CharacterRecord } from "./state.ts";
-import { money, type Wallet } from "./economy.ts";
-import {
-  attachment,
-  gift,
-  limit,
-  price,
-  recall,
-  sellWork,
-  type Work,
-} from "./works.ts";
+import { money } from "./economy.ts";
+import { attachment, gift, limit, price, recall, type Work } from "./works.ts";
 import { paint } from "./artwork.ts";
 
 export function openCollection(
@@ -16,8 +8,7 @@ export function openCollection(
   p: CharacterRecord,
   people: CharacterRecord[],
   frames: { uid: string; x: number; z: number }[],
-  wallet: Wallet,
-  day: number,
+  market: (work: Work) => void,
   order: (kind: Work["kind"]) => string | undefined,
   save: (message?: string) => void,
 ) {
@@ -219,41 +210,7 @@ export function openCollection(
       );
       panel.append(row);
     }
-    if (wallet.sandbox)
-      panel.append(
-        node("p", "Satış için Bütçe ve meslek menüsünden serbest modu kapat."),
-      );
-    else
-      panel.append(
-        button("Sat · " + money(price(w)), () => {
-          const giver = w.previous.at(-1);
-          const q = node(
-            "p",
-            (giver ? giver.name + " sana bu eseri hediye etmişti. " : "") +
-              "“" +
-              w.title +
-              "” satılsın mı? Bu işlem geri alınamaz.",
-          );
-          const row = node("div");
-          row.append(
-            button("Vazgeç", () => draw(w)),
-            button("Satışı onayla", () => {
-              if (!sellWork(p, w, wallet, day)) return;
-              const msg =
-                p.name +
-                " “" +
-                w.title +
-                "” eserini " +
-                money(price(w)) +
-                " karşılığında sattı." +
-                (giver ? " " + giver.name + " aklına geldi." : "");
-              save(msg);
-              draw(list[0], msg);
-            }),
-          );
-          panel.replaceChildren(head, q, row);
-        }),
-      );
+    panel.append(button("Cep telefonunda sat", () => market(w)));
   }
   draw();
   panel.showModal();

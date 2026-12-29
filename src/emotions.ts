@@ -105,6 +105,7 @@ export function socialWeight(a: CharacterRecord, b: CharacterRecord) {
   const e = a.emotion;
   if (!e) return 1;
   const same = e.source === b.personKey;
+  if(e.trigger==="longing")return 1-(same?0.35:0.08)*intensity(e);
   const change = upset(e) ? (same ? -0.55 : 0.15) : same ? 0.18 : 0.06;
   return 1 + change * intensity(e);
 }

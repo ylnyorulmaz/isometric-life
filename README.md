@@ -6,6 +6,8 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 
 | Action | Controls |
 | --- | --- |
+| Mobile phone | P or Menü → Cep telefonu opens the household apps. Sell in Eser pazarı. Each household gets two daily sales, at full and half value. Each skill advances once per home per day. |
+| Stereo | Tap Müzik seti or use the phone to play original Web Audio pop, rock or jazz. Older homes can buy the stereo in build mode. Music stops when the tab is hidden. |
 | Creative works | Menü → Eserlerim. Order a painting at an easel or a story at a bookshelf. Rename, edit your own text, gift, display in a Manzara tablosu frame or sell with the budget enabled. Each resident carries up to 60 works and each work remembers the last 12 owners. Autonomous practice creates no inventory. |
 | Habits | Menü → Alışkanlıklar shows progress for the selected resident in this home. Repeat a leisure activity or pet interaction on three mornings (06–12), afternoons (12–18) or evenings (18–22). A missed day costs one step. Unut clears the learned preference. |
 | Emotions | The needs panel shows the current feeling, its cause and remaining game minutes. After an argument, residents take a break from each other. You can start a conversation to ease tension. |
@@ -43,7 +45,7 @@ Each resident needs a free sofa. With two residents and one sofa they sleep in t
 
 ## Saving
 
-Progress is stored in the browser with IndexedDB through Dexie.js, so a reload continues where you left off. Characters, their needs, the furniture layout, the camera and the selected character are saved automatically every few seconds and whenever the tab is hidden or closed. Needs and the clock freeze while hidden, closed, paused or building. Manual pause persists on reload. Sleep speeds up time only when everyone sleeps. Saves carry a version number. Older saves are upgraded on load, and a save from a newer version of the game is left untouched with a message instead of being overwritten. Empty layouts stay empty on every parcel. A failed write displays a warning until a retry succeeds. If IndexedDB is unavailable the game still runs, but nothing is kept after the tab closes.
+Progress is stored in the browser with IndexedDB through Dexie.js, so a reload continues where you left off. Characters, their needs, the furniture layout, the camera and the selected character are saved automatically every few seconds and whenever the tab is hidden or closed. While hidden or closed, the active household loses satisfaction for up to 24 real hours per absence. Each real hour counts as one simulated hour regardless of speed. The clock, bills and actions remain frozen. While visible, manual pause and building freeze needs too. Manual pause persists on reload. Sleep speeds up time only when everyone sleeps. Saves carry a version number. Older saves are upgraded on load, and a save from a newer version of the game is left untouched with a message instead of being overwritten. Empty layouts stay empty on every parcel. A failed write displays a warning until a retry succeeds. If IndexedDB is unavailable the game still runs, but nothing is kept after the tab closes.
 
 ## Characters
 
