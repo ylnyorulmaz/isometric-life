@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23214d41'/%3E%3Cpath d='M5 15L16 5L27 15M9 12V25H23V12' fill='none' stroke='%23fff5d8' stroke-width='3'/%3E%3C/svg%3E">
     <title>SUDE • Ev simülasyonu</title>
     <style>
       * {
@@ -287,6 +288,12 @@
       #pace:empty {
         display: none;
       }
+      html {background:#f6eddd}
+      #arrival {position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse,#fff9ea,#ebdfce);color:#214d41;font:bold 22px Georgia;transition:opacity .18s;pointer-events:none}
+      #arrival.ready {opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+      @media(prefers-reduced-motion:reduce){#arrival,#arrival.ready{transition:none}}
+      #journal li {text-wrap:pretty}
+      #pet-name[aria-invalid=true] {outline:2px solid #af4029}
       #speed {
         grid-column: 1 / -1;
         display: flex;
@@ -1002,6 +1009,8 @@
             <button type="button" data-speed="1" aria-pressed="true" aria-label="Normal hız (1)" title="Normal hız (1)">1×</button>
             <button type="button" data-speed="2" aria-pressed="false" aria-label="İki kat hız (2)" title="İki kat hız (2)">2×</button>
             <button type="button" data-speed="3" aria-pressed="false" aria-label="Üç kat hız (3)" title="Üç kat hız (3)">3×</button>
+            <button type="button" data-speed="5" aria-pressed="false" title="Beş kat hız (5)">5×</button>
+            <button type="button" data-speed="10" aria-pressed="false" title="On kat hız (0)">10×</button>
           </div>
         </div>
       </div>
@@ -1021,7 +1030,7 @@
       <span class="menu-heading">Ev</span>
       <button id="journal-menu" title="Günlük sayfasını aç (J)">Günlük · J</button>
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
-      <button id="evening" title="Seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · Yemek, yıkan, uyu</button>
+      <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
       <button id="show-habits">Alışkanlıklar</button>
       <span class="menu-heading">Hane</span>
@@ -1213,7 +1222,7 @@
         <b id="shortcuts-title">Klavye kısayolları</b>
         <dl>
           <dt>Boşluk</dt><dd>Duraklat / devam et</dd>
-          <dt>1 · 2 · 3</dt><dd>Oyun hızı</dd>
+          <dt>1 · 2 · 3 · 5 · 0</dt><dd>Oyun hızı (0 = 10×)</dd>
           <dt>J</dt><dd>Günlük</dd>
           <dt>M</dt><dd>Mahalle haritası</dd>
           <dt>D</dt><dd>İnşaat modu</dd>
@@ -1228,6 +1237,7 @@
         <div class="dialog-actions"><button id="shortcuts-close">Kapat</button></div>
       </form>
     </dialog>
+    <div id="arrival" role="status">SUDE · Ev hazırlanıyor…</div>
     <script src="./avlu.js"></script>
   </body>
 </html>

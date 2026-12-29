@@ -23,6 +23,7 @@ export type SavedDoing =
       index: number;
       remaining: number;
       elapsed: number;
+      overnight?: boolean;
     }
   | { type: "social"; with: number; kind: Social; remaining: number }
   | { type: "pet"; pet: string; kind: CareKind; elapsed: number };
@@ -96,6 +97,7 @@ function readDoing(v: unknown): SavedDoing | undefined {
         index: v.index,
         remaining: v.remaining as number,
         elapsed: v.elapsed as number,
+        ...(typeof v.overnight === "boolean" ? {overnight:v.overnight} : {}),
       };
     case "social":
       if (!stamp(v.with) || !isSocial(v.kind) || !time(v.remaining)) return;

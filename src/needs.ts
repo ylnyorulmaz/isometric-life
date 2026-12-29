@@ -20,8 +20,8 @@ export const initialNeeds = () =>
 // Bu değerin altına düşen ihtiyaç kritik sayılır: görünür uyarı çıkar,
 // karakter yavaşlar ve toparlanma kazancı azalır.
 export const CRITICAL_AT = 15;
-export const WEARY_PACE = 0.65;
-export const WEARY_GAIN = 0.75;
+export const WEARY_PACE = 0.85;
+export const WEARY_GAIN = 0.9;
 export function criticalKeys(state: Needs): Need[] {
   return keys.filter((k) => state[k] <= CRITICAL_AT);
 }

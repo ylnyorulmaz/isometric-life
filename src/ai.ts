@@ -80,6 +80,7 @@ export type Option<T> = {
   // partner's actual unmet needs.
   partnerBenefit?: number;
   affinity?: number;
+  preferred?: boolean;
   route: () => Cell[] | undefined;
 };
 
@@ -117,6 +118,7 @@ function evaluate<T>(ctx: Decision, option: Option<T>) {
     const cost = -effect(a, k);
     if (cost > 0) value /= 1 + (cost * Math.max(0, 55 - needs[k] + cost)) / 400;
   }
+  if (option.preferred) value *= 1.6;
   if (!critical) value /= 1 + repeats * 1.5;
   return { critical, value };
 }

@@ -13,6 +13,7 @@ import {
   initialNeeds,
   isWeary,
   keys,
+  CRITICAL_AT,
   WEARY_GAIN,
   type Need,
 } from "./needs.ts";
@@ -151,7 +152,7 @@ export function advanceSocial(
     const scaled: Partial<Record<Need, number>> = {};
     for (const k of keys) {
       const value = effect(gains, k);
-      scaled[k] = value > 0 ? value * WEARY_GAIN : value;
+      scaled[k] = value > 0 && person.needs[k] > CRITICAL_AT ? value * WEARY_GAIN : value;
     }
     apply(person.needs, scaled);
   }

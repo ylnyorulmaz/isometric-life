@@ -1,3 +1,4 @@
+import { reservations } from "./reservations";
 import { due, itemActivity, learn, periods, petActivity } from "./habits.ts";
 import { showHabits } from "./habitsView.ts";
 import { reactTogether, reactToPet } from "./emotions.ts";
@@ -139,6 +140,8 @@ import {
 } from "./resume";
 import {
   activeRate,
+  bedtime,
+  sleepLabel,
   isNight,
   formatMinutes,
   MINUTES_PER_DAY,
@@ -198,6 +201,8 @@ type Person = {
     remaining: number;
     elapsed: number;
     ordered?: boolean;
+    seat?: number;
+    overnight?: boolean;
   };
   pair?: Pair;
   // Tending a household pet: walking over, then crouching beside it.
@@ -551,6 +556,7 @@ export async function start() {
       showHabits(habitsPanel, selected.record, map.active, clock, saveSoon);
   };
   socialize.onclick = () => {
+    showRoster(false);
     menu.close();
     if (selected)
       openSocial(
@@ -792,7 +798,8 @@ export async function start() {
         return "started";
       case "item":
         if (!items.includes(c.item)) return "skip";
-        if (owner.has(c.item)) return "wait";
+        if (bedOwner(c.item) && bedOwner(c.item) !== p) return "skip";
+        if (!owner.free(c.item,c.index)) return "wait";
         return useItem(p, c.item, c.index, undefined, true)
           ? "started"
           : "skip";
@@ -803,11 +810,12 @@ export async function start() {
           (item, a) => {
             if (c.animation && a.animation !== c.animation) return 0;
             const gain = effect(a, c.need);
-            if (gain > 0 && owner.has(item)) {
+            if (bedOwner(item) && bedOwner(item) !== p) return 0;
+            if (gain > 0 && !owner.free(item,item.data.interactions.indexOf(a))) {
               claimed = true;
               return 0;
             }
-            return gain;
+            return gain > 0 && bedOwner(item) === p ? gain + 100 : gain;
           },
           (item, index) => useItem(p, item, index, undefined, true),
         );
@@ -866,6 +874,12 @@ export async function start() {
   }
   document.querySelector<HTMLButtonElement>("#evening")!.onclick = () => {
     menu.close();
+    evening();
+  };
+  function evening() {
+    if (clock % MINUTES_PER_DAY < 20 * 60) return notice("Akşam rutini 20.00’den sonra kullanılabilir.");
+    if (selected?.queue.list.some(({command:c}) => c.type === "need" ? c.animation === "sleep" : c.type === "item" && isSleep(c.item.data.interactions[c.index])) || (selected && asleep(selected)))
+      return notice("Uyku zaten sırada.");
     if (selected)
       enqueue(
         selected,
@@ -1024,7 +1038,7 @@ export async function start() {
       const lacks = criticalKeys(p.record.needs);
       if (!lacks.length) continue;
       critical.push({ name: p.record.name, needs: lacks });
-      apply(p.record.needs, { fun: -6, social: -4 });
+      // Walking and optional actions already carry the fatigue cost.
       log(
         p.record.name +
           " günü kritik ihtiyaçla kapattı: " +
@@ -1117,8 +1131,21 @@ export async function start() {
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
   );
 
-  // Her eşyayı aynı anda tek karakter kullanır.
-  const owner = new WeakMap<Item, Person>();
+  // Kanepede iki oturma yeri var. Diğer kullanımlar tek kişilik.
+  const owner = reservations<Person>();
+  function bedOwner(item: Item) {
+    return item.data.model === "bed" ? people.find(x => x.record.bedUid === item.uid) : undefined;
+  }
+  function unavailable(item: Item, person: Person, index: number) {
+    const assigned = bedOwner(item);
+    return !!(assigned && assigned !== person) || !owner.free(item,index);
+  }
+  function assignBed(person: Person, item: Item) {
+    const previous = bedOwner(item);
+    if (previous) previous.record.bedUid = undefined;
+    person.record.bedUid = item.uid;
+    saveSoon();
+  }
 
   let lastPet = -Infinity;
   const { think, reservedFor, occupied, socialRoute } = autonomy<Person, Item>({
@@ -1129,7 +1156,8 @@ export async function start() {
     clock: () => clock,
     reserved: (person) =>
       realMs < person.grace || (person === selected && !!choosing),
-    taken: (item) => owner.has(item),
+    taken: unavailable,
+    preferred: (item, p) => bedOwner(item) === p,
     useItem,
     socialize: startSocial,
     routine: tryRoutine,
@@ -1156,7 +1184,6 @@ export async function start() {
     }
     for (const habit of options) {
       for (const item of items) {
-        if (owner.has(item)) continue;
         const i = item.data.interactions.findIndex((_, index) =>
           itemActivity(item, index)?.key === habit.key);
         if (i >= 0 && useItem(p, item, i)) return started(habit.label);
@@ -1627,7 +1654,7 @@ export async function start() {
   function saveDoing(p: Person): SavedDoing | undefined {
     if (p.pending) {
       const { item, index, remaining, elapsed } = p.pending;
-      return { type: "item", uid: item.uid, index, remaining, elapsed };
+      return { type: "item", uid: item.uid, index, remaining, elapsed, overnight:p.pending.overnight };
     }
     // The pair is saved once, by the resident who started it.
     if (p.pair?.a === p && byStamp(stampOf(p.pair.b)))
@@ -1662,23 +1689,24 @@ export async function start() {
     }
     return out;
   }
-  function resumeDoing(p: Person, d: SavedDoing) {
+  function resumeDoing(p: Person, d: SavedDoing, ordered: boolean) {
     switch (d.type) {
       case "item": {
         const item = items.find((i) => i.uid === d.uid);
         if (!item || !item.data.interactions[d.index]) return false;
-        if (!useItem(p, item, d.index) || !p.pending) return false;
+        if (!useItem(p, item, d.index, undefined, ordered) || !p.pending) return false;
         p.pending.remaining = Math.min(
           d.remaining,
           item.data.interactions[d.index].duration,
         );
         p.pending.elapsed = d.elapsed;
+        p.pending.overnight = d.overnight;
         return true;
       }
       case "social": {
         const other = byStamp(d.with);
         if (!other || other === p || busy(other)) return false;
-        if (!startSocial(p, other, d.kind) || !p.pair) return false;
+        if (!startSocial(p, other, d.kind, undefined, ordered) || !p.pair) return false;
         p.pair.event.remaining = d.remaining;
         return true;
       }
@@ -1695,7 +1723,7 @@ export async function start() {
     for (const a of list) {
       const p = byStamp(a.who);
       if (!p) continue;
-      const started = !!a.doing && resumeDoing(p, a.doing);
+      const started = !!a.doing && resumeDoing(p, a.doing, a.queued);
       const plan: Command[] = [];
       for (const [i, order] of a.plan.entries()) {
         const command = loadOrder(order);
@@ -1717,7 +1745,7 @@ export async function start() {
     if (person.care) endCare(person, false);
     const item = person.pending?.item;
     person.pending = undefined;
-    if (item && owner.get(item) === person) owner.delete(item);
+    if (item) owner.delete(item, person);
     resetPose(person.rig, item);
     dirty = true;
     if (person !== selected) return;
@@ -1960,14 +1988,14 @@ export async function start() {
         true,
       )
       .find((entry) => isVisible(entry.object));
-    const owner = hit && personOf(hit.object);
-    if (owner) {
-      if (owner !== person && hit?.object === owner.tag.sprite) select(owner);
+    const hitPerson = hit && personOf(hit.object);
+    if (hitPerson) {
+      if (hitPerson !== person && hit?.object === hitPerson.tag.sprite) select(hitPerson);
       else if (people.length > 1)
         openSocial(
           person,
           people.filter((p) => p !== person),
-          owner === person ? undefined : owner,
+          hitPerson === person ? undefined : hitPerson,
         );
       return;
     }
@@ -2020,7 +2048,7 @@ export async function start() {
     if (!item) {
       if (!goal) return;
       if (!grid.isWalkableAt(...goal)) return notice("Bu kareye yol yok.");
-      const here: GroundTap = { at: performance.now(), cell: goal, who: person };
+      const here: GroundTap = { at: event.timeStamp, cell: goal, who: person };
       // A second tap close by turns the walk into a run to that spot.
       const run = doubleTap(lastTap, here);
       lastTap = run ? undefined : here;
@@ -2035,20 +2063,33 @@ export async function start() {
         label: item.data.interactions[index].action,
       });
     if (!item.data.interactions.length) return notice(item.data.name);
-    if (item.data.interactions.length === 1) return order(0);
+    if (item.data.interactions.length === 1 && item.data.model !== "bed") return order(0);
     choosing = item;
     menuTarget = item.model;
     actions.replaceChildren();
     actions.hidden = false;
-    status.textContent = item.data.name;
+    const assigned = bedOwner(item);
+    status.textContent = item.data.name + (assigned ? " · " + assigned.record.name : "");
+    if (item.data.model === "bed") {
+      const claim = document.createElement("button");
+      claim.textContent = assigned === person ? "Yatağı serbest bırak" : person.record.name + " için ayır";
+      claim.disabled = owner.has(item);
+      claim.onclick = () => {
+        if (owner.has(item)) return;
+        if (assigned === person) person.record.bedUid = undefined;
+        else assignBed(person,item);
+        choosing = undefined;
+        actions.hidden = true;
+        saveSoon();
+        refreshUi();
+      };
+      actions.append(claim);
+    }
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
-      choice.textContent =
-        action.action +
-        " · " +
-        (isSleep(action)
-          ? formatMinutes(sleepMinutesLeft(person.record.needs, action))
-          : action.duration + " sn");
+      choice.disabled = !!assigned && assigned !== person;
+      choice.textContent = isSleep(action) ? sleepLabel(clock) :
+        action.action + " · " + action.duration + " sn";
       choice.onclick = () => order(index);
       actions.append(choice);
     });
@@ -2116,8 +2157,7 @@ export async function start() {
     ordered = false,
   ) {
     const mine = person === selected;
-    const held = owner.get(item);
-    if (held && held !== person) return false;
+    if (unavailable(item,person,index)) return false;
     if (!item.data.interactions.length) {
       if (mine) notice(item.data.name);
       return false;
@@ -2137,8 +2177,9 @@ export async function start() {
     }
     const action = item.data.interactions[index];
     clearPending(person);
-    owner.set(item, person);
+    const seat = owner.claim(item,index,person,person.route.at(-1) ?? person.record.cell);
     person.pending = {
+      seat,
       item,
       index,
       remaining: action.duration,
@@ -2166,7 +2207,7 @@ export async function start() {
         const minutes = sleepMinutesLeft(p.record.needs, action);
         return {
           fill: 1 - p.record.needs.energy / 100,
-          text: minutes > 0 ? formatMinutes(minutes) : "Sabahı bekliyor",
+          text: p.pending.overnight ? "06.00" : minutes > 0 ? formatMinutes(minutes) : "Sabahı bekliyor",
         };
       }
       return {
@@ -2205,8 +2246,13 @@ export async function start() {
     pending.elapsed += dt;
     // Energy arrives while sleeping, so an interrupted sleep keeps its share.
     const sleep = isSleep(action);
+    if (sleep && pending.overnight === undefined) {
+      pending.overnight = !!pending.ordered && bedtime(clock);
+      if (pending.item.data.model === "bed" && !bedOwner(pending.item) &&
+          (pending.ordered || !items.some(i => bedOwner(i) === person))) assignBed(person,pending.item);
+    }
     const done = sleep
-      ? wakes(needs, clock, everyone)
+      ? pending.overnight ? !bedtime(clock) : wakes(needs, clock, everyone && !pending.ordered)
       : stepAction(
           needs,
           action,
@@ -2232,16 +2278,16 @@ export async function start() {
             ? minutes / (everyone ? SLEEP_BOOST : 1)
             : Infinity
           : pending.remaining,
+        pending.seat,
       );
       dirty = true;
       const text =
-        action.action +
+        (sleep ? pending.overnight ? "Gece uykusu" : pending.ordered ? "Kestirme" : action.action : action.action) +
         " · " +
         (sleep
-          ? minutes > 0
-            ? formatMinutes(minutes)
-            : "sabahı bekliyor"
+          ? pending.overnight ? "06.00’da uyanacak" : minutes > 0 ? formatMinutes(minutes) : "sabahı bekliyor"
           : Math.ceil(pending.remaining) + " sn");
+
       if (mine && status.textContent !== text) status.textContent = text;
       return;
     }
@@ -2466,6 +2512,12 @@ export async function start() {
       report("Eve gidilemedi", error, friendly.save);
       return;
     }
+    const cover = document.querySelector<HTMLElement>("#arrival");
+    if (cover && !HEADLESS) {
+      cover.textContent = hood.plots[target].name + " açılıyor…";
+      cover.classList.remove("ready");
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
     location.reload();
   }
   async function goTo(i: number) {
@@ -2501,7 +2553,7 @@ export async function start() {
       return;
     if (resetting || !people.includes(person)) return;
     // The database key is local to a house. Social identity travels with the resident.
-    const record = { ...person.record, id: undefined, cell: [0, 0] as Cell };
+    const record = { ...person.record, bedUid: undefined, id: undefined, cell: [0, 0] as Cell };
     const nextMap = moveResident(map, record, i);
     if (last) return leaveFor(nextMap, i, []);
     resetting = true;
@@ -2554,7 +2606,7 @@ export async function start() {
         cell: [0, 0],
         createdAt: Date.now(),
       };
-      const built = buildHouse(map, i, parcel, label + " · No. " + (i + 1));
+      const built = buildHouse(map, i, parcel, label);
       void leaveFor(
         moveResident(built, record, i),
         i,
@@ -3110,6 +3162,8 @@ export async function start() {
       grid,
       worldState,
       enqueue,
+      evening,
+      assignBed,
       select,
       stop,
       setBuilding,

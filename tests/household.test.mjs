@@ -39,7 +39,7 @@ function checkClaims(h) {
   for (const p of h.people) {
     if (p.pending)
       assert.ok(
-        h.owner.get(p.pending.item) === p,
+        h.owner.has(p.pending.item, p),
         "missing or double reservation",
       );
     if (p.pair)

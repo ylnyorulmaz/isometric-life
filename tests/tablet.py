@@ -15,6 +15,8 @@ def layout(page):
         page.set_viewport_size(dict(width=w,height=h))
         print(w,h,page.evaluate("[innerWidth,document.documentElement.clientWidth]"))
         page.wait_for_function("w => innerWidth === w",arg=w,timeout=6000)
+        # Let the guide ResizeObserver place its panel before hit testing.
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
         failures = page.evaluate("""() => {
           const bad = [];
           const controls = document.querySelectorAll('#menu-button, #decorate-toggle, nav button, #open-journal, #view-tools button, #speed button, #needs button');
@@ -91,6 +93,17 @@ def check(p):
     page.wait_for_selector("#menu-button")
     page.tap("[data-speed=pause]")
     layout(page)
+    for key, rate in [('5','5'), ('0','10')]:
+        page.keyboard.press(key)
+        expect(page.locator(f'[data-speed="{rate}"]')).to_have_attribute('aria-pressed','true')
+    page.tap('#menu-button')
+    page.tap('#new-pet')
+    page.tap('#pet-save')
+    expect(page.locator('#pet-name')).to_have_attribute('aria-invalid','true')
+    expect(page.locator('#pet-creator p')).to_contain_text('isim ver')
+    page.fill('#pet-name','Lokum')
+    expect(page.locator('#pet-name')).not_to_have_attribute('aria-invalid','true')
+    page.tap('#pet-cancel')
     page.tap("[data-speed='1']")
     page.tap('#menu-button')
     page.tap('#journal-menu')

@@ -45,9 +45,7 @@ export function neighborhood(
     );
     const people = residents(n, i, hood.here());
     detail.textContent =
-      n.plots[i].name +
-      " · No. " +
-      (i + 1) +
+      plotLabel(n.plots[i].name, i) +
       " · " +
       (status === "here"
         ? "Buradasın · " + world.lotW + " × " + world.lotD + " kare"
@@ -105,4 +103,10 @@ export function neighborhood(
     else open();
   });
   return map;
+}
+
+// Old saves included the address in the generated house name.
+export function plotLabel(name:string,index:number){
+ const suffix=" · No. "+(index+1);
+ return name.endsWith(suffix)?name:name+suffix;
 }

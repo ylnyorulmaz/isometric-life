@@ -20,6 +20,7 @@ export const MAX_NAME = 20;
 export type CharacterRecord = {
   id?: number;
   personKey?: string;
+  bedUid?: string;
   ties?: Ties;
   emotion?: Emotion;
   habits?: Habit[];
@@ -120,6 +121,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     typeof value === "object" && value !== null ? value : {}
   ) as Record<string, unknown>;
   return {
+    bedUid: typeof v.bedUid === 'string' && v.bedUid.length <= 128 ? v.bedUid : undefined,
     personKey: validKey(v.personKey) ? v.personKey : undefined,
     ties: readTies(v.ties),
     emotion: readEmotion(v.emotion),

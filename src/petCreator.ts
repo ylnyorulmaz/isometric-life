@@ -95,6 +95,16 @@ export function petCreator(add: (pet: Pet) => string | undefined) {
   }
   breed.onchange = colors;
   coat.onchange = temper.onchange = update;
+  name.oninvalid = (e) => {
+    e.preventDefault();
+    hint.textContent = "Evcil hayvanına bir isim ver.";
+    name.setAttribute("aria-invalid", "true");
+    name.focus();
+  };
+  name.oninput = () => {
+    name.removeAttribute("aria-invalid");
+    update();
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     const pet = read();
@@ -109,6 +119,7 @@ export function petCreator(add: (pet: Pet) => string | undefined) {
   return {
     open() {
       form.reset();
+      name.removeAttribute("aria-invalid");
       temper.value = "playful";
       dialog.showModal();
       dialog.scrollTop = 0;
