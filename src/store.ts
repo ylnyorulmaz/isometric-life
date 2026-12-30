@@ -1,4 +1,4 @@
-import { log } from "./log.ts";
+import { log, isFailure } from "./log.ts";
 // Kalıcı kayıt: IndexedDB (Dexie). Açılamazsa oyun bellek içi kayıtla sürer.
 import Dexie from "dexie";
 import type { CharacterRecord, WorldRecord } from "./state.ts";
@@ -75,6 +75,10 @@ class DexieStore implements Store {
     this.db.version(1).stores({ characters: "++id, createdAt", world: "key" });
   }
 
+  async open() {
+    await this.db.open();
+  }
+
   private get people() {
     return this.db.table<CharacterRecord, number>("characters");
   }
@@ -135,29 +139,51 @@ class DexieStore implements Store {
     await this.records.put(n);
   }
   async travel(n: NeighborhoodRecord, next: Save) {
-    await this.db.transaction("rw", this.people, this.world, async () => {
-      await this.records.put(n);
-      if (next.world) await this.world.put(next.world);
-      else await this.world.delete("world");
-      await this.people.clear();
-      for (const record of next.characters) {
-        const { id, ...rest } = record;
-        record.id =
-          id === undefined
-            ? await this.people.add(rest as CharacterRecord)
-            : await this.people.put({ ...rest, id } as CharacterRecord);
-      }
-    });
+    const copy = structuredClone({ n, next });
+    const ids = await this.db.transaction(
+      "rw",
+      this.people,
+      this.world,
+      async () => {
+        const { n, next } = copy;
+        await this.records.put(n);
+        if (next.world) await this.world.put(next.world);
+        else await this.world.delete("world");
+        await this.people.clear();
+        for (const record of next.characters) {
+          const { id, ...rest } = record;
+          record.id =
+            id === undefined
+              ? await this.people.add(rest as CharacterRecord)
+              : await this.people.put({ ...rest, id } as CharacterRecord);
+        }
+        return next.characters.map((record) => record.id);
+      },
+    );
+    next.characters.forEach((record, i) => (record.id = ids[i]));
   }
 }
 
 export async function openStore(): Promise<Store> {
-  if (typeof indexedDB === "undefined") return new MemoryStore();
   try {
+    if (typeof indexedDB === "undefined") {
+      log("warn", "IndexedDB yok, geçici oturum açıldı");
+      return new MemoryStore();
+    }
     const store = new DexieStore();
-    await store.load();
+    await store.open();
     return store;
   } catch (error) {
+    if (
+      !isFailure(
+        error,
+        "SecurityError",
+        "MissingAPIError",
+        "NotAllowedError",
+        "InvalidStateError",
+      )
+    )
+      throw error;
     log("warn", "IndexedDB kullanılamıyor; kayıt bu oturumla sınırlı", error);
     return new MemoryStore();
   }

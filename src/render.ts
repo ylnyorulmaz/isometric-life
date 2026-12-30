@@ -21,10 +21,10 @@ export function createView(hint: HTMLElement) {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  } catch {
+  } catch (error) {
     hint.textContent = friendly.webgl;
     document.body.classList.add("no-webgl");
-    log("error", "WebGL başlatılamadı");
+    log("error", "WebGL başlatılamadı",error);
     return;
   }
   document.body.append(renderer.domElement);

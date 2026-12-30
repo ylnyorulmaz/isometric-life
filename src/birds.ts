@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 import * as THREE from "three";
 import { group, box, ball } from "./shapes.ts";
 import { createFlock, type Perch, type Point } from "./flock.ts";
@@ -159,13 +160,18 @@ export function gardenBirds(
   const toggle = document.querySelector<HTMLButtonElement>("#birds")!;
   try {
     enabled = localStorage.getItem("sude-birds") !== "off";
-  } catch {}
+  } catch (error) { log("warn", "Kuş sesi ayarı okunamadı", error); }
+  function mute(error: unknown) {
+    enabled = false;
+    label();
+    log("warn", "Kuş sesleri durduruldu", error);
+  }
   function unlock() {
     if (!enabled || !window.AudioContext) return;
     try {
       audio ??= new AudioContext();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
-    } catch {}
+      if (audio.state === "suspended") void audio.resume().catch(mute);
+    } catch (error) { mute(error); }
   }
   for (const event of ["pointerup", "click", "keydown"])
     window.addEventListener(event, unlock);
@@ -179,9 +185,9 @@ export function gardenBirds(
     label();
     try {
       localStorage.setItem("sude-birds", enabled ? "on" : "off");
-    } catch {}
+    } catch (error) { log("warn", "Kuş sesi ayarı saklanamadı", error); }
     if (enabled) unlock();
-    else void audio?.suspend();
+    else void audio?.suspend().catch(error => log("warn", "Kuş sesi askıya alınamadı", error));
   };
   const models = species.map((look) => {
     const bird = group(scene);
@@ -266,7 +272,7 @@ export function gardenBirds(
       const here = flock.birds.filter((b) => b.state !== "away");
       if (night || !here.length) return;
       const singer = here[Math.floor(Math.random() * here.length)];
-      call(audio, species[singer.id].voice);
+      try { call(audio, species[singer.id].voice); } catch (error) { mute(error); }
       next = time + 8 + Math.random() * 9;
     }
   };
