@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 // Original procedural arrangements. All timing uses audio seconds, never game speed.
 export const styles = ["Pop", "Rock", "Caz"] as const;
 type Style = (typeof styles)[number];
@@ -21,7 +22,7 @@ const charts = {
     rhythm: [0, 3, 5],
   },
 };
-export function radio() {
+export function radio(onFailure?: () => void) {
   let ctx: AudioContext | undefined,
     master: GainNode | undefined,
     noise: AudioBuffer | undefined;
@@ -36,8 +37,20 @@ export function radio() {
     timer = undefined;
     const old = master;
     if (old && ctx) {
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
-      window.setTimeout(() => old.disconnect(), 90);
+      const disconnect = () => {
+        try {
+          old.disconnect();
+        } catch (error) {
+          log("warn", "Ses bağlantısı kapatılamadı", error);
+        }
+      };
+      try {
+        old.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+        window.setTimeout(disconnect, 90);
+      } catch (error) {
+        log("warn", "Ses kısılamadı", error);
+        disconnect();
+      }
     }
     master = undefined;
   }
@@ -50,7 +63,12 @@ export function radio() {
     stop();
     const request = revision;
     const ac = (ctx ??= new AudioContext());
-    await ac.resume();
+    try {
+      await ac.resume();
+    } catch (error) {
+      if (request === revision) throw error;
+      return;
+    }
     if (request !== revision) return;
     const mix = (master = ac.createGain());
     mix.gain.value = volume;
@@ -162,7 +180,15 @@ export function radio() {
       }
     }
     schedule();
-    timer = window.setInterval(schedule, 65);
+    timer = window.setInterval(() => {
+      try {
+        schedule();
+      } catch (error) {
+        stop();
+        log("warn", "Müzik akışı durdu", error);
+        onFailure?.();
+      }
+    }, 65);
   }
   return {
     play,

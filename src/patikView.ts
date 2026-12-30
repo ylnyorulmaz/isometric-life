@@ -1,3 +1,4 @@
+import { log } from "./log.ts";
 import * as THREE from "three";
 import { group, ball, box, cream } from "./shapes.ts";
 import type { Patik, Order, Gesture } from "./patik.ts";
@@ -115,7 +116,7 @@ let audio: AudioContext | undefined;
 function chirp() {
   try {
     const ctx = (audio ??= new AudioContext());
-    void ctx.resume().catch(() => {});
+    void ctx.resume().catch(error => log("warn", "Robot sesi açılamadı", error));
     const o = ctx.createOscillator(),
       g = ctx.createGain(),
       t = ctx.currentTime;
@@ -129,8 +130,8 @@ function chirp() {
     o.connect(g).connect(ctx.destination);
     o.start();
     o.stop(t + 0.17);
-  } catch {
-    /* Sound is optional. */
+  } catch (error) {
+    log("warn", "Robot sesi çalınamadı", error);
   }
 }
 export function showPatik(

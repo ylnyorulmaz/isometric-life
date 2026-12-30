@@ -1,10 +1,12 @@
+import { log } from "./log.ts";
 import { radio, styles } from "./radio.ts";
 import { money, type Wallet } from "./economy.ts";
 import { offer, sellWork, type Work } from "./works.ts";
 import type { CharacterRecord } from "./state.ts";
 
 export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
-  const player = radio();
+  let onFailure: (() => void) | undefined;
+  const player = radio(() => onFailure?.());
   function stop() {
     player.stop();
   }
@@ -171,12 +173,18 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
           try {
             await player.play(style);
             refresh();
-          } catch {
+          } catch (error) {
+            log("warn", "Müzik başlatılamadı", error);
             stop();
+            refresh();
             info.textContent = "Ses başlatılamadı. Tekrar dene.";
           }
         }),
       );
+      onFailure = () => {
+        refresh();
+        info.textContent = "Müzik durdu. Yeniden bir tarz seç.";
+      };
       function refresh() {
         info.textContent = player.style
           ? "Çalıyor · " + player.style

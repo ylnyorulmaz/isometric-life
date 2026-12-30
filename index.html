@@ -290,6 +290,7 @@
       }
       html {background:#f6eddd}
       #arrival {position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse,#fff9ea,#ebdfce);color:#214d41;font:bold 22px Georgia;transition:opacity .18s;pointer-events:none}
+      #arrival.fatal {pointer-events:auto;text-align:center;padding:8vw;line-height:1.5}
       #arrival.ready {opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
       @media(prefers-reduced-motion:reduce){#arrival,#arrival.ready{transition:none}}
       #journal li {text-wrap:pretty}
@@ -1353,6 +1354,6 @@
       </form>
     </dialog>
     <div id="arrival" role="status">SUDE · Ev hazırlanıyor…</div>
-    <script src="./avlu.js"></script>
+    <script src="./avlu.js" onerror="document.getElementById('arrival').textContent='SUDE yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'"></script>
   </body>
 </html>

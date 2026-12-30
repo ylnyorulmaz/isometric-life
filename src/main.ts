@@ -108,7 +108,7 @@ import {
   type WorldState,
 } from "./world";
 import { confirmDialog } from "./confirm";
-import { friendly, log as debugLog, report } from "./log";
+import { blockGame, friendly, isFailure, log as debugLog, report } from "./log";
 import {
   addBond,
   bondLabel,
@@ -238,10 +238,16 @@ type Pair = {
 };
 declare const HEADLESS: boolean;
 export async function start() {
+  let phase = "simulation";
+  debugLog("info", "Kayıt alanı açılıyor");
   const store = await openStore();
   const saved = upgradeSave(await store.load());
   let map = readNeighborhood(await store.neighborhood());
   const plot = map.plots[map.active];
+  debugLog("info", "Hane okundu", undefined, {
+    persistent: store.persistent, existing: !!saved.world,
+    plot: map.active, residents: saved.characters.length, version: saved.world?.version ?? 0,
+  });
   // A house opened in the neighborhood starts without pets or a companion.
   const fresh = !saved.world && plot.fresh === true;
   const warning = document.querySelector<HTMLElement>("#save-warning")!;
@@ -263,7 +269,10 @@ export async function start() {
   const grace = (seconds: number) => realMs + seconds * 1000;
 
   const view = createView(hint);
-  if (!view) return;
+  if (!view) {
+    blockGame(friendly.webgl);
+    return;
+  }
   const { scene, camera, renderer, target, hover, marker, render } = view;
   // A new game starts in the house with rooms. Saves keep their own house.
   const worldState = saved.world
@@ -295,6 +304,7 @@ export async function start() {
   surround(worldState, CATALOG, records, petRecords);
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
+  debugLog("info", "Sahne yüklendi", undefined, { items: items.length, plot: map.active, day: currentDay });
   const wallet = readWallet(saved.world?.wallet, items, !!saved.world);
   const phone = document.querySelector<HTMLDialogElement>("#mobile")!;
   const device = mobile(phone,()=>items.some(i=>i.data.id==="stereo"));
@@ -643,6 +653,8 @@ export async function start() {
   };
 
   // Kayıt: ihtiyaçlar sürekli değiştiği için kısa aralıklarla yazılır.
+  // Never persist a partially initialized or interrupted simulation.
+  let ready = HEADLESS, failed = false, failures = 0;
   let saving: Promise<void> | undefined,
     again = false,
     resetting = false,
@@ -682,7 +694,7 @@ export async function start() {
     });
   };
   async function flush() {
-    if (resetting || !selected || loadingEdit) return;
+    if (!ready || failed || resetting || !selected || loadingEdit) return;
     if (saving) {
       again = true;
       return;
@@ -695,12 +707,18 @@ export async function start() {
         people.map((person) => person.record),
       );
       await saving;
+      if (failures) {
+        debugLog("info", "Kayıt yeniden çalışıyor", undefined, { attempts: failures, plot: map.active });
+        failures = 0;
+      }
       diary.saved(revision, true);
       if (store.persistent) warning.textContent = "";
     } catch (error) {
       diary.saved(revision, false);
-      warning.textContent = friendly.save;
-      debugLog("warn", "Kayıt yazılamadı", error);
+      warning.textContent = isFailure(error, "QuotaExceededError") ? friendly.quota : friendly.save;
+      debugLog("warn", "Kayıt yazılamadı", error, {
+        attempts: ++failures, plot: map.active, residents: people.length, day: currentDay, items: items.length,
+      });
     } finally {
       saving = undefined;
       if (again) {
@@ -720,7 +738,7 @@ export async function start() {
   }
 
   function handleTap(event: PointerEvent) {
-    if (loadingEdit || resetting) return;
+    if (failed || loadingEdit || resetting) return;
     if (building) {
       loadingEdit = true;
       void buildTap(event)
@@ -2936,7 +2954,7 @@ export async function start() {
   // Without lasting storage a reload would lose both houses, so the street
   // stays closed until saving works.
   function canTravel() {
-    if (resetting) return false;
+    if (failed || resetting) return false;
     if (store.persistent) return true;
     notice("Kayıt kapalıyken başka eve geçilemez.");
     return false;
@@ -2949,19 +2967,17 @@ export async function start() {
   ) {
     clearTimeout(saveTimer);
     resetting = true;
-    if (saving) await saving.catch(() => {});
-    const trip = moveHouse(
-      hood,
-      { world: world(), characters: current },
-      target,
-    );
     try {
+      if (saving) await saving.catch(() => {}); // flush reports the original failure.
+      if (failed) return;
+      const trip = moveHouse(hood, { world: world(), characters: current }, target);
       // Inactive plots stay frozen. Do not charge time spent playing another home.
       if(trip.save.world)trip.save.world.savedAt=Date.now();
       await store.travel(trip.neighborhood, trip.save);
+      debugLog("info", "Ev geçişi kaydedildi", undefined, { plot: map.active, target });
     } catch (error) {
       resetting = false;
-      report("Eve gidilemedi", error, friendly.save);
+      report("Eve gidilemedi", error, "Ev değiştirilemedi. Aynı evdesin. Tekrar dene.", { plot: map.active, target });
       return;
     }
     const cover = document.querySelector<HTMLElement>("#arrival");
@@ -3003,7 +3019,7 @@ export async function start() {
       ))
     )
       return;
-    if (resetting || !people.includes(person)) return;
+    if (failed || resetting || !people.includes(person)) return;
     // The database key is local to a house. Social identity travels with the resident.
     const record = { ...person.record, works: person.record.works?.map(w => ({...w, frame: undefined})), bedUid: undefined, id: undefined, cell: [0, 0] as Cell };
     const nextMap = moveResident(map, record, i);
@@ -3012,6 +3028,7 @@ export async function start() {
     clearTimeout(saveTimer);
     try {
       if (saving) await saving.catch(() => {});
+      if (failed) return;
       const rest = people.filter((p) => p !== person).map((p) => p.record);
       const current = world();
       current.selected = rest[0].id ?? 0;
@@ -3035,6 +3052,7 @@ export async function start() {
         "Taşınma kaydedilemedi",
         error,
         "Taşınma kaydedilemedi. Sakin eski evinde kaldı. Yeniden dene.",
+        { plot: map.active, target: i },
       );
       return;
     } finally {
@@ -3067,10 +3085,14 @@ export async function start() {
     }, label + " · İlk sakin");
   }
   async function newGame() {
+    if (resetting || failed) return;
     resetting = true;
     clearTimeout(saveTimer);
     try {
+      if (saving) await saving.catch(() => {});
+      if (failed) return;
       await store.clear();
+      debugLog("info", "Kayıt sıfırlandı");
     } catch (error) {
       resetting = false;
       report("Sıfırlama için kayıt silinemedi", error, friendly.reset);
@@ -3301,7 +3323,7 @@ export async function start() {
   resume(readActivities(saved.world?.activities));
 
   last = performance.now();
-  if(absent)void flush();
+
   function leavePage(){
     hiddenSince??=Date.now();
     void flush();
@@ -3486,6 +3508,21 @@ export async function start() {
     return best;
   }
   function frame(now: number) {
+    if (failed) return;
+    if (HEADLESS) return runFrame(now);
+    try {
+      runFrame(now);
+    } catch (error) {
+      failed = true;
+      clearTimeout(saveTimer);
+      debugLog("error", "Oyun döngüsü durdu", error, {
+        phase, day: currentDay, plot: map.active, residents: people.length, items: items.length,
+      });
+      blockGame(friendly.stopped);
+    }
+  }
+  function runFrame(now: number) {
+    phase = "simulation";
     if (document.hidden) {
       last = now;
       requestAnimationFrame(frame);
@@ -3495,6 +3532,7 @@ export async function start() {
     const rate = activeRate(speed, paused, building, suspended());
     const slice = slices(seconds, rate);
     for (let i = 0; i < slice.count; i++) step(slice.seconds);
+    phase = "render";
     elapsed += seconds;
     if (rate) {
       fly(Math.min(seconds, 0.1), isNight(clock));
@@ -3659,7 +3697,9 @@ export async function start() {
   showClock();
   // Only the Node integration build drives this loop with an explicit clock.
   if (HEADLESS) {
+    if (absent) void flush();
     return {
+      flush,
       robot,
       book,
       people,
@@ -3702,5 +3742,14 @@ export async function start() {
       },
     };
   }
+  renderer.domElement.addEventListener("webglcontextlost", () => {
+    if (failed) return;
+    failed = true;
+    clearTimeout(saveTimer);
+    debugLog("error", "WebGL bağlantısı kesildi", undefined, { plot: map.active, day: currentDay });
+    blockGame("3D görüntü kesildi. Oyun durdu. Son kayda dönmek için sayfayı yenile.");
+  });
   frame(last);
+  ready = !failed;
+  if (absent) void flush();
 }

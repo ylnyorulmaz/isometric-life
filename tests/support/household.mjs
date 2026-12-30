@@ -10,7 +10,7 @@ const catalog = readdirSync("items")
   .map((f) => JSON.parse(readFileSync("items/" + f, "utf8")));
 const adapters = {
   confirm: "export const confirmDialog=async()=>true",
-  log: "export const friendly={},report=noop,log=noop",
+  log: "export const friendly={},report=noop,log=noop,blockGame=noop,isFailure=()=>false",
   journalView:
     "export const journalView=()=>({open:false,saved:noop,revision:0})",
   neighborhood: "export const neighborhood=()=>({open:false})",

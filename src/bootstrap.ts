@@ -1,16 +1,24 @@
 import { NewerSaveError } from "./saves";
 import { start } from "./main";
-import { friendly, installErrorHandlers, log } from "./log";
+import { blockGame, friendly, installErrorHandlers, log } from "./log";
 
 installErrorHandlers();
 const cover = document.querySelector("#arrival");
+const began = performance.now();
+log("info", "Oyun başlatılıyor");
 start()
   .then(() => {
-    requestAnimationFrame(() => cover?.classList.add("ready"));
+    requestAnimationFrame(() => {
+      if (cover?.classList.contains("fatal")) return;
+      cover?.classList.add("ready");
+      log("info", "Oyun hazır", undefined, {
+        elapsedMs: Math.round(performance.now() - began),
+      });
+    });
   })
   .catch((error) => {
-    cover?.classList.add("ready");
     log("error", "Oyun başlatılamadı", error);
-    document.querySelector<HTMLElement>("#hint")!.textContent =
-      error instanceof NewerSaveError ? friendly.newerSave : friendly.load;
+    blockGame(
+      error instanceof NewerSaveError ? friendly.newerSave : friendly.load,
+    );
   });
