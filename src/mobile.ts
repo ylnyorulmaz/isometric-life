@@ -204,6 +204,7 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
   }
   return {
     open,
+    get music() { return player.style; },
     sync: () => {
       if (!hasStereo()) stop();
     },

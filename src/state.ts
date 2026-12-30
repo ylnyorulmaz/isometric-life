@@ -51,6 +51,7 @@ export type WorldRecord = {
   // Missing in saves made before versioning. See saves.ts.
   version?: number;
   wallet?: Wallet;
+  robot?: import("./patik.ts").RobotSave;
   journal?: import("./journal.ts").Journal;
   companionSeeded?: boolean;
   pets?: PetRecord[];

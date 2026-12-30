@@ -1027,7 +1027,18 @@
       }
       @media(max-height:519px){#guide{display:none}}
     </style>
-  </head>
+  <style>
+#patik{width:min(410px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:0 18px 18px;border:0;border-radius:24px;background:#fff9ec;color:#214d41;font:15px system-ui}
+#patik::backdrop{background:#152d2677}
+#patik header,#patik form{display:flex;align-items:center;gap:8px}
+#patik header{position:sticky;top:0;background:#fff9ec;padding:12px 0 6px;justify-content:space-between;font-size:21px}
+#patik section{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0 18px}
+#patik button,#patik input{position:static;transform:none;min-width:0;padding:8px 12px;min-height:44px;border:0;border-radius:14px;background:#e2eddf;color:#16463d;box-shadow:none;font:600 15px system-ui;white-space:normal}
+#patik input{flex:1;background:white;border:1px solid #98ab9a}
+#patik section button:first-child,#patik button:hover{background:#ffc689}
+#patik header button{width:44px;font-size:22px}
+</style>
+</head>
   <body>
     <div id="save-warning" role="alert"></div>
     <button type="button" id="open-journal" title="Günlük (J)">Günlük</button>
@@ -1084,6 +1095,7 @@
       <button id="show-map" title="Mahalleyi gör (M)">Mahalle haritası · M</button>
       <button id="evening" title="20.00’den itibaren seçili karakterin sırasına yemek, yıkanma ve uyku ekler">Akşam rutini · 20.00 sonrası</button>
       <button id="socialize" title="Seçili karakteri başka biriyle konuştur, şakalaştır veya sarıl">Sosyalleş</button>
+      <button id="show-patik">Patik · Robot</button>
       <button id="show-mobile">Cep telefonu · P</button>
       <button id="show-collection">Eserlerim</button>
       <button id="show-account">Bütçe ve meslek</button>
@@ -1179,6 +1191,7 @@
         <button type="button" id="confirm-yes">Evet</button>
       </div>
     </dialog>
+    <dialog id="patik" aria-label="Ev robotu"></dialog>
     <dialog id="mobile" aria-label="Cep telefonu"></dialog>
     <dialog id="collection" aria-label="Eserlerim"></dialog>
     <dialog id="account" aria-labelledby="account-title">

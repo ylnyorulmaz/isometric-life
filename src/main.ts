@@ -1,3 +1,6 @@
+import { patik } from "./patik";
+import { patikView, showPatik } from "./patikView";
+import { HOME_PLOT } from "./neighborhoodState";
 import { applyAbsence } from "./simulation.ts";
 import { mobile } from "./mobile.ts";
 import type { Work } from "./works.ts";
@@ -372,6 +375,31 @@ export async function start() {
   }
   forward.onclick = () => travel(1);
   let grid = rebuildGrid();
+  const robot = map.active === HOME_PLOT ? patik(saved.world?.robot ?? {}, text => {
+    log(text);
+    showCatNote(text);
+  }) : undefined;
+  robot?.layout(grid, pathCtx(), worldState.garden);
+  const helper = robot && !HEADLESS ? patikView(scene, robot) : undefined;
+  const patikPanel = document.querySelector<HTMLDialogElement>("#patik")!;
+  const helperButton = document.querySelector<HTMLButtonElement>("#show-patik")!;
+  let picking: "spot" | "room" | undefined;
+  helperButton.hidden = !robot;
+  function openRobot() {
+    if (!robot || !selected || building || loadingEdit || document.querySelector("dialog[open]")) return;
+    menu.close();
+    showRoster(false);
+    actions.hidden = true;
+    choosing = picking = undefined;
+    showPatik(patikPanel, robot, selected.record, mode => picking = mode, text => {
+      helperButton.textContent = robot.bot.name + " · Robot";
+      showCatNote(text);
+      dirty = true;
+      saveSoon();
+    });
+  }
+  if (robot) helperButton.textContent = robot.bot.name + " · Robot";
+  helperButton.onclick = openRobot;
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const ray = new THREE.Raycaster(),
     point = new THREE.Vector3();
@@ -622,6 +650,7 @@ export async function start() {
     syncInstances();
     return serializeWorld(worldState, {
       version: SAVE_VERSION,
+      robot: robot?.snapshot(),
       wallet: structuredClone(wallet),
       journal: book,
       companionSeeded: true,
@@ -1379,7 +1408,14 @@ export async function start() {
   // Cats napping on a sofa where someone sleeps. See tickNaps.
   type Nap = { pet: PetEntry; sleeper: Person; item: Item; lap: boolean };
   const naps: Nap[] = [];
+  let rider: PetEntry | undefined;
+  let rideUntil = 0, nextRide = 0, nextHair = 90;
+  function endRide() {
+    rider?.animal.dismount();
+    rider = undefined;
+  }
   function settlePets(initial = false) {
+    endRide();
     naps.length = 0;
     visitor.reset();
     visitorView.root.visible = false;
@@ -1747,6 +1783,7 @@ export async function start() {
     );
   }
   function startCare(p: Person, pet: PetEntry, kind: CareKind): Outcome {
+    if (rider === pet) endRide();
     if (!pets.some((e) => e === pet) || !pet.animal.cell) return "skip";
     const other = tending.get(pet);
     if (other && other !== p) return "wait";
@@ -1876,6 +1913,7 @@ export async function start() {
   // End care in progress and drop orders for this pet before it is saved,
   // so a reload cannot point them at another pet with the same name.
   function removePet(pet: PetEntry) {
+    if (rider === pet) endRide();
     const i = pets.findIndex((p) => p === pet);
     if (i < 0) return;
     for (const person of people) {
@@ -2116,6 +2154,8 @@ export async function start() {
   function refreshWorld() {
     dirty = true;
     grid = rebuildGrid();
+    robot?.layout(grid, pathCtx(), worldState.garden);
+    picking = undefined;
     for (const item of items) if (item.data.wall) place(item);
     settlePets();
     walls.sync();
@@ -2254,6 +2294,7 @@ export async function start() {
   if (focusMenu) focusMenu.onclick = () => showRoster(!!roster?.hidden);
   renderer.domElement.addEventListener("pointerdown", () => showRoster(false));
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && picking) { picking = undefined; showCatNote("Seçim iptal edildi"); return; }
     if (e.key === "Escape" && roster && !roster.hidden) {
       showRoster(false);
       return;
@@ -2317,6 +2358,13 @@ export async function start() {
     const person = selected;
     if (!person) return;
     const goal = pick(event);
+    if (picking && robot) {
+      const error = robot.order(picking, goal);
+      picking = undefined;
+      showCatNote(error || robot.bot.name + " · Temizliğe başlıyorum!");
+      return;
+    }
+    if (helper?.root.visible && ray.intersectObject(helper.root, true).length) return openRobot();
     // İsim etiketi kontrolü değiştirir, karakterin gövdesi sosyal menüyü açar.
     const hit = ray
       .intersectObjects(
@@ -2639,6 +2687,7 @@ export async function start() {
       return;
     }
 
+    if (action.animation === "eat") robot?.soil(person.record.cell);
     if (pending.item.data.outdoor) {
       const events: Record<string, string> = {
         orchard: "ağaçtan elma topladı",
@@ -2841,6 +2890,7 @@ export async function start() {
   }
   // Takes a resident out of this house, with their orders and others' plans.
   function detach(person: Person) {
+    robot?.forget(person.record);
     clearPending(person);
     person.queue.clear();
     for (const other of people) {
@@ -3009,6 +3059,7 @@ export async function start() {
   let buildUi!: ReturnType<typeof openBuild>;
   function setBuilding(active: boolean) {
     if (loadingEdit) return;
+    picking = undefined;
     building = active;
     catNotePanel.textContent = "";
     settlePets();
@@ -3255,6 +3306,7 @@ export async function start() {
   const suspended = () =>
     resetting ||
     document.hidden ||
+    patikPanel.open ||
     phone.open ||
     gallery.open ||
     account.open ||
@@ -3278,6 +3330,7 @@ export async function start() {
       },
       people,
     );
+    const minutes = tick.clock - clock;
     clock = tick.clock;
     const today = Math.floor(clock / MINUTES_PER_DAY);
     while (currentDay < today) finishDay(currentDay, currentDay + 1);
@@ -3292,6 +3345,7 @@ export async function start() {
     think(simMs);
     for (const person of people) {
       const moved = walk(person, tick.dt);
+      robot?.track(person.record, minutes);
       if (
         person.route.length ||
         (!person.pending && !person.pair && !person.care) ||
@@ -3317,7 +3371,34 @@ export async function start() {
     // One shared clock per pair, after both walks have advanced.
     for (const person of people)
       if (person.pair?.a === person) tickSocial(person.pair, tick.dt);
+    if (robot) {
+      const b = robot.bot;
+      robot.tick(minutes, device.music);
+      if (b.time >= nextHair) {
+        nextHair = b.time + 90;
+        for (const {animal} of pets) if (animal.cell) robot.soil(animal.cell);
+      }
+      if (rider && (b.time >= rideUntil || !b.active || b.mode === "wait" || b.mode === "dock")) endRide();
+      // Only an idle tabby on the same or a reachable neighbouring tile hops aboard.
+      if (!rider && b.moving && b.sweeping && b.time >= nextRide) {
+        nextRide = b.time + 0.5;
+        const pet = pets.find(({animal:a,data}) => data.breed === "cat" && data.coat === "ginger" &&
+          a.cell && !a.nesting && !a.walking && !a.attended &&
+          (String(a.cell) === String(b.cell) || neighbors(b.cell,pathCtx(),grid).some(c=>String(c)===String(a.cell))));
+        if (pet && !tending.has(pet)) {
+          rider = pet;
+          rideUntil = b.time + 12;
+          nextRide = b.time + 360;
+          const line = pet.data.name + ", " + b.name + " üstünde ev turuna çıktı.";
+          log(line);
+          showCatNote(line);
+        }
+      }
+      if (rider) rider.animal.ride(b.cell,b.x,b.z,b.angle);
+      if (b.moving || b.dance > 0) dirty = true;
+    }
     for (const { animal } of pets) {
+      if (animal === rider?.animal) continue;
       animal.update(
         tick.dt,
         grid,
@@ -3527,6 +3608,7 @@ export async function start() {
     if (dirty)
       for (const { animal, view } of pets)
         if (view.root.visible) view.draw(animal.pose, camera);
+    if (dirty) helper?.draw(building);
     if (dirty && visitorView.root.visible) {
       visitorView.root.scale.setScalar(visitor.size);
       visitorView.draw(visitor.pose, camera);
@@ -3556,6 +3638,7 @@ export async function start() {
   // Only the Node integration build drives this loop with an explicit clock.
   if (HEADLESS) {
     return {
+      robot,
       book,
       people,
       pets,
