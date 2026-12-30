@@ -162,3 +162,13 @@ autosaves. Reloading reopens the last successful save and loses unsaved changes.
 
 Run `npm test`, then `npm run build` and `python tests/errors.py` with
 Playwright Chromium installed to exercise failure and recovery in a fresh profile.
+
+### Closed beta save recovery
+
+Use **Menü → Kayıt ve yedekler → Yedeği indir** before changing devices, browsers or site addresses. Keep the JSON private. It contains the whole neighborhood and handwritten journals. Import a SUDE JSON file (up to 16 MiB) or select a local snapshot, then press **Onayla ve yükle**. The page reloads. **Yükleme öncesi** returns to the state before the most recent restore. Restoring starts the active house's offline timer anew.
+
+Three local snapshots rotate at five-minute intervals during play and before house transfers. They share browser storage with the game. Clearing site data or confirming **Her şeyi sıfırla** removes them. A downloaded file survives both. Temporary sessions allow downloads only.
+
+One tab owns the game when Web Locks are available. Close it to let a waiting tab read the latest committed state. Every writer also checks a revision inside the database transaction. On a conflict, reload the stopped tab after closing the other one.
+
+For a release check, run `python tests/recovery.py` after building. Set `SUDE_URL` to the deployed game URL to repeat in an isolated Chromium profile. Check a second network separately. Database schema 2 keeps the original tables and adds recovery metadata. A code rollback must keep the schema 2 storage adapter and revision checks. Do not deploy a schema 1 client or delete the database to work around a version error.
