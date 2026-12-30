@@ -379,19 +379,29 @@ export async function start() {
     log(text);
     showCatNote(text);
   }) : undefined;
-  robot?.layout(grid, pathCtx(), worldState.garden);
   const helper = robot && !HEADLESS ? patikView(scene, robot) : undefined;
   const patikPanel = document.querySelector<HTMLDialogElement>("#patik")!;
   const helperButton = document.querySelector<HTMLButtonElement>("#show-patik")!;
   let picking: "spot" | "room" | undefined;
+  const pickCancel = document.querySelector<HTMLButtonElement>("#patik-target")!;
+  function pickForRobot(mode?: "spot" | "room") {
+    picking = mode;
+    pickCancel.hidden = !mode;
+    if (mode) pickCancel.textContent = (mode === "room" ? "Oda seç" : "Zemine dokun") + " · İptal ×";
+  }
+  pickCancel.onclick = () => {
+    pickForRobot();
+    showCatNote("Seçim iptal edildi");
+  };
   helperButton.hidden = !robot;
   function openRobot() {
     if (!robot || !selected || building || loadingEdit || document.querySelector("dialog[open]")) return;
     menu.close();
     showRoster(false);
     actions.hidden = true;
-    choosing = picking = undefined;
-    showPatik(patikPanel, robot, selected.record, mode => picking = mode, text => {
+    choosing = undefined;
+    pickForRobot();
+    showPatik(patikPanel, robot, selected.record, pickForRobot, text => {
       helperButton.textContent = robot.bot.name + " · Robot";
       showCatNote(text);
       dirty = true;
@@ -1346,13 +1356,23 @@ export async function start() {
     guide.alerts(alerts);
   }
   function finishDay(ended: number, next: number) {
+    const moments = book.events
+      .filter(
+        (e) =>
+          Math.floor(e.minute / MINUTES_PER_DAY) === ended &&
+          !e.text.includes("bugün istediğini yaptı"),
+      )
+      .slice(-2)
+      .map((e) => e.text);
+    const closeDay = (text: string) =>
+      recordMoment(book, next * MINUTES_PER_DAY - 1, text);
     const critical: { name: string; needs: Need[] }[] = [];
     for (const p of people) {
       const lacks = criticalKeys(p.record.needs);
       if (!lacks.length) continue;
       critical.push({ name: p.record.name, needs: lacks });
       // Walking and optional actions already carry the fatigue cost.
-      log(
+      closeDay(
         p.record.name +
           " günü kritik ihtiyaçla kapattı: " +
           lacks.map((k) => meters[k].label).join(", ") +
@@ -1362,7 +1382,7 @@ export async function start() {
     const charge = settle(wallet, ended, people.length);
     if (charge !== undefined) {
       renderCash();
-      log(
+      closeDay(
         "Ev giderleri · " +
           money(charge) +
           " · Bakiye " +
@@ -1382,14 +1402,6 @@ export async function start() {
           ]
         : [],
     );
-    const moments = book.events
-      .filter(
-        (e) =>
-          Math.floor(e.minute / MINUTES_PER_DAY) === ended &&
-          !e.text.includes("bugün istediğini yaptı"),
-      )
-      .slice(-2)
-      .map((e) => e.text);
     guide.summary({
       day: ended,
       daily: readDaily(daily, ended),
@@ -1398,7 +1410,7 @@ export async function start() {
       moments,
       residents: people.length,
     });
-    log("Gün " + (ended + 1) + " bitti.");
+    closeDay("Gün " + (ended + 1) + " bitti.");
     daily = emptyDaily(next);
     currentDay = next;
     planStories();
@@ -1486,6 +1498,7 @@ export async function start() {
     newcomer.grace = grace(15);
     people.push(newcomer);
   }
+  robot?.layout(grid, pathCtx(), worldState.garden, people.map(p => p.record));
   settlePets(true);
   select(
     people.find((p) => p.record.id === saved.world?.selected) ?? people[0],
@@ -2155,7 +2168,7 @@ export async function start() {
     dirty = true;
     grid = rebuildGrid();
     robot?.layout(grid, pathCtx(), worldState.garden);
-    picking = undefined;
+    pickForRobot();
     for (const item of items) if (item.data.wall) place(item);
     settlePets();
     walls.sync();
@@ -2294,7 +2307,10 @@ export async function start() {
   if (focusMenu) focusMenu.onclick = () => showRoster(!!roster?.hidden);
   renderer.domElement.addEventListener("pointerdown", () => showRoster(false));
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && picking) { picking = undefined; showCatNote("Seçim iptal edildi"); return; }
+    if (e.key === "Escape" && picking) {
+      pickCancel.click();
+      return;
+    }
     if (e.key === "Escape" && roster && !roster.hidden) {
       showRoster(false);
       return;
@@ -2360,11 +2376,14 @@ export async function start() {
     const goal = pick(event);
     if (picking && robot) {
       const error = robot.order(picking, goal);
-      picking = undefined;
+      pickForRobot();
+      if (!error) saveSoon();
       showCatNote(error || robot.bot.name + " · Temizliğe başlıyorum!");
       return;
     }
-    if (helper?.root.visible && ray.intersectObject(helper.root, true).length) return openRobot();
+    const robotHit = helper?.root.visible
+      ? ray.intersectObject(helper.root, true).find(h => isVisible(h.object))
+      : undefined;
     // İsim etiketi kontrolü değiştirir, karakterin gövdesi sosyal menüyü açar.
     const hit = ray
       .intersectObjects(
@@ -2373,7 +2392,7 @@ export async function start() {
       )
       .find((entry) => isVisible(entry.object));
     const hitPerson = hit && personOf(hit.object);
-    if (hitPerson) {
+    if (hitPerson && (!robotHit || hit!.distance <= robotHit.distance)) {
       if (hitPerson !== person && hit?.object === hitPerson.tag.sprite) select(hitPerson);
       else if (people.length > 1)
         openSocial(
@@ -2388,7 +2407,7 @@ export async function start() {
       true,
     );
     let nearest: (typeof pets)[number] | undefined;
-    let distance = hits[0]?.distance ?? Infinity;
+    let distance = Math.min(hits[0]?.distance ?? Infinity, robotHit?.distance ?? Infinity);
     for (const pet of pets) {
       if (!pet.view.root.visible) continue;
       const hit = ray
@@ -2417,6 +2436,7 @@ export async function start() {
       showCareChoices(person, nearest);
       return;
     }
+    if (robotHit && robotHit.distance === distance) return openRobot();
     let node: THREE.Object3D | null = hits[0]?.object;
     while (node && node.parent !== scene) node = node.parent;
     const item =
@@ -2697,6 +2717,8 @@ export async function start() {
       const event = events[pending.item.data.id];
       if (event) log(person.record.name + " " + event + ".");
     }
+    // Capture inspiration before logging habits, promotions or shift progress.
+    const inspiration = book.events.at(-1)?.text;
     if (!sleep)
       practice(person, clock - pending.elapsed, itemActivity(pending.item, pending.index));
     remember(person.recent, pending.item.data.id + ":" + pending.index, simMs);
@@ -2715,7 +2737,7 @@ export async function start() {
       }
       const kind = action.animation;
       if (kind === "paint" || kind === "write") {
-        const work = createWork(person.record, kind, currentDay, book.events.at(-1)?.text);
+        const work = createWork(person.record, kind, currentDay, inspiration);
         if (work) {
           log(person.record.name + " “" + work.title + "” adlı " + (kind === "paint" ? "tabloyu" : "öyküyü") + " tamamladı.");
           showCatNote("“" + work.title + "” · Menü → Eserlerim");
@@ -3059,7 +3081,7 @@ export async function start() {
   let buildUi!: ReturnType<typeof openBuild>;
   function setBuilding(active: boolean) {
     if (loadingEdit) return;
-    picking = undefined;
+    pickForRobot();
     building = active;
     catNotePanel.textContent = "";
     settlePets();

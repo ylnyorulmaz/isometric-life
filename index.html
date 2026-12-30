@@ -1035,7 +1035,14 @@
 #patik section{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0 18px}
 #patik button,#patik input{position:static;transform:none;min-width:0;padding:8px 12px;min-height:44px;border:0;border-radius:14px;background:#e2eddf;color:#16463d;box-shadow:none;font:600 15px system-ui;white-space:normal}
 #patik input{flex:1;background:white;border:1px solid #98ab9a}
-#patik section button:first-child,#patik button:hover{background:#ffc689}
+#patik button:hover{background:#d1e4d2}
+#patik button[aria-pressed=true]{background:#ffc689;box-shadow:inset 0 0 0 2px #ab5125}
+#patik strong,#show-patik{overflow-wrap:anywhere}
+#patik button:disabled{opacity:.55;cursor:default}
+#patik header button{flex:none}
+#patik-target{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(130px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:90vw;min-height:44px;padding:10px 16px;border-radius:18px;white-space:normal}
+#patik-target:not([hidden]) + #cat-note{display:none}
+@media(max-height:519px){#patik-target{bottom:65px}}
 #patik header button{width:44px;font-size:22px}
 </style>
 </head>
@@ -1321,6 +1328,7 @@
       <ul id="day-summary-body"></ul>
       <button type="button" id="day-summary-close">Kapat</button>
     </section>
+    <button id="patik-target" hidden></button>
     <div id="cat-note" role="status"></div>
     <div id="pause-badge" hidden>Duraklatıldı · devam için Boşluk veya 1×</div>
     <div id="error-note" role="alert" hidden><span></span><button type="button" aria-label="Uyarıyı kapat" title="Kapat">×</button></div>

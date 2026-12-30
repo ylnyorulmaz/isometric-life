@@ -25,6 +25,9 @@ export type RobotSave = {
   cleaned: number;
   socialDelay?: number;
   charging?: boolean;
+  task?:
+    | { mode: "home" | "room" | "spot"; target?: Cell }
+    | { mode: "follow"; personKey: string };
 };
 const valid = (n: unknown, fallback: number) =>
   typeof n === "number" && Number.isFinite(n)
@@ -98,22 +101,33 @@ export function patik(
     targets: Cell[] = [],
     zoneKeys: Set<string> | undefined,
     follow: CharacterRecord | undefined;
+  let firstLayout = true;
+  let requested: Cell | undefined;
   let delay = 0,
     wander = 0,
     footsteps = 0,
     lastSong = "",
     lastSocial = valid(saved.socialDelay, 0) - 15;
   const previous = new WeakMap<CharacterRecord, Cell>();
-  function stop() {
+  function stop(recenter = true) {
     route = [];
     targets = [];
     zoneKeys = undefined;
     delay = 0;
     bot.moving = bot.sweeping = false;
+    requested = undefined;
+    if (!recenter) return;
     bot.x = bot.cell[0] + 0.5;
     bot.z = bot.cell[1] + 0.5;
   }
-  function layout(g: Grid, c: PathContext, house?: Rect) {
+  function layout(
+    g: Grid,
+    c: PathContext,
+    house?: Rect,
+    residents: CharacterRecord[] = [],
+  ) {
+    const restore = firstLayout;
+    firstLayout = false;
     grid = g;
     ctx = c;
     inside.clear();
@@ -162,7 +176,7 @@ export function patik(
           reachable.add(String(n));
           queue.push(n);
         }
-    if (!reachable.has(String(bot.cell)) || (!bot.time && !isCell(saved.cell)))
+    if (!reachable.has(String(bot.cell)) || (restore && !isCell(saved.cell)))
       bot.cell = bot.dock;
     for (const key of bot.dirt.keys())
       if (!inside.has(key)) bot.dirt.delete(key);
@@ -170,10 +184,25 @@ export function patik(
       bot.mode =
         bot.battery <= 20 ||
         bot.mode === "dock" ||
-        (!bot.time && saved.charging === true)
+        (restore && saved.charging === true)
           ? "dock"
           : "auto";
     stop();
+    // Only restore intent. Revalidate the person, room and route in today's layout.
+    const task = saved.task;
+    if (!restore || !task || bot.mode !== "auto") return;
+    if (task.mode === "home") order("home");
+    else if (
+      (task.mode === "spot" || task.mode === "room") &&
+      isCell(task.target)
+    )
+      order(task.mode, task.target);
+    else if (task.mode === "follow" && typeof task.personKey === "string")
+      order(
+        "follow",
+        undefined,
+        residents.find((p) => p.personKey === task.personKey),
+      );
   }
   function soil(c: Cell) {
     if (bot.dirt.size < 32 && inside.has(String(c))) bot.dirt.set(String(c), c);
@@ -201,7 +230,14 @@ export function patik(
       return "Evin içinde ulaşılabilir bir yer seç.";
     if (mode === "follow" && (!p || !reachable.has(String(p.cell))))
       return "Oraya ulaşamıyorum.";
-    stop();
+    stop(false);
+    // Retrace a partial edge before turning. Never snap back or cut a corner.
+    if (
+      mode !== "wait" &&
+      (bot.x !== bot.cell[0] + 0.5 || bot.z !== bot.cell[1] + 0.5)
+    )
+      route.push(bot.cell);
+    requested = target;
     bot.mode = mode;
     follow = p;
     bot.dance = 0;
@@ -264,12 +300,20 @@ export function patik(
     return line;
   }
   function tick(minutes: number, song = "") {
-    if (!bot.active || minutes <= 0) return;
+    if (!bot.active || !Number.isFinite(minutes) || minutes <= 0) return;
+    // Sleep acceleration can advance several game minutes in one render slice.
+    while (minutes > 1e-9) {
+      const part = Math.min(minutes, 0.05);
+      advance(part, song);
+      minutes -= part;
+    }
+  }
+  function advance(minutes: number, song: string) {
     bot.time += minutes;
     bot.moodTime = Math.max(0, bot.moodTime - minutes);
     bot.moving = bot.sweeping = false;
     if (bot.battery <= 20 && bot.mode !== "dock") order("dock");
-    if (bot.mode === "dock" && !dist(bot.cell, bot.dock)) {
+    if (bot.mode === "dock" && !route.length && !dist(bot.cell, bot.dock)) {
       bot.dance = 0;
       bot.battery = Math.min(100, bot.battery + (minutes * 100) / 120);
       if (bot.battery >= 100) bot.mode = "auto";
@@ -377,6 +421,12 @@ export function patik(
       dock,
       favorite,
       cleaned,
+      task:
+        bot.mode === "follow" && follow?.personKey
+          ? { mode: "follow", personKey: follow.personKey }
+          : bot.mode === "room" || bot.mode === "spot" || bot.mode === "home"
+            ? { mode: bot.mode, target: requested }
+            : undefined,
       waiting: bot.mode === "wait",
       charging: bot.mode === "dock",
       socialDelay: Math.max(0, 15 + lastSocial - bot.time),

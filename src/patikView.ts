@@ -147,7 +147,13 @@ export function showPatik(
     bot.name + " · %" + Math.round(bot.battery);
   panel.querySelector("button")!.onclick = () => panel.close();
   panel.querySelector("p")!.textContent =
-    titles[bot.mode] +
+    (!bot.active
+      ? "Şarj için evde yer aç"
+      : bot.mode === "dock" &&
+          !bot.moving &&
+          String(bot.cell) === String(bot.dock)
+        ? "Şarj oluyor"
+        : titles[bot.mode]) +
     " · " +
     bot.dirt.size +
     " kirli nokta · " +
@@ -164,7 +170,9 @@ export function showPatik(
       chirp();
       done(fn());
     };
+    b.disabled = !bot.active || (bot.battery <= 20 && title !== titles.dock);
     sections[i].append(b);
+    return b;
   }
   for (const mode of Object.keys(titles) as Order[])
     add(0, titles[mode], () => {
@@ -173,15 +181,17 @@ export function showPatik(
         return "Temizlenecek zemine dokun";
       }
       return robot.order(mode, undefined, p) || bot.name + " · " + titles[mode];
-    });
+    }).setAttribute("aria-pressed", String(mode === bot.mode));
   for (const g of Object.keys(gestures) as Gesture[])
     add(1, gestures[g], () => robot.gesture(g, p));
   const input = panel.querySelector("input")!;
   input.value = bot.name;
+  input.oninput = () => input.setCustomValidity("");
   panel.querySelector("form")!.onsubmit = (e) => {
     e.preventDefault();
     if (!input.value.trim()) {
-      input.focus();
+      input.setCustomValidity("Bir isim yaz.");
+      input.reportValidity();
       return;
     }
     bot.name = input.value.trim();
