@@ -387,6 +387,14 @@ export function houseCat(
       faceAt.x = x;
       faceAt.z = z;
     },
+    ride(at: Cell, x: number, z: number, angle: number) {
+      abandon(); next = undefined; cell = at; held = 0.5; steps = 0;
+      Object.assign(pose, { x, z, heading: angle, lift: 0.88, sit: 1, bounce: 0, spin: 0 });
+    },
+    dismount() {
+      held = 0; pose.lift = 0;
+      if (cell) { pose.x = cell[0] + 0.5; pose.z = cell[1] + 0.5; }
+    },
     get attended() {
       return held > 0;
     },
