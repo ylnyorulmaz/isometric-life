@@ -27,19 +27,24 @@ export class MemoryStore implements Store {
   private nextId = 1;
 
   async load(): Promise<Save> {
-    return {
-      world: this.world,
-      characters: this.characters.map((record) => ({ ...record })),
-    };
+    return structuredClone({ world: this.world, characters: this.characters });
   }
 
   async save(world: WorldRecord, characters: CharacterRecord[]) {
-    this.world = { ...world };
+    this.replace(world, characters);
+  }
+
+  private replace(
+    world: WorldRecord | undefined,
+    characters: CharacterRecord[],
+  ) {
+    // Imported residents may already have keys, in any order.
+    for (const { id } of characters)
+      if (id !== undefined) this.nextId = Math.max(this.nextId, id + 1);
     for (const record of characters) record.id ??= this.nextId++;
-    const kept = new Set(characters.map((record) => record.id));
-    this.characters = characters
-      .filter((record) => kept.has(record.id))
-      .map((record) => ({ ...record }));
+    const copy = structuredClone({ world, characters });
+    this.world = copy.world;
+    this.characters = copy.characters;
   }
 
   async clear() {
@@ -57,13 +62,7 @@ export class MemoryStore implements Store {
   }
   async travel(n: NeighborhoodRecord, next: Save) {
     this.map = structuredClone(n);
-    this.world = next.world && { ...next.world };
-    for (const record of next.characters)
-      if (record.id !== undefined)
-        this.nextId = Math.max(this.nextId, record.id + 1);
-    this.characters = [];
-    await this.save(this.world as WorldRecord, next.characters);
-    if (!next.world) this.world = undefined;
+    this.replace(next.world, next.characters);
   }
 }
 
@@ -93,20 +92,29 @@ class DexieStore implements Store {
   }
 
   async save(world: WorldRecord, characters: CharacterRecord[]) {
-    await this.db.transaction("rw", this.people, this.world, async () => {
-      await this.world.put(world);
-      const kept: number[] = [];
-      for (const { id, ...rest } of characters) {
-        const key =
-          id === undefined
-            ? await this.people.add(rest as CharacterRecord)
-            : await this.people.put({ ...rest, id });
-        characters[kept.length].id = key;
-        kept.push(key);
-      }
-      const all = await this.people.toCollection().primaryKeys();
-      await this.people.bulkDelete(all.filter((key) => !kept.includes(key)));
-    });
+    // Freeze both tables before the first await. A frame can advance during I/O.
+    const copy = structuredClone({ world, characters });
+    const ids = await this.db.transaction(
+      "rw",
+      this.people,
+      this.world,
+      async () => {
+        await this.world.put(copy.world);
+        const kept: number[] = [];
+        for (const { id, ...rest } of copy.characters) {
+          const key =
+            id === undefined
+              ? await this.people.add(rest as CharacterRecord)
+              : await this.people.put({ ...rest, id });
+          kept.push(key);
+        }
+        const all = await this.people.toCollection().primaryKeys();
+        await this.people.bulkDelete(all.filter((key) => !kept.includes(key)));
+        return kept;
+      },
+    );
+    // Aborted transactions must not publish keys that were never committed.
+    ids.forEach((id, i) => (characters[i].id = id));
   }
 
   async clear() {

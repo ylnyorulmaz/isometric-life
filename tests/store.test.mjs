@@ -35,3 +35,19 @@ test("the store keeps records, assigns ids and drops removed characters", async 
   await store.clear();
   assert.deepEqual(await store.load(), { world: undefined, characters: [] });
 });
+test("saving and loading isolate nested state and reserve imported ids", async () => {
+  const store = new MemoryStore();
+  const a = { id: 1, needs: initialNeeds() },
+    b = { needs: initialNeeds() };
+  const original = a.needs.fun;
+  const world = { key: "world", journal: { pages: { 0: "İlk gün" } } };
+  await store.save(world, [a, b]);
+  a.needs.fun = 0;
+  world.journal.pages[0] = "Değişti";
+  const snapshot = await store.load();
+  assert.equal(snapshot.characters[0].needs.fun, original);
+  assert.equal(snapshot.world.journal.pages[0], "İlk gün");
+  snapshot.characters[0].needs.fun = 1;
+  assert.equal((await store.load()).characters[0].needs.fun, original);
+  assert.notEqual(a.id, b.id);
+});
