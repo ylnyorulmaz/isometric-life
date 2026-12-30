@@ -129,7 +129,8 @@ import {
 import { isPerimeterEdge, pickEdge, type Edge } from "./edges";
 import { history, snapshot } from "./undo";
 import { timeControls } from "./timeControls";
-import { openStore } from "./store";
+import { recoveryPanel } from "./recovery";
+import { openStore, type Store } from "./store";
 import { SAVE_VERSION, upgradeSave } from "./saves";
 import {
   emptyDaily,
@@ -237,10 +238,10 @@ type Pair = {
   ordered?: boolean;
 };
 declare const HEADLESS: boolean;
-export async function start() {
+export async function start(provided?: Store) {
   let phase = "simulation";
   debugLog("info", "Kayıt alanı açılıyor");
-  const store = await openStore();
+  const store = provided ?? await openStore();
   const saved = upgradeSave(await store.load());
   let map = readNeighborhood(await store.neighborhood());
   const plot = map.plots[map.active];
@@ -659,6 +660,12 @@ export async function start() {
     again = false,
     resetting = false,
     saveTimer: number;
+  store.onConflict = () => {
+    failed = true;
+    clearTimeout(saveTimer);
+    debugLog("warn", "Başka sekmede daha yeni kayıt var");
+    blockGame("Başka bir sekme oyunu kaydetti. İlerlemeyi korumak için bu sekme durdu. Sayfayı yenile.");
+  };
   function syncInstances() {
     worldState.instances = items.map((item) => ({
       uid: item.uid,
@@ -3167,6 +3174,29 @@ export async function start() {
     selectedName: () => selected?.record.name,
     reset: () => void newGame(),
   });
+  const exportSnapshot = () => structuredClone({
+    world: world(), characters: people.map(p => p.record), neighborhood: map,
+  });
+  const recovery = HEADLESS ? undefined : recoveryPanel(store, async data => {
+    if (failed || resetting || !store.restore) throw new Error("Kayıt kapalı");
+    resetting = true;
+    clearTimeout(saveTimer);
+    try {
+      if (saving) await saving;
+      if (failed) throw new Error("Oyun durdu");
+      // Include edits made since the last autosave in the rollback point.
+      await store.save(world(), people.map(p => p.record));
+      await store.restore(data);
+    } catch (error) {
+      resetting = false;
+      debugLog("warn", "Yedek yüklenemedi", error);
+      throw error;
+    }
+  }, exportSnapshot);
+  if (recovery) document.querySelector<HTMLButtonElement>("#show-recovery")!.onclick = () => {
+    menu.close();
+    void recovery.show();
+  };
   const diary = journalView(
     book,
     worldState,
@@ -3349,6 +3379,7 @@ export async function start() {
     lastIdleFrame = 0;
   const suspended = () =>
     resetting ||
+    recovery?.open ||
     document.hidden ||
     patikPanel.open ||
     phone.open ||
@@ -3515,6 +3546,7 @@ export async function start() {
     } catch (error) {
       failed = true;
       clearTimeout(saveTimer);
+      store.freeze?.();
       debugLog("error", "Oyun döngüsü durdu", error, {
         phase, day: currentDay, plot: map.active, residents: people.length, items: items.length,
       });
@@ -3746,6 +3778,7 @@ export async function start() {
     if (failed) return;
     failed = true;
     clearTimeout(saveTimer);
+    store.freeze?.();
     debugLog("error", "WebGL bağlantısı kesildi", undefined, { plot: map.active, day: currentDay });
     blockGame("3D görüntü kesildi. Oyun durdu. Son kayda dönmek için sayfayı yenile.");
   });

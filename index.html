@@ -290,6 +290,12 @@
       }
       html {background:#f6eddd}
       #arrival {position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse,#fff9ea,#ebdfce);color:#214d41;font:bold 22px Georgia;transition:opacity .18s;pointer-events:none}
+      #recovery {width:min(420px,94vw);max-height:90dvh;overflow:auto}
+      #recovery :is(label,output,section,input) {display:block;margin:10px 0;max-width:100%}
+      #recovery button,#arrival button {position:static;inset:auto;transform:none;height:auto;border:0;border-radius:12px;background:#214d41;color:white;padding:12px;cursor:pointer;font:inherit}
+      #recovery button {width:100%;margin:3px 0}
+      #recovery #close-save,#recovery section button {background:#efe9db;color:#214d41}
+      #recovery #apply-save {background:#a24122}
       #arrival.fatal {pointer-events:auto;text-align:center;padding:8vw;line-height:1.5}
       #arrival.ready {opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
       @media(prefers-reduced-motion:reduce){#arrival,#arrival.ready{transition:none}}
@@ -1116,6 +1122,7 @@
       <button id="decorate-menu" aria-pressed="false" title="Duvar, zemin ve eşyaları düzenle (D)">İnşaat modu · D</button>
       <span class="menu-heading">Ayarlar</span>
       <button id="birds">Kuş sesleri · Açık</button>
+      <button id="show-recovery">Kayıt ve yedekler</button>
       <button id="show-shortcuts" title="Klavye kısayollarını göster (?)">Kısayollar · ?</button>
       <span class="menu-heading menu-danger">Geri alınamaz</span>
     <button id="shuffle" class="danger" disabled title="Evdeki mobilyaları rastgele yeniden dizer">
@@ -1352,6 +1359,16 @@
         </dl>
         <div class="dialog-actions"><button id="shortcuts-close">Kapat</button></div>
       </form>
+    </dialog>
+    <dialog id="recovery" aria-labelledby="recovery-title">
+      <b id="recovery-title">Kayıt ve yedekler</b>
+      <p>Yedek tüm evleri ve özel günlük yazılarını içerir. Dosyayı güvenli bir yerde sakla.</p>
+      <button id="export-save">Yedeği indir</button>
+      <label>Dosyadan yükle<input type="file" accept=".json,application/json"></label>
+      <section aria-label="Yerel yedekler"></section>
+      <output aria-live="polite"></output>
+      <button id="apply-save" hidden>Onayla ve yükle</button>
+      <button id="close-save">Kapat</button>
     </dialog>
     <div id="arrival" role="status">SUDE · Ev hazırlanıyor…</div>
     <script src="./avlu.js" onerror="document.getElementById('arrival').textContent='SUDE yüklenemedi. Bağlantını kontrol edip sayfayı yenile.'"></script>
