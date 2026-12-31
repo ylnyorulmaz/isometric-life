@@ -172,3 +172,10 @@ Three local snapshots rotate at five-minute intervals during play and before hou
 One tab owns the game when Web Locks are available. Close it to let a waiting tab read the latest committed state. Every writer also checks a revision inside the database transaction. On a conflict, reload the stopped tab after closing the other one.
 
 For a release check, run `python tests/recovery.py` after building. Set `SUDE_URL` to the deployed game URL to repeat in an isolated Chromium profile. Check a second network separately. Database schema 2 keeps the original tables and adds recovery metadata. A code rollback must keep the schema 2 storage adapter and revision checks. Do not deploy a schema 1 client or delete the database to work around a version error.
+
+### Simulation Lab
+
+Run `npm run simulate -- --mode all --days 7 --people 2 --seed 17` after
+`npm ci` on Node 24. The lab runs the real game loop in memory without a
+browser, network service or player save. See [Simulation Lab](SIMULATION.md)
+for repeatable trials, JSON output, metrics and the first balance audit.

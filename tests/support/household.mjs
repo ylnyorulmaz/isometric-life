@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { Script, createContext } from "node:vm";
 
-const catalog = readdirSync("items")
+export const catalog = readdirSync("items")
   .filter((f) => f.endsWith(".json"))
   .sort()
   .map((f) => JSON.parse(readFileSync("items/" + f, "utf8")));
@@ -76,6 +76,7 @@ export async function household(
   characters = [],
   hood,
   storage,
+  fixedNow,
 ) {
   const noop = () => {};
   const element = () => ({
@@ -103,6 +104,10 @@ export async function household(
     structuredClone,
     console,
     Math: math,
+    ...(fixedNow === undefined ? {} : { Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [fixedNow])); }
+      static now() { return fixedNow; }
+    } }),
     element,
     noop,
     document,
