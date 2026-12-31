@@ -1,9 +1,12 @@
+import {tv, shower, aquarium, tea} from "./homeObjects.ts";
 import * as THREE from "three";
 import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
 
 // Etkileşim sırasında hareket eden parçalar. Eşya bunları kullanıcıya
 // gösterir, poz sistemi de kullandıktan sonra yerine geri koyar.
 export type Parts = {
+  animate?: (fraction: number) => void;
+  television?: ReturnType<typeof tv>["television"];
   handset?: THREE.Object3D;
   book?: THREE.Object3D;
   magazine?: THREE.Object3D;
@@ -13,6 +16,7 @@ export type Parts = {
 
 const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
+  tv, shower, aquarium, tea,
   stereo(g:THREE.Group): Parts {
     for(const x of [-.76,.76])box(g,dark,x,.23,0,.12,.46,.58);
     box(g,oak,0,.51,0,1.94,.2,.82);

@@ -31,6 +31,8 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
     "Başını okşa · 10 sn",
     "Oyna · 1 dk",
     "Uzun oyna · 2 dk",
+    "Tüylerini tara · 14 sn",
+    "Pati vermeyi öğret · 20 sn",
     "Uzun oyna · 3 dk",
   ]);
   assert.equal(careKinds.play2.duration, 120);

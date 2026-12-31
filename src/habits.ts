@@ -23,7 +23,7 @@ function periodOf(clock: number) {
 export function itemActivity(item: Item, index: number): Activity | undefined {
   const a = item.data.interactions[index];
   if (
-    !a ||
+    !a || a.manual || a.genre ||
     a.animation === "sleep" ||
     !(
       (a.fun ?? a.happiness ?? 0) > 0 ||
@@ -40,6 +40,7 @@ export function itemActivity(item: Item, index: number): Activity | undefined {
 export function petActivity(pet: PetRecord, kind: CareKind): Activity {
   // Long play sessions teach the same routine, but autonomous play stays short.
   const action =
+    kind === "brush" ? "Tüylerini tara" : kind === "train" ? "Pati vermeyi öğret" :
     kind === "pet" ? "Sev" : kind === "scratch" ? "Başını okşa" : "Oyna";
   return {
     key: JSON.stringify(["pet", pet.petKey, action]),

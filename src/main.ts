@@ -1,3 +1,4 @@
+import { bookshelf, favorite, finishBook, genres } from "./reading.ts";
 import { patik } from "./patik";
 import { patikView, showPatik } from "./patikView";
 import { HOME_PLOT } from "./neighborhoodState";
@@ -1662,6 +1663,8 @@ export async function start(provided?: Store) {
       );
       reactTogether(pair.a.record, pair.b.record, pair.event.kind);
       const ending = {
+        share: "dertleşti",
+        praise: "birbirine iltifat etti",
         talk: "sohbet etti",
         hug: "birbirine sarıldı",
         joke: "şakalaştı",
@@ -2154,6 +2157,7 @@ export async function start(provided?: Store) {
     if (person.pair) endSocial(person.pair);
     if (person.care) endCare(person, false);
     const item = person.pending?.item;
+    item?.parts.animate?.(0);
     person.pending = undefined;
     if (item) owner.delete(item, person);
     resetPose(person.rig, item);
@@ -2515,11 +2519,32 @@ export async function start(provided?: Store) {
       };
       actions.append(claim);
     }
+    if (item.data.id === "shelf") status.textContent = person.record.name + " · " + bookshelf(person.record);
+    const tv = item.parts.television;
+    if (tv) {
+      const power = document.createElement("button");
+      const next = document.createElement("button");
+      next.textContent = "Kanal değiştir";
+      const tune = (index: number) => {
+        tv.tune(index);
+        power.textContent = index < 0 ? "TV’yi aç" : "TV’yi kapat";
+        status.textContent = index < 0 ? "Televizyon kapalı" : ["Film · Gün batımı", "Çizgi film · Pati", "Reality şov · Ev arkadaşları"][index];
+        dirty = true;
+      };
+      power.onclick = () => tune(tv.channel < 0 ? 0 : -1);
+      next.onclick = () => tune((tv.channel + 1) % 3);
+      tune(tv.channel);
+      actions.append(power, next);
+    }
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
       choice.disabled = !!assigned && assigned !== person;
       choice.textContent = isSleep(action) ? sleepLabel(clock) :
         action.action + " · " + action.duration + " sn";
+      if (action.genre) {
+        choice.textContent += " · " + (person.record.reading?.[action.genre] ?? 0) + " kitap";
+        if (action.genre === favorite(person.record)) choice.textContent += " ★ +6 eğlence";
+      }
       choice.onclick = () => order(index);
       actions.append(choice);
     });
@@ -2683,7 +2708,9 @@ export async function start(provided?: Store) {
     const action = pending.item.data.interactions[pending.index];
     const mine = person === selected;
     const { needs, personality } = person.record;
+    if (!pending.elapsed) pending.item.parts.television?.tune(pending.index);
     pending.elapsed += dt;
+    pending.item.parts.animate?.(Math.min(1, pending.elapsed / action.duration));
     // Energy arrives while sleeping, so an interrupted sleep keeps its share.
     const sleep = isSleep(action);
     if (sleep && pending.overnight === undefined) {
@@ -2732,6 +2759,20 @@ export async function start(provided?: Store) {
       return;
     }
 
+    if (pending.ordered && pending.item.data.id === "phone") {
+      const who = action.action.startsWith("Anneni") ? "annesiyle" : "arkadaşıyla";
+      const how = action.duration >= 10 ? "uzun uzun konuştu" : "kısaca konuştu";
+      log(person.record.name + " " + who + " " + how + ".");
+    }
+    if (pending.ordered && action.genre) {
+      const result = finishBook(person.record, action.genre);
+      needs.fun = Math.min(100, needs.fun + result.bonus);
+      if (result.discovered) {
+        const text = person.record.name + " artık en çok " + genres[result.discovered].toLocaleLowerCase("tr") + " okumayı seviyor.";
+        log(text);
+        showCatNote(text);
+      }
+    }
     if (action.animation === "eat") robot?.soil(person.record.cell);
     if (pending.item.data.outdoor) {
       const events: Record<string, string> = {

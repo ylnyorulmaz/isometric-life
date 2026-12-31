@@ -12,7 +12,7 @@ type Grid = ReturnType<typeof gridFor>;
 export type Order =
   "auto" | "home" | "room" | "spot" | "follow" | "dock" | "wait";
 export type Gesture =
-  "talk" | "joke" | "thank" | "pat" | "dance" | "scold" | "wipe";
+  "talk" | "joke" | "thank" | "pat" | "dance" | "scold" | "wipe" | "report" | "spin";
 export type RobotSave = {
   name: string;
   battery: number;
@@ -270,10 +270,12 @@ export function patik(
   }
   function gesture(kind: Gesture, p: CharacterRecord) {
     if (!bot.active || bot.battery <= 20) return "Önce şarj olayım.";
+    if (kind === "report") return bot.name + " · Pil %" + Math.round(bot.battery) + " · " + bot.cleaned + " kare temizlendi.";
     const good = kind !== "scold",
       reward = bot.time - lastSocial >= 15;
     bot.expression = kind;
     bot.moodTime = 3;
+    if (kind === "spin") bot.dance = 7;
     if (kind === "dance" || kind === "joke") bot.dance = 4;
     if (reward) {
       lastSocial = bot.time;
@@ -291,6 +293,7 @@ export function patik(
       joke: "Şakayı anladım. Gülme modülü aranıyor…",
       thank: "Görev tamam. Biraz da övüneceğim.",
       pat: "Bip… bir daha?",
+      spin: "Dönüyorum! Başım yok ki dönsün.",
       dance: "Fırçalar piste!",
       scold: "Tamam. Halıyla aramızda.",
       wipe: "Artık ben de parlıyorum!",

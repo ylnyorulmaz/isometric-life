@@ -37,7 +37,7 @@ export function tryActions<T extends { data: { interactions: Action[] } }>(
     item.data.interactions.map((action, index) => ({
       item,
       index,
-      score: score(item, action),
+      score: action.manual || action.genre ? 0 : score(item, action),
     })),
   );
   return options

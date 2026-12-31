@@ -1,0 +1,25 @@
+{
+  "id": "shower",
+  "name": "Duşakabin",
+  "price": 270,
+  "size": [2, 2],
+  "model": "shower",
+  "interactions": [
+    {
+      "action": "Hızlı duş al",
+      "animation": "wash",
+      "duration": 5,
+      "manual": true,
+      "hygiene": 54
+    },
+    {
+      "action": "Sıcak duş al",
+      "animation": "wash",
+      "duration": 12,
+      "manual": true,
+      "hygiene": 82,
+      "fun": 9,
+      "energy": -3
+    }
+  ]
+}

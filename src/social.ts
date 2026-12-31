@@ -23,6 +23,8 @@ import { canCross } from "./structure.ts";
 
 type Grid = ReturnType<typeof gridFor>;
 export const socials = {
+  share: { label: "Dertleş", duration: 9, verb: "Dertleşiyorlar" },
+  praise: { label: "İltifat et", duration: 3, verb: "İltifat ediyor" },
   talk: { label: "Konuş", duration: 4, verb: "Konuşuyorlar" },
   joke: { label: "Şakalaş", duration: 3, verb: "Şakalaşıyorlar" },
   argue: { label: "Tartış", duration: 4, verb: "Tartışıyorlar" },
@@ -163,6 +165,8 @@ export function advanceSocial(
 export function socialGains(kind: Social, person: CharacterRecord) {
   const { bond } = person.personality;
   const effects = {
+    share: { social: 26, fun: 4, energy: -2 },
+    praise: { social: 12, fun: 9 },
     talk: { social: bond === "talk" ? 29 : 22, fun: 3 },
     joke: { social: 14, fun: bond === "joke" ? 28 : 16 },
     hug: { social: bond === "hug" ? 30 : 21, fun: bond === "hug" ? 10 : 4 },

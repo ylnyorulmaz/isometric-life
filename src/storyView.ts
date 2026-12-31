@@ -1,3 +1,4 @@
+import { bookshelf } from "./reading.ts";
 import type { CharacterRecord } from "./state.ts";
 import { readAgency } from "./stories.ts";
 
@@ -18,6 +19,7 @@ export function showStory(
   el("#wish-why").textContent =
     wish?.why ?? "Bir ev arkadaşı veya yeni bir eşya bana ilham verebilir.";
   el("#decision").textContent = decision;
+  if (Object.keys(person.reading ?? {}).length) memories = [bookshelf(person), ...memories];
   const list = el("ul");
   list.replaceChildren(
     ...(memories.length

@@ -84,12 +84,12 @@ export function reactTogether(
         other.name,
         other.personKey,
       );
-    else if (conflict && old.source === other.personKey && kind === "talk")
+    else if (conflict && old.source === other.personKey && (kind === "talk" || kind === "share"))
       p.emotion = feeling("relief", other.name, other.personKey);
     else if (conflict && intensity(old) > 0.5) fade(p, 8);
     else
       p.emotion = feeling(
-        ({ talk: "calm", joke: "joy", hug: "warmth" } as const)[kind],
+        ({ share: "relief", praise: "warmth", talk: "calm", joke: "joy", hug: "warmth" } as const)[kind],
         other.name,
         other.personKey,
       );

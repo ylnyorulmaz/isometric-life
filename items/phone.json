@@ -7,11 +7,15 @@
   "price": 150,
   "interactions": [
     {
-      "action": "Arkadaşını ara",
+      "action": "Arkadaşını ara · Normal",
       "duration": 3,
       "social": 40,
       "fun": 8,
       "animation": "call"
-    }
+    },
+    {"action": "Arkadaşını ara · Kısa", "animation": "call", "duration": 2, "manual": true, "social": 15, "fun": 3, "energy": 0},
+    {"action": "Arkadaşını ara · Uzun", "animation": "call", "duration": 12, "manual": true, "social": 54, "fun": 12, "energy": -4},
+    {"action": "Anneni ara · Kısa", "animation": "call", "duration": 2, "manual": true, "social": 15, "fun": 3, "energy": 0},
+    {"action": "Anneni ara · Uzun", "animation": "call", "duration": 12, "manual": true, "social": 54, "fun": 12, "energy": -4}
   ]
 }

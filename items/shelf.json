@@ -7,6 +7,11 @@
   "model": "shelf",
   "interactions": [
     { "action": "Kitap oku", "duration": 2, "fun": 35, "animation": "read" },
-    { "action": "Öykü yaz", "duration": 8, "fun": 12, "animation": "write" }
+    { "action": "Öykü yaz", "duration": 8, "fun": 12, "animation": "write" },
+    {"action": "Bilim kurgu oku", "animation": "read", "duration": 9, "manual": true, "fun": 27, "genre": "scifi"},
+    {"action": "Polisiye oku", "animation": "read", "duration": 9, "manual": true, "fun": 27, "genre": "mystery"},
+    {"action": "Fantastik oku", "animation": "read", "duration": 9, "manual": true, "fun": 27, "genre": "fantasy"},
+    {"action": "Romantik oku", "animation": "read", "duration": 9, "manual": true, "fun": 27, "genre": "romance"},
+    {"action": "Tarih oku", "animation": "read", "duration": 9, "manual": true, "fun": 27, "genre": "history"}
   ]
 }

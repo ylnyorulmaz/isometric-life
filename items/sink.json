@@ -6,6 +6,8 @@
   "model": "sink",
   "price": 150,
   "interactions": [
-    { "action": "Yıkan", "duration": 3, "hygiene": 45, "animation": "wash" }
+    { "action": "Yıkan", "duration": 3, "hygiene": 45, "animation": "wash" },
+    {"action": "Diş fırçala", "animation": "wash", "duration": 4, "manual": true, "hygiene": 24, "fun": 2},
+    {"action": "Ellerini yıka", "animation": "wash", "duration": 2, "manual": true, "hygiene": 14}
   ]
 }

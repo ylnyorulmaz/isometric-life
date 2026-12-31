@@ -1,0 +1,24 @@
+{
+  "id": "aquarium",
+  "name": "Akvaryum",
+  "price": 155,
+  "size": [2, 1],
+  "model": "aquarium",
+  "interactions": [
+    {
+      "action": "Balıkları izle",
+      "animation": "look",
+      "duration": 8,
+      "manual": true,
+      "fun": 15,
+      "energy": 3
+    },
+    {
+      "action": "Yem ver",
+      "animation": "look",
+      "duration": 4,
+      "manual": true,
+      "fun": 9
+    }
+  ]
+}
