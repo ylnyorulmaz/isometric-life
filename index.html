@@ -348,14 +348,22 @@
         display: none;
       }
       #who {
-        margin: 2px 6px 6px;
-        font-size: 14px;
-        font-weight: 600;
-        color: #547268;
-        overflow: hidden;
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 44px;
+        margin: 2px 0 8px;
+        padding: 0 8px;
+        font: 600 16px system-ui;
+        color: #214d41;
+        background-color: #e7efe5;
+        border: 1px solid #ceddcc;
+        border-radius: 10px;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        cursor: pointer;
       }
+      #who:focus-visible { outline: 2px solid #bd5534; outline-offset: 1px }
+      #who:disabled { opacity: 1; cursor: default }
       #menu-button {
         left: 20px;
         bottom: 72px;
@@ -1282,7 +1290,7 @@
     <details id="needs">
       <summary>İhtiyaçlar</summary>
       <p id="need-warning" role="status"></p>
-      <p id="who"></p>
+      <select id="who" aria-label="Kontrol edilen Sude" title="Sude değiştir"></select>
       <p id="traits-summary" title="Kişilik · değiştirmek için Menü › Kişiliği düzenle"></p>
       <p id="emotion"></p>
       <div></div>

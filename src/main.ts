@@ -180,7 +180,7 @@ declare const CATALOG: Definition[];
 const hint = document.querySelector<HTMLElement>("#hint")!,
   shuffle = document.querySelector<HTMLButtonElement>("#shuffle")!;
 const status = document.querySelector<HTMLElement>("#status")!;
-const who = document.querySelector<HTMLElement>("#who")!;
+const who = document.querySelector<HTMLSelectElement>("#who")!;
 const traitLine = document.querySelector<HTMLElement>("#traits-summary");
 const instruction =
   typeof navigator !== "undefined" && navigator.maxTouchPoints
@@ -1013,13 +1013,26 @@ export async function start(provided?: Store) {
     progress.hidden =
       !(person?.pending || person?.care) || person.route.length > 0;
   }
+  const update = needsPanel((key) => {
+    const person = selected;
+    if (!person) return;
+    if (building) return;
+    enqueue(person, { type: "need", need: key, label: meters[key].label });
+  });
   function select(person: Person) {
     if (selected === person) return;
     selected = person;
     updateStoryLink();
     person.grace = Math.max(person.grace, grace(10));
     for (const p of people) p.tag.update(p.record.name, p === person);
-    who.textContent = person.record.name;
+    update(person.record.needs, person.record.emotion);
+    if (!HEADLESS) {
+      // The same name may occur twice. Match the current household by index.
+      if (who.options.length !== people.length)
+        who.replaceChildren(...people.map((p, i) => new Option(p.record.name, String(i))));
+      who.selectedIndex = people.indexOf(person);
+      who.disabled = people.length < 2;
+    }
     if (traitLine)
       traitLine.textContent = personalitySummary(person.record.personality);
     choosing = undefined;
@@ -2303,6 +2316,18 @@ export async function start(provided?: Store) {
   // One button per Sude: select it and center the camera on it.
   const focusMenu = document.querySelector<HTMLButtonElement>("#focus-menu");
   const roster = document.querySelector<HTMLElement>("#roster");
+  function focusResident(p: Person) {
+    if (p !== selected) saveOnboarding({ switched: true });
+    select(p);
+    const { x, z } = p.rig.actor.position;
+    cam.focus(x, z);
+    showRoster(false);
+    dirty = true;
+  }
+  who.onchange = () => {
+    const p = people[who.selectedIndex];
+    if (p && !building) focusResident(p);
+  };
   function showRoster(open: boolean) {
     if (!focusMenu || !roster) return;
     roster.hidden = !open || building;
@@ -2322,12 +2347,7 @@ export async function start(provided?: Store) {
         btn.onclick = () => {
           // The household may have changed while the list was open.
           if (!people.includes(p)) return showRoster(true);
-          if (p !== selected) saveOnboarding({ switched: true });
-          select(p);
-          const { x, z } = p.rig.actor.position;
-          cam.focus(x, z);
-          showRoster(false);
-          dirty = true;
+          focusResident(p);
         };
         return btn;
       }),
@@ -2336,6 +2356,7 @@ export async function start(provided?: Store) {
   if (focusMenu) focusMenu.onclick = () => showRoster(!!roster?.hidden);
   renderer.domElement.addEventListener("pointerdown", () => showRoster(false));
   window.addEventListener("keydown", (e) => {
+    if (e.target === who) return;
     if (e.key === "Escape" && picking) {
       pickCancel.click();
       return;
@@ -2352,14 +2373,7 @@ export async function start(provided?: Store) {
       stop();
   });
 
-  const update = needsPanel((key) => {
-    const person = selected;
-    if (!person) return;
-    if (building) return;
-    enqueue(person, { type: "need", need: key, label: meters[key].label });
-  });
   planStories();
-  update(selected!.record.needs, selected!.record.emotion);
   refreshGuide();
   checkCriticals();
 
