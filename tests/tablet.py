@@ -19,7 +19,7 @@ def layout(page):
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
         failures = page.evaluate("""() => {
           const bad = [];
-          const controls = document.querySelectorAll('#menu-button, #decorate-toggle, nav button, #open-journal, #view-tools button, #speed button, #needs button');
+          const controls = document.querySelectorAll('#menu-button, #decorate-toggle, nav button, #open-journal, #view-tools button, #speed button, #needs button, #who');
           for(const b of controls){
             const r=b.getBoundingClientRect();
             if(!r.width)continue;
@@ -77,7 +77,16 @@ def focus(page):
     roster.first.tap()
     expect(page.locator('#roster')).to_be_hidden()
     expect(page.locator('#focus-menu')).to_have_attribute('aria-expanded','false')
-    expect(page.locator('#who')).to_have_text(name)
+    picker=page.get_by_role("combobox", name="Kontrol edilen Sude")
+    expect(picker.locator('option:checked')).to_have_text(name)
+    # Switch from the needs panel and confirm the original Odak menu agrees.
+    assert picker.locator("option").count() >= 2
+    other=picker.locator("option").nth(1).inner_text()
+    picker.select_option(index=1)
+    page.tap('#focus-menu')
+    expect(page.locator('#roster [aria-current]')).to_have_text(other)
+    roster.first.tap()
+    expect(picker.locator("option:checked")).to_have_text(name)
     expect(page.locator('#traits-summary')).to_contain_text(' · ')
     page.tap('#follow')
     expect(page.locator('#follow')).to_have_attribute('aria-pressed','true')
