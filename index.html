@@ -803,9 +803,27 @@
       #pet-creator p {font-size:14px;min-height:3em}
       #pet-cancel {color:#254539;background:#f1ead9}
       @media(max-height:630px){#pet-creator canvas{height:86px}}
-      #cat-note {position:fixed;bottom:calc(130px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:9px 15px;background:#214d41;color:#fffaf0;border-radius:16px;font:600 13px system-ui;pointer-events:none;z-index:8;text-align:center}
-      #cat-note:empty,body.editing #cat-note {display:none}
-      @media(max-height:519px){#cat-note{bottom:65px}}
+      /* Anchor notices above the complete task area, including wrapped buttons. */
+      #cat-note {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 85vw;
+        box-sizing: border-box;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        padding: 9px 15px;
+        background: #214d41;
+        color: #fffaf0;
+        border-radius: 16px;
+        font: 600 13px system-ui;
+        pointer-events: none;
+        text-align: center;
+      }
+      #cat-note:empty,body:has(#patik-target:not([hidden])) #cat-note {display:none}
+      #task:has(#actions:not([hidden]), #cat-note:not(:empty)) {z-index: 5}
       #task{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;box-sizing:border-box}
       #task:has(#plan:not([hidden])){width:max-content;border-radius:18px}
       #plan{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
@@ -817,7 +835,6 @@
       #plan #clear-plan{background:transparent;color:#923d2b}
       #task:has(#plan:not([hidden])) #cancel{display:none}
       #task:has(#plan:not([hidden])):has(#actions:not([hidden])) #cancel{display:flex}
-      body:has(#plan:not([hidden])) #cat-note{bottom:calc(var(--safe) + 192px)}
     </style>
     <style>
       @media (max-width:760px){
@@ -1060,7 +1077,6 @@
 #patik button:disabled{opacity:.55;cursor:default}
 #patik header button{flex:none}
 #patik-target{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(130px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:90vw;min-height:44px;padding:10px 16px;border-radius:18px;white-space:normal}
-#patik-target:not([hidden]) + #cat-note{display:none}
 @media(max-height:519px){#patik-target{bottom:65px}}
 #patik header button{width:44px;font-size:22px}
 </style>
@@ -1279,6 +1295,7 @@
       </form>
     </dialog>
     <div id="task">
+      <div id="cat-note" role="status"></div>
       <div id="plan" hidden>
         <div id="steps" role="group" aria-label="Eylem sırası"></div>
         <button id="clear-plan" type="button" aria-label="Tüm eylemleri iptal et">Temizle</button>
@@ -1349,7 +1366,6 @@
       <button type="button" id="day-summary-close">Kapat</button>
     </section>
     <button id="patik-target" hidden></button>
-    <div id="cat-note" role="status"></div>
     <div id="pause-badge" hidden>Duraklatıldı · devam için Boşluk veya 1×</div>
     <div id="error-note" role="alert" hidden><span></span><button type="button" aria-label="Uyarıyı kapat" title="Kapat">×</button></div>
     <dialog id="shortcuts" aria-labelledby="shortcuts-title">

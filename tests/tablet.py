@@ -93,8 +93,47 @@ def focus(page):
     page.tap('#follow')
     print('Sude focus passed')
 
+def pet_notice(browser):
+    # Use the shipped layout without the game timer clearing the notice mid-test.
+    page=browser.new_page(has_touch=True)
+    page.set_content((Path(__file__).resolve().parents[1]/'index.html').read_text().split('<script src="./avlu.js"')[0])
+    page.evaluate("""() => {
+      document.querySelector('#arrival').remove();
+      const actions = document.querySelector('#actions');
+      actions.hidden = false;
+      document.querySelector("#cancel").hidden = false;
+      for (const label of ['Sev · 6 sn','Başını okşa · 10 sn','Oyna · 1 dk','Uzun oyna · 2 dk',
+                           'Tüylerini tara · 14 sn','Pati vermeyi öğret · 20 sn','Uzun oyna · 3 dk','Evden çıkar']) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        actions.append(button);
+      }
+      document.querySelector('#cat-note').textContent = 'Tarçın · Favorisi kanepe · 99 uyku · Oyuncu';
+    }""")
+    for width,height in [(1040,768),(1366,768),(768,1024),(600,960),(390,844),(844,390)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        for queued in (False, True):
+            failures=page.evaluate("""queued => {
+              document.querySelector('#plan').hidden = !queued;
+              const note = document.querySelector('#cat-note').getBoundingClientRect();
+              const task = document.querySelector('#task').getBoundingClientRect();
+              const bad = [];
+              if (!note.height || note.bottom > task.top || note.top < 0 || note.left < 0 || note.right > innerWidth)
+                bad.push('notice');
+              for (const b of document.querySelectorAll('#actions button')) {
+                b.scrollIntoView({block:'nearest'});
+                const r = b.getBoundingClientRect();
+                if (document.elementFromPoint(r.x+r.width/2,r.y+r.height/2) !== b) bad.push(b.textContent);
+              }
+              return bad;
+            }""", queued)
+            assert not failures,(width,height,queued,failures)
+    page.close()
+    print('Pet notice layout passed')
+
 def check(p):
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--enable-unsafe-swiftshader'])
+    pet_notice(browser)
     page=browser.new_page(has_touch=True,is_mobile=True,viewport=dict(width=768,height=1024))
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
