@@ -17,6 +17,8 @@ export type Tie = {
 };
 export type Ties = Record<string, Tie>;
 export const memoryLabels = {
+  share: "Dertleşme",
+  praise: "İltifat",
   talk: "Sohbet",
   joke: "Şakalaşma",
   hug: "Sarılma",
@@ -113,6 +115,8 @@ export function rememberEncounter(
     const t = (ties[identify(other)] ??= neutral());
     const likes = person.personality.bond === kind;
     const [near, trust, tension] = {
+      share: [4, 10, -16],
+      praise: [6, 3, -4],
       talk: [5, 6, -20],
       joke: [8, 3, -6],
       hug: [10, 8, -10],

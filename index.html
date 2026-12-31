@@ -216,6 +216,10 @@
         pointer-events: auto;
       }
       #actions:not([hidden]) {
+        max-height: min(32dvh, 260px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
         display: flex;
         flex-wrap: wrap;
         gap: 6px;

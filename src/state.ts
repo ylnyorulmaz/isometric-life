@@ -1,3 +1,4 @@
+import { readHistory, type Reading } from "./reading.ts";
 import { readWorks, type Work } from "./works.ts";
 import { readCareer, type Career, type Wallet } from "./economy.ts";
 import { readAgency, readWish, type Wish, type Agency } from "./stories.ts";
@@ -29,6 +30,7 @@ export type CharacterRecord = {
   habits?: Habit[];
   career?: Career;
   works?: Work[];
+  reading?: Reading;
   agency?: Agency;
   wish?: Wish;
   name: string;
@@ -139,6 +141,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
     emotion: readEmotion(v.emotion),
     career: readCareer(v.career as Career),
     works: readWorks(v.works),
+    reading: readHistory(v.reading),
     agency: readAgency(v.agency),
     wish: readWish(v.wish),
     habits: readHabits(v.habits),

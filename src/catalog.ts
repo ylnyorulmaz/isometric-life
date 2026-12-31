@@ -1,3 +1,4 @@
+import { genres, type Genre } from "./reading.ts";
 import { keys, type Effects } from "./needs.ts";
 export type Cell = [number, number];
 export type Rect = { x: number; z: number; w: number; d: number };
@@ -17,6 +18,8 @@ export const animations = [
 export type Animation = (typeof animations)[number];
 export type Action = {
   animation?: Animation;
+  genre?: Genre;
+  manual?: boolean;
   action: string;
   duration: number;
 } & Effects;
@@ -69,6 +72,8 @@ export function layout(definitions: Definition[]) {
       if (!label(a.action) || !Number.isFinite(a.duration) || a.duration <= 0)
         fail("action/duration");
       for (const [key, value] of Object.entries(a)) {
+        if (key === "manual" && typeof value === "boolean") continue;
+        if (key === "genre" && a.animation === "read" && typeof value === "string" && Object.hasOwn(genres, value)) continue;
         if (key === "animation") {
           if (!animations.includes(value as Animation)) fail("animation");
           continue;

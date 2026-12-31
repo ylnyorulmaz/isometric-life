@@ -1,0 +1,31 @@
+{
+  "id": "tv",
+  "name": "Televizyon",
+  "price": 240,
+  "size": [3, 1],
+  "model": "tv",
+  "interactions": [
+    {
+      "action": "Film izle",
+      "animation": "look",
+      "duration": 14,
+      "manual": true,
+      "fun": 30
+    },
+    {
+      "action": "Çizgi film izle",
+      "animation": "look",
+      "duration": 7,
+      "manual": true,
+      "fun": 17
+    },
+    {
+      "action": "Reality şov izle",
+      "animation": "look",
+      "duration": 11,
+      "manual": true,
+      "fun": 22,
+      "social": 4
+    }
+  ]
+}

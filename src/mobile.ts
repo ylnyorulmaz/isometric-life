@@ -168,18 +168,19 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
       volume.setAttribute("aria-label", "Ses seviyesi");
       volume.value = String(player.volume * 100);
       volume.oninput = () => player.setVolume(Number(volume.value) / 100);
+      async function tune(style: (typeof styles)[number]) {
+        try {
+          await player.play(style);
+          refresh();
+        } catch (error) {
+          log("warn", "Müzik başlatılamadı", error);
+          stop();
+          refresh();
+          info.textContent = "Ses başlatılamadı. Tekrar dene.";
+        }
+      }
       const channels = styles.map((style) =>
-        button(style, async () => {
-          try {
-            await player.play(style);
-            refresh();
-          } catch (error) {
-            log("warn", "Müzik başlatılamadı", error);
-            stop();
-            refresh();
-            info.textContent = "Ses başlatılamadı. Tekrar dene.";
-          }
-        }),
+        button(style, () => void tune(style)),
       );
       onFailure = () => {
         refresh();
@@ -196,6 +197,20 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
       panel.append(
         info,
         ...channels,
+        button(
+          "Sonraki tarz",
+          () =>
+            void tune(
+              styles[
+                (styles.findIndex((s) => s === player.style) + 1) %
+                  styles.length
+              ],
+            ),
+        ),
+        button("Rastgele tarz", () => {
+          const other = styles.filter((s) => s !== player.style);
+          void tune(other[Math.floor(Math.random() * other.length)]);
+        }),
         el("p", "Ses seviyesi"),
         volume,
         button("Durdur", () => {
@@ -212,7 +227,9 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
   }
   return {
     open,
-    get music() { return player.style; },
+    get music() {
+      return player.style;
+    },
     sync: () => {
       if (!hasStereo()) stop();
     },

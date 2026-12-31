@@ -33,13 +33,13 @@ export function socialBubble(kind: Social) {
       ctx.bezierCurveTo(-12, 21, 49, 2, 64, 27);
       ctx.bezierCurveTo(79, 2, 140, 21, 64, 72);
       ctx.fill();
-    } else if (kind === "talk") {
+    } else if (kind === "talk" || kind === "share") {
       for (const x of [34, 64, 94]) {
         ctx.beginPath();
         ctx.arc(x, 43, 9, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else ctx.fillText(kind === "argue" ? "!?" : "Ha!", 64, 46);
+    } else ctx.fillText(kind === "argue" ? "!?" : kind === "praise" ? "★" : "Ha!", 64, 46);
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     material = new THREE.SpriteMaterial({

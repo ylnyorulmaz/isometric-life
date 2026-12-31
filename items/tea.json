@@ -1,0 +1,27 @@
+{
+  "id": "tea",
+  "name": "Çay köşesi",
+  "price": 85,
+  "size": [2, 1],
+  "model": "tea",
+  "interactions": [
+    {
+      "action": "Çay demle",
+      "animation": "look",
+      "duration": 7,
+      "manual": true,
+      "fun": 8,
+      "energy": 8,
+      "bladder": -6
+    },
+    {
+      "action": "Bitki çayı iç",
+      "animation": "look",
+      "duration": 5,
+      "manual": true,
+      "fun": 5,
+      "energy": 4,
+      "bladder": -4
+    }
+  ]
+}

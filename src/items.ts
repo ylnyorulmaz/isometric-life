@@ -7,6 +7,7 @@ import { layout, type Definition } from "./catalog.ts";
 import type { FurnitureInstance } from "./world.ts";
 import { footprint } from "./world.ts";
 export type { Cell, Rect } from "./catalog.ts";
+declare const HEADLESS: boolean;
 declare const CATALOG: Definition[];
 declare const ASSETS: Record<string, string>;
 
@@ -39,10 +40,15 @@ async function spawn(
   const key = data.model ?? "box";
   let parts: Parts = {};
   let placeholder = key === "box";
-  if (key.endsWith(".glb")) {
+  if (key.endsWith(".glb") && typeof HEADLESS !== "undefined" && HEADLESS) {
+    // The simulation harness has no browser asset loader. Keep the footprint.
+    placeholder = true;
+  } else if (key.endsWith(".glb")) {
     try {
       if (!ASSETS[key]) throw Error("Eksik GLB");
-      const { scene: mesh } = await new GLTFLoader().loadAsync(ASSETS[key]);
+      const { scene: mesh, animations } = await new GLTFLoader().loadAsync(
+        ASSETS[key],
+      );
       const bounds = new THREE.Box3().setFromObject(mesh);
       const size = bounds.getSize(new THREE.Vector3());
       const center = bounds.getCenter(new THREE.Vector3());
@@ -52,6 +58,17 @@ async function spawn(
         throw Error("Geçersiz model boyutu");
       const pivot = group(model);
       pivot.add(mesh);
+      const clip = animations.find((a) => a.name === "use");
+      if (clip && clip.duration > 0) {
+        const mixer = new THREE.AnimationMixer(mesh);
+        const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.play();
+        parts.animate = (fraction) => {
+          action.paused = false;
+          mixer.setTime(clip.duration * fraction);
+        };
+      }
       pivot.scale.setScalar(factor);
       pivot.position
         .set(-center.x, -bounds.min.y, -center.z)

@@ -1,0 +1,11 @@
+{
+  "id": "coffee",
+  "name": "Kahve makinesi",
+  "price": 165,
+  "size": [2, 1],
+  "model": "coffee.glb",
+  "interactions": [
+    { "action": "Espresso hazırla", "duration": 6, "animation": "look", "energy": 12, "bladder": -9, "manual": true },
+    { "action": "Sütlü kahve hazırla", "duration": 10, "animation": "look", "energy": 8, "fun": 7, "bladder": -7, "manual": true }
+  ]
+}

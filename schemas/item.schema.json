@@ -36,6 +36,8 @@
         "required": ["action", "duration"],
         "properties": {
           "action": { "type": "string", "pattern": "\\S" },
+          "manual": { "type": "boolean" },
+          "genre": { "enum": ["scifi", "mystery", "fantasy", "romance", "history"] },
           "duration": { "type": "number", "exclusiveMinimum": 0 },
           "animation": {
             "enum": [

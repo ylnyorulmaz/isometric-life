@@ -13,6 +13,7 @@
       "duration": 9,
       "energy": 65,
       "hunger": -5
-    }
+    },
+    {"action": "Biraz uzan", "animation": "sit", "duration": 9, "manual": true, "energy": 30, "fun": 5}
   ]
 }

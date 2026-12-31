@@ -89,6 +89,11 @@ function floors() {
 // wall and the sofa faces the street.
 const furniture: [string, number, number][] = [
   ["fridge", 2, 0],
+  ["tea", 4, 0],
+  ["coffee", 0, 5],
+  ["shower", 10, 3],
+  ["tv", 7, 9],
+  ["aquarium", 21, 16],
   ["plant", 6, 0],
   ["table", 2, 3],
   ["stool", 5, 3],

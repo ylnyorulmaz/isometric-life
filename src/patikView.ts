@@ -110,6 +110,8 @@ const gestures = {
   dance: "Dans et",
   thank: "Teşekkür et",
   scold: "Azarla",
+  report: "Temizlik raporu al",
+  spin: "Bir tur dön",
   wipe: "Gövdesini sil",
 };
 let audio: AudioContext | undefined;

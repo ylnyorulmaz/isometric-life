@@ -11,6 +11,8 @@
       "duration": 2,
       "happiness": 4,
       "animation": "read"
-    }
+    },
+    {"action": "Bulmaca çöz", "animation": "read", "duration": 8, "manual": true, "fun": 19},
+    {"action": "Günün planını yap", "animation": "look", "duration": 4, "manual": true, "fun": 6}
   ]
 }

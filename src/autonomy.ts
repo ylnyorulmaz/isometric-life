@@ -161,6 +161,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
       };
       item.data.interactions.forEach(
         (action, index) =>
+          !action.manual && !action.genre &&
           (!essential ||
             keys.some((k) => needs[k] < 30 && effect(action, k) > 0)) &&
           !home.taken(item, person, index) &&

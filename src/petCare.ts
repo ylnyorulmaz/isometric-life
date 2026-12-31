@@ -46,6 +46,16 @@ export const careKinds = {
     play: true,
     verb: "ile uzun uzun oynadı",
   },
+  brush: {
+    label: "Tüylerini tara", time: "14 sn", duration: 14,
+    gains: { fun: 5, social: 10, energy: -2 }, bond: 4, play: false,
+    verb: "ile ilgilendi, tüylerini taradı",
+  },
+  train: {
+    label: "Pati vermeyi öğret", time: "20 sn", duration: 20,
+    gains: { fun: 12, social: 8, energy: -3 }, bond: 4, play: true,
+    verb: "ile pati verme alıştırması yaptı",
+  },
   play3: {
     label: "Uzun oyna",
     time: "3 dk",
