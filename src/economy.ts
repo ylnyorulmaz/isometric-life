@@ -35,7 +35,11 @@ export const trades = {
 export type Trade = keyof typeof trades;
 export const jobs = Object.keys(trades) as Trade[];
 export const ranks = ["Çırak", "Uzman", "Usta"];
+const milestones = [0, 4, 10, 20, 34] as const;
+export const maxXP = milestones[4];
+export const offers = [1, 0.5, 0.25, 0.25] as const;
 export type Career = {
+  progression?: 2;
   job?: Trade;
   practice: Record<string, Partial<Record<Trade, number>>>;
   xp: Record<Trade, number>;
@@ -79,10 +83,21 @@ export function readCareer(raw?: Partial<Career>): Career {
     )
       attendance[lot] = { day: a.day, tasks: a.tasks, job: a.job };
   }
+  const xp = counts(raw?.xp, maxXP);
+  // Legacy levels took four days each. Preserve the level and partial progress.
+  if (raw?.progression !== 2) {
+    for (const job of jobs) {
+      const n = Math.min(16, xp[job]);
+      const i = Math.floor(n / 4);
+      const span = (milestones[i + 1] ?? maxXP) - milestones[i];
+      xp[job] = milestones[i] + Math.floor((n % 4) * span / 4);
+    }
+  }
   return {
+    progression: 2,
     job: isJob(raw?.job) ? raw.job : undefined,
     practice,
-    xp: counts(raw?.xp, 16),
+    xp,
     shifts: counts(raw?.shifts, 1000000),
     attendance,
   };
@@ -102,7 +117,7 @@ export function readWallet(
   return {
     market:
       raw?.market && valid(raw.market.day) && valid(raw.market.sold)
-        ? { day: raw.market.day, sold: Math.min(2, raw.market.sold) }
+        ? { day: raw.market.day, sold: Math.min(offers.length, raw.market.sold) }
         : undefined,
     balance: valid(raw?.balance) ? raw.balance : 1200,
     sandbox: raw ? raw.sandbox === true : legacy,
@@ -159,7 +174,7 @@ export function settle(w: Wallet, day: number, residents: number) {
   return charge;
 }
 export const level = (c: Career, k: Trade) =>
-  Math.min(5, 1 + Math.floor(c.xp[k] / 4));
+  milestones.filter(n => c.xp[k] >= n).length;
 export const rank = (c: Career, k: Trade) =>
   c.shifts[k] >= 7 && level(c, k) >= 4
     ? 2
@@ -204,7 +219,7 @@ export function practiceTrade(
   const practice = (c.practice[home] ??= {});
   if (practice[k] !== day) {
     practice[k] = day;
-    c.xp[k] = Math.min(16, c.xp[k] + 1);
+    c.xp[k] = Math.min(maxXP, c.xp[k] + 1);
   }
   if (level(c, k) > before)
     notes.push(name + " · " + trades[k].skill + " seviye " + level(c, k));

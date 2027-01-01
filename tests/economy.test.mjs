@@ -86,10 +86,11 @@ test("one payout per shift, time boundaries and profession lock", () => {
 test("practice and paid shifts unlock two promotions with bounded history", () => {
   const c = readCareer({ job: "garden" }),
     w = wallet();
-  for (let day = 0; day < 16; day++) {
+  for (let day = 0; day < 34; day++) {
     for (let i = 0; i < 2; i++)
       practiceTrade(c, w, 0, day * 1440 + 500, "Ada", task);
     settle(w, day, 1);
+    if (day === 32) assert.equal(level(c, "garden"), 4);
     if (day === 3) assert.equal(rank(c, "garden"), 1);
   }
   assert.equal(rank(c, "garden"), 2);
@@ -153,4 +154,13 @@ test("daily practice survives reload and respects independent home clocks", () =
   assert.equal(c.xp.garden, 2);
   practiceTrade(c, w, 1, 1440, "Ada", task);
   assert.equal(c.xp.garden, 3);
+});
+
+test("legacy XP keeps earned levels and promotions without doubling on reload", () => {
+  for (let n=0;n<=16;n++) {
+    const c=readCareer({xp:{art:n}, shifts:{art:9}});
+    assert.equal(level(c,"art"), 1+Math.floor(n/4));
+    assert.equal(rank(c,"art"), n>=12 ? 2 : n>=4 ? 1 : 0);
+    assert.deepEqual(readCareer(c),c);
+  }
 });

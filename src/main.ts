@@ -217,6 +217,8 @@ type Person = {
     remaining: number;
     elapsed: number;
     ordered?: boolean;
+    blockedSince?: number;
+    retryAt?: number;
     seat?: number;
     overnight?: boolean;
   };
@@ -387,8 +389,9 @@ export async function start(provided?: Store) {
   }
   forward.onclick = () => travel(1);
   let grid = rebuildGrid();
-  const robot = map.active === HOME_PLOT ? patik(saved.world?.robot ?? {}, text => {
-    log(text);
+  const robot = map.active === HOME_PLOT ? patik(saved.world?.robot ?? {}, (text, routine) => {
+    if (routine) recordMoment(book, clock, text, "cleaning");
+    else log(text);
     showCatNote(text);
   }) : undefined;
   const helper = robot && !HEADLESS ? patikView(scene, robot) : undefined;
@@ -906,9 +909,12 @@ export async function start(provided?: Store) {
         if (!items.includes(c.item)) return "skip";
         if (bedOwner(c.item) && bedOwner(c.item) !== p) return "skip";
         if (!owner.free(c.item,c.index)) return "wait";
-        return useItem(p, c.item, c.index, undefined, true)
-          ? "started"
-          : "skip";
+        if (useItem(p, c.item, c.index, undefined, true)) return "started";
+        // A resident in a doorway can temporarily close a reachable route.
+        return people.some(other => other !== p && other.route.length) &&
+          approachCells(c.item, p.record.cell, pathCtx()).some(cell =>
+            pathTo(grid, p.record.cell, cell, pathCtx()).length)
+          ? "wait" : "skip";
       case "need": {
         let claimed = false;
         const ok = tryActions(
@@ -1399,7 +1405,7 @@ export async function start(provided?: Store) {
       .filter(
         (e) =>
           Math.floor(e.minute / MINUTES_PER_DAY) === ended &&
-          !e.text.includes("bugün istediğini yaptı"),
+          !e.routine && !e.text.includes("bugün istediğini yaptı"),
       )
       .slice(-2)
       .map((e) => e.text);
@@ -2550,6 +2556,8 @@ export async function start(provided?: Store) {
       tune(tv.channel);
       actions.append(power, next);
     }
+    const readings: HTMLButtonElement[] = [];
+    const primary: HTMLButtonElement[] = [];
     item.data.interactions.forEach((action, index) => {
       const choice = document.createElement("button");
       choice.disabled = !!assigned && assigned !== person;
@@ -2560,8 +2568,26 @@ export async function start(provided?: Store) {
         if (action.genre === favorite(person.record)) choice.textContent += " ★ +6 eğlence";
       }
       choice.onclick = () => order(index);
-      actions.append(choice);
+      if (item.data.id === "shelf" && action.animation === "read") readings.push(choice);
+      else primary.push(choice);
     });
+    if (readings.length) {
+      const read = document.createElement("button");
+      const back = document.createElement("button");
+      read.textContent = "Kitap oku ›";
+      back.textContent = "‹ Kitaplık";
+      read.onclick = () => {
+        actions.replaceChildren(back, ...readings);
+        actions.scrollTop = 0;
+        readings[0].focus({ preventScroll: true });
+      };
+      back.onclick = () => {
+        actions.replaceChildren(read, ...primary);
+        read.focus({ preventScroll: true });
+      };
+      actions.append(read);
+    }
+    actions.append(...primary);
     refreshUi();
   }
   function findItem(event: PointerEvent) {
@@ -2908,6 +2934,8 @@ export async function start(provided?: Store) {
     while (person.route.length && dt > 1e-9) {
       const route = person.route;
       const [x, z] = route[0];
+      const order = person.pending?.ordered ? person.pending : undefined;
+      if (order?.retryAt && simMs < order.retryAt) break;
       // Kare kapanırsa ya da başka biri durursa yeniden planla.
       if (
         !grid.isWalkableAt(x, z) ||
@@ -2924,10 +2952,18 @@ export async function start(provided?: Store) {
           route[route.length - 1],
           pathCtx(),
         );
+        if (!path.length && order && grid.isWalkableAt(x, z)) {
+          order.blockedSince ??= simMs;
+          if (simMs - order.blockedSince < 5000) {
+            order.retryAt = simMs + 250;
+            break;
+          }
+        }
         if (!path.length) halt(person, "Yol kapandı.");
         else person.route = path.slice(1);
         break;
       }
+      if (order) order.blockedSince = order.retryAt = undefined;
       const pace =
         walkPace(person.record.personality) *
         (person.run ? RUN_PACE : 1) *
@@ -3520,14 +3556,14 @@ export async function start(provided?: Store) {
           rideUntil = b.time + 12;
           nextRide = b.time + 360;
           const line = pet.data.name + ", " + b.name + " üstünde ev turuna çıktı.";
-          log(line);
+          recordMoment(book, clock, line, "ride:" + pet.data.name);
           showCatNote(line);
         }
       }
       if (rider) rider.animal.ride(b.cell,b.x,b.z,b.angle);
       if (b.moving || b.dance > 0) dirty = true;
     }
-    for (const { animal } of pets) {
+    for (const { animal, data } of pets) {
       if (animal === rider?.animal) continue;
       animal.update(
         tick.dt,
@@ -3543,9 +3579,11 @@ export async function start(provided?: Store) {
                 (other.next?.[0] === c[0] && other.next[1] === c[1])),
           ),
       );
+      const playful = animal.isMischief;
       const note = animal.takeNote();
       if (note) {
-        log(note);
+        if (playful) recordMoment(book, clock, data.name + " yine yaramazlık yaptı.", "play:" + data.name);
+        else log(note);
         showCatNote(note);
         saveSoon();
       }

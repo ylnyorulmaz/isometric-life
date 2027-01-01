@@ -67,6 +67,8 @@ test("a preferred hobby can start while content but respects cooldown and night"
   const c = ctx({ fun: 70, social: 75 });
   assert.equal(pick(c, book), undefined);
   c.personality.leisure = "books";
+  assert.equal(pick(c, book), undefined);
+  c.now = 180_000;
   assert.equal(pick(c, book), "book");
   assert.equal(pick({ ...c, night: true }, book), undefined);
   remember(c.history, "meal", c.now);

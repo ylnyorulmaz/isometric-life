@@ -64,7 +64,7 @@ export function zone(start: Cell, ctx: PathContext) {
 
 export function patik(
   saved: Partial<RobotSave> = {},
-  note: (text: string) => void = () => {},
+  note: (text: string, routine?: boolean) => void = () => {},
 ) {
   const bot = {
     name: label(saved.name) || "Patik",
@@ -373,7 +373,7 @@ export function patik(
       if (!goal) {
         bot.mode = "auto";
         zoneKeys = undefined;
-        note(bot.name + " süpürmeyi bitirdi.");
+        note(bot.name + " süpürmeyi bitirdi.", true);
         return;
       }
       route = pathTo(grid, bot.cell, goal, ctx).slice(1);
@@ -406,7 +406,7 @@ export function patik(
         bot.dance = 2;
         note(
           bot.name +
-            " son kırıntıyı da yakaladı. Zafer turu atarken kendi fırçasını kovaladı.",
+            " son kırıntıyı da yakaladı. Zafer turu atarken kendi fırçasını kovaladı.", true,
         );
       }
     }

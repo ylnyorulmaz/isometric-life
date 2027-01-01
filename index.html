@@ -1025,6 +1025,21 @@
       #story button[hidden],#story-link[hidden]{display:none}
       #story form{display:flex;justify-content:flex-end}
       #story #wish-notice:empty{display:none}
+      #welcome {margin:5px 0;color:#214d41;font-weight:600}
+      #guide[data-mode="daily"] #welcome {display:none}
+      #explore {display:flex;gap:5px;margin-top:7px}
+      #explore button,#catalog-toggle {position:static;min-height:44px;background:#e7efe5;color:#214d41;border-radius:11px;font:600 13px system-ui;box-shadow:none;padding:5px 8px}
+      #explore button {flex:1;justify-content:center}
+      #guide {max-height:var(--guide-room,55dvh);overflow-y:auto;overscroll-behavior:contain}
+      #build-header {display:flex;align-items:center;justify-content:space-between;gap:6px}
+      #build-header #catalog-toggle {min-height:44px}
+      #build.compact #build-tools,#build.compact #build-context {display:none}
+      #build.compact {width:min(610px,calc(100vw - 24px))}
+      @media(min-width:741px) and (min-height:520px) {
+        #build #build-catalog {max-height:92px;overflow-y:auto;overscroll-behavior:contain}
+        #build #build-catalog button {min-height:44px}
+        #build:has(#catalog-toggle:not([hidden])) {gap:4px;padding-block:6px}
+      }
       #guide summary{font:700 13px system-ui;cursor:pointer;color:#214d41;list-style:none;display:flex;align-items:center;gap:6px;min-height:24px}
       #guide summary::-webkit-details-marker{display:none}
       #guide summary::before{content:"▾";font-size:11px;color:#8a9a90}
@@ -1314,7 +1329,12 @@
     </details>
     <details id="guide" hidden open>
       <summary id="guide-title">İlk adımlar</summary>
+      <p id="welcome">Sudeleri yönet, evini tasarla ve kendi hikâyeni yarat.</p>
       <div id="guide-body"></div>
+      <div id="explore">
+        <button type="button" id="guide-job">Meslek seç</button>
+        <button type="button" id="guide-map">Mahalleyi gez</button>
+      </div>
       <button id="story-link" hidden></button>
     </details>
     <button id="decorate-toggle" hidden aria-pressed="false" title="İnşaat modu (D)">
@@ -1323,7 +1343,10 @@
     </button>
     <div id="build" hidden>
       <div id="build-tools" role="group" aria-label="İnşaat araçları"></div>
-      <span id="build-status"></span>
+      <div id="build-header">
+        <span id="build-status"></span>
+        <button id="catalog-toggle" type="button" aria-controls="build-catalog" hidden>Kataloğu daralt</button>
+      </div>
       <div id="build-context">
         <div id="build-catalog" data-pane="catalog" hidden></div>
         <div id="build-floors" data-pane="floors" hidden></div>

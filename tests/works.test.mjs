@@ -119,6 +119,12 @@ test("market demand is shared across sellers, persists and resets the next day",
   assert.ok(sellWork(b, second, w, 1));
   assert.equal(w.balance, 1200 + price(first) + Math.floor(price(second) / 2));
   w = readWallet(w, []);
+  for (let i = 0; i < 2; i++) {
+    const extra = createWork(a, "paint", 1);
+    assert.ok(sellWork(a, extra, w, 1));
+    assert.equal(w.ledger.at(-1).amount, Math.floor(price(extra) / 4));
+    w = readWallet(w, []);
+  }
   assert.ok(!sellWork(a, third, w, 1));
   assert.ok(a.works.includes(third));
   assert.ok(sellWork(a, third, w, 2));
@@ -133,4 +139,20 @@ test("missing a giver after a sale changes social choices", async () => {
   assert.ok(socialWeight(b, a) > 1);
   sellWork(b, w, readWallet(undefined, []), 0);
   assert.ok(socialWeight(b, a) < 1);
+});
+
+test("48 days of paired creative shifts fit the market without unsold stock", () => {
+  const painter = author(), editor = { ...author(), name: "Ece", personKey: "person-b" };
+  let wallet = readWallet(undefined, []);
+  for (let day = 0; day < 48; day++) {
+    for (const person of [painter, editor]) {
+      for (let i = 0; i < 2; i++) {
+        const work = createWork(person, person === painter ? "paint" : "write", day);
+        assert.ok(sellWork(person, work, wallet, day));
+      }
+      wallet = readWallet(wallet, []);
+      assert.equal(person.works.length, 0);
+    }
+    assert.equal(wallet.market.sold, 4);
+  }
 });

@@ -89,6 +89,10 @@ const physical = ["energy", "hunger", "bladder", "hygiene"] as const;
 function evaluate<T>(ctx: Decision, option: Option<T>) {
   const { needs, personality, night, history, now } = ctx;
   const a = socialEffects(option.action, personality);
+  // Leave a window for player-directed leisure without delaying food or rest.
+  if (needs.fun >= 42 && effect(a, "fun") > 0 &&
+      !keys.some(k => k !== "fun" && effect(a, k) > 0 && needs[k] < ACT_BELOW) &&
+      now - (history[0]?.at ?? 0) < 180_000) return;
   const critical = physical.some((k) => needs[k] < 24 && effect(a, k) > 0);
   const repeats = history.filter(
     (h) => h.key === option.key && now - h.at < 60_000,
@@ -103,7 +107,7 @@ function evaluate<T>(ctx: Decision, option: Option<T>) {
       score < 55 ||
       needs[lowest] < ACT_BELOW ||
       preference(a, personality) <= 1 ||
-      now - (history[0]?.at ?? 0) < 90_000 ||
+      now - (history[0]?.at ?? 0) < 180_000 ||
       !keys.some((k) => effect(a, k) > 0 && needs[k] < 95)
     )
       return;

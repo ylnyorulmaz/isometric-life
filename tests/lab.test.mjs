@@ -79,3 +79,11 @@ test("one resident, no companion injection, no unearned income", async () => {
   assert.equal(a.economy.end, 1170);
   assert.equal(a.stalls, 0);
 });
+
+test("a resident crossing the kitchen exit does not cancel the second day's art orders", async () => {
+  const r = await run({days: 2, people: 2, mode: "art", seed: 17});
+  assert.equal(r.queue.rejected, 0);
+  assert.equal(r.economy.shifts, 2);
+  assert.equal(r.economy.sales, 4);
+  assert.equal(r.stalls, 0);
+});

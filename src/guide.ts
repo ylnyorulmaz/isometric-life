@@ -45,11 +45,16 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
   const topBar = document.querySelector<HTMLElement>("aside");
   // Rehber, üstteki panellerin hemen altına yerleşir; mobilde ihtiyaç
   // kutusunun altına iner. Böylece hiçbir kontrolü örtmez.
+  for (const [link, target] of [["guide-job", "cash"], ["guide-map", "show-map"]]) {
+    document.getElementById(link)!.onclick = () => document.getElementById(target)!.click();
+  }
   function place() {
     const anchor = innerWidth <= 740 ? needsPanel : topBar;
     if (!anchor) return;
     const bottom = Math.round(anchor.getBoundingClientRect().bottom);
-    panel.style.top = Math.max(8, bottom + 10) + "px";
+    const top = Math.max(8, bottom + 10);
+    panel.style.top = top + "px";
+    panel.style.setProperty("--guide-room", Math.max(48, innerHeight - top - (innerWidth <= 740 ? 118 : 80)) + "px");
   }
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(place);
@@ -96,7 +101,7 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
         rows.push(
           row(
             o.switched ? "✓" : "○",
-            "Odak listesinden diğer karaktere geç",
+            "İhtiyaç panelinde veya Odak’ta diğer Sude’yi seç",
             o.switched,
             step === "switch",
           ),
