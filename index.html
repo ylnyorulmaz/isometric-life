@@ -901,6 +901,7 @@
       #journal textarea,#journal ol{height:clamp(150px,40dvh,360px);overflow:auto;overflow-wrap:anywhere}
       #journal ol{list-style:none;padding:0;margin:0;font-size:14px;line-height:1.45}
       #journal li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ded5bf}
+      #journal .journal-archive{display:flex;flex-direction:column;gap:5px;color:#53675e}
       #journal time{flex:none;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;color:#8a492c}
       #journal footer{justify-content:space-between;font-size:13px}
       #build #wall-erase[aria-pressed=true]{background:#993d28;color:white}
@@ -1282,7 +1283,7 @@
           <option value="manual">Ben yöneteceğim</option>
         </select>
       </label>
-      <p>Seçim sonraki kararlarda geçerli. İhtiyaç modunda 30’un altındaki ihtiyaçlar için eşya kullanır.</p>
+      <p>Seçim sonraki kararlarda geçerli. İhtiyaç modunda 30’un altındaki ihtiyaçlar için eşya kullanır; sohbet ve ortak aktiviteleri sen başlatırsın. Sosyallik düşerse bir etkileşim seç.</p>
       <small>Son kendi kararı</small><p id="decision"></p>
       <small>Eşyaların hatırlattıkları</small><ul></ul>
       <form method="dialog"><button>Kapat</button></form>

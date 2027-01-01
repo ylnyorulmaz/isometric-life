@@ -21,9 +21,17 @@ export const portions = (k?: Activity) =>
 export const shared = (k?: Activity) =>
   k === "dance" || k === "chess" || k === "dine" || k === "breakfast" ||
   k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance";
+export const PANTRY_LIMIT = 12;
+export function mealBlockReason(kind: Activity, stock: number, cooking: number, reserved: number) {
+  if (recipes[kind] && stock + cooking + 2 > PANTRY_LIMIT)
+    return "Dolap dolu · Önce sofrada yemek ye.";
+  if (stock - reserved < portions(kind))
+    return "Yemek yetmiyor · Ocakta veya mangalda iki porsiyon hazırla.";
+  return undefined;
+}
 export function pantry(raw: unknown): string[] {
   return Array.isArray(raw)
-    ? raw.filter((s) => Object.values(recipes).includes(s)).slice(0, 12)
+    ? raw.filter((s) => Object.values(recipes).includes(s)).slice(0, PANTRY_LIMIT)
     : [];
 }
 export function finishGame(

@@ -87,3 +87,21 @@ test("daily background events roll up across saves without hiding memories", () 
   assert.equal(book.events[0].text, "Tarçın kanepesini özledi.");
   assert.equal(book.events[1].minute, 1440);
 });
+
+test("evicted daily history becomes a compact archive and survives reload", () => {
+  const book = readJournal();
+  recordMoment(book, 1, "Patik", "cleaning");
+  recordMoment(book, 2, "Patik", "cleaning");
+  recordMoment(book, 3, "Piyano");
+  writePage(book, 0, "Hatıram");
+  for (let i=0;i<MAX_EVENTS;i++) recordMoment(book, 1440+i, "Yeni " + i);
+  assert.equal(book.events.length, MAX_EVENTS);
+  assert.deepEqual(book.archive[0], {count:3, highlights:["Piyano"]});
+  const restored = readJournal(JSON.parse(JSON.stringify(book)));
+  assert.deepEqual(restored.archive, book.archive);
+  assert.equal(restored.pages[0], "Hatıram");
+  const legacy = readJournal({events:Array.from({length:MAX_EVENTS+8},(_,i)=>({minute:i,text:"Eski "+i}))});
+  assert.equal(legacy.archive[0].count, 8);
+  assert.equal(legacy.archive[0].highlights.length, 4);
+  assert.equal(legacy.events.length, MAX_EVENTS);
+});

@@ -156,3 +156,14 @@ test("the instrument leaves its stand for a performance and returns on interrupt
   parts.play(0);
   assert.equal(instrument.parent, model);
 });
+
+test("pantry capacity, pending cooks and reserved portions share one blocking rule", async () => {
+  const {mealBlockReason,PANTRY_LIMIT}=await import("../src/activities.ts");
+  assert.equal(PANTRY_LIMIT,12);
+  assert.match(mealBlockReason("eggs",11,0,0),/Dolap dolu/);
+  assert.match(mealBlockReason("grill",9,2,0),/Dolap dolu/);
+  assert.equal(mealBlockReason("eggs",10,0,0),undefined);
+  assert.match(mealBlockReason("dine",2,0,1),/Yemek yetmiyor/);
+  assert.equal(mealBlockReason("dine",2,0,0),undefined);
+  assert.equal(mealBlockReason("breakfast",0,0,0),undefined);
+});
