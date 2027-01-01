@@ -101,6 +101,7 @@ export function journalView(
   };
   document.querySelector<HTMLButtonElement>("#open-journal")!.onclick = open;
   window.addEventListener("keydown", (e) => {
+    if (typeof e.key !== "string") return;
     if (
       e.key.toLowerCase() !== "j" ||
       e.repeat ||

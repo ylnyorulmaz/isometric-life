@@ -1209,6 +1209,7 @@ export async function start(provided?: Store) {
   }
   document.querySelector<HTMLElement>("#show-mobile")!.onclick=()=>openPhone();
   document.addEventListener("keydown",event=>{
+    if(typeof event.key !== "string") return;
     if(event.key.toLowerCase()==="p"&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey)openPhone();
   });
   function syncCollection() {

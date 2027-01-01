@@ -63,6 +63,7 @@ export function timeControls({
       button.blur();
     };
   window.addEventListener("keydown", (e) => {
+    if (typeof e.key !== "string") return;
     const { building } = state();
     const target = e.target as HTMLElement | null;
     const typing =

@@ -235,6 +235,16 @@ def check(p):
     page.tap('#wall-erase')
     expect(page.locator('#wall-erase')).to_have_attribute('aria-pressed','true')
     page.tap('#build-done')
+    # Gremlins.js dispatches legacy generic events with keyCode but no key.
+    # They must not throw or open an unrelated panel; native input still works.
+    page.evaluate("""() => {
+      for (const target of [document.body, document, window]){
+        const event = new Event('keydown', {bubbles:true,cancelable:true});
+        Object.defineProperty(event,'keyCode',{value:74});
+        target.dispatchEvent(event);
+      }
+    }""")
+    expect(page.locator('#journal')).not_to_be_visible()
     page.keyboard.press('j')
     expect(page.locator('#journal')).to_be_visible()
     page.tap('#journal-close')
