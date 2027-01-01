@@ -8,8 +8,25 @@ export type Memory = {
   minute: number;
   place: string;
   initiated: boolean;
+  activity?: string;
 };
+export const roles = {
+  friend: "Arkadaş",
+  roommate: "Ev arkadaşı",
+  cousin: "Kuzen",
+  sibling: "Kardeş",
+  partner: "Partner",
+  spouse: "Eş",
+  lover: "Sevgili",
+  mother: "Anne",
+  father: "Baba",
+  parent: "Ebeveyn",
+  child: "Çocuk",
+};
+export type Role = keyof typeof roles;
 export type Tie = {
+  role?: Role;
+  wins?: number;
   closeness: number;
   trust: number;
   tension: number;
@@ -51,6 +68,9 @@ export function readTies(raw: unknown): Ties {
   for (const [id, r] of Object.entries(raw)) {
     if (!validKey(id) || !r || typeof r !== "object") continue;
     const t = neutral();
+    if (typeof r.role === "string" && Object.hasOwn(roles, r.role))
+      t.role = r.role;
+    if (Number.isSafeInteger(r.wins) && r.wins > 0) t.wins = r.wins;
     for (const key of ["closeness", "trust", "tension"] as const)
       if (Number.isFinite(r[key])) t[key] = clamp(r[key]);
     if (Array.isArray(r.memories))
@@ -69,11 +89,36 @@ export function readTies(raw: unknown): Ties {
             minute: m.minute,
             place: m.place.slice(0, 60),
             initiated: m.initiated,
+            ...(typeof m.activity === "string" && {
+              activity: m.activity.slice(0, 60),
+            }),
           });
       }
     result[id] = t;
   }
   return result;
+}
+export function tieFor(a: CharacterRecord, b: CharacterRecord) {
+  return ((a.ties ??= {})[identify(b)] ??= neutral());
+}
+export function setRole(a: CharacterRecord, b: CharacterRecord, role?: Role) {
+  if (a === b || (role && !Object.hasOwn(roles, role))) return;
+  const left = tieFor(a, b),
+    right = tieFor(b, a);
+  if (!role) {
+    delete left.role;
+    delete right.role;
+    return;
+  }
+  left.role = role;
+  right.role =
+    role === "child"
+      ? right.role === "mother" || right.role === "father"
+        ? right.role
+        : "parent"
+      : ["mother", "father", "parent"].includes(role)
+        ? "child"
+        : role;
 }
 export function feelings(a: CharacterRecord, b: CharacterRecord) {
   return (b.personKey && a.ties?.[b.personKey]) || neutral();
@@ -103,6 +148,7 @@ export function rememberEncounter(
   kind: Social,
   clock: number,
   place: string,
+  activity?: string,
 ) {
   if (a === b) return;
   const old = [stage(feelings(a, b)), stage(feelings(b, a))];
@@ -125,7 +171,13 @@ export function rememberEncounter(
     t.closeness = clamp(t.closeness + near + (likes ? 3 : 0));
     t.trust = clamp(t.trust + trust);
     t.tension = clamp(t.tension + tension);
-    t.memories.push({ kind, minute: Math.floor(clock), place, initiated });
+    t.memories.push({
+      kind,
+      minute: Math.floor(clock),
+      place,
+      initiated,
+      ...(activity && { activity }),
+    });
     if (t.memories.length > limit) t.memories.shift();
   }
   update(a, b, true);
@@ -138,7 +190,8 @@ export function rememberEncounter(
   } else if (old.includes("Gergin"))
     return names + " arasındaki gerginlik azaldı.";
   else if (left === right && old.some((s) => s !== left)) {
-    if (left === "Arkadaş") return names + " arkadaş oldu.";
+    if (left === "Arkadaş" && !feelings(a, b).role)
+      return names + " arkadaş oldu.";
     if (left === "Çok yakın") return names + " artık çok yakın.";
   }
 }

@@ -74,6 +74,10 @@ import {
   WEARY_PACE,
 } from "./needs";
 import { needsPanel } from "./hud";
+import {activityPose} from "./activityPose";
+import {pantry, portions, recipes, spots, routesFor, shared, finishGame} from "./activities";
+import {unlockStrings,strum} from "./strings";
+import {feelings as bond} from "./relationships";
 import * as THREE from "three";
 import {
   approachCells,
@@ -190,7 +194,7 @@ const buildHint = "İnşaat: kenara tıkla/sürükle · Ctrl+Z geri al · D mod"
 
 type Command = { label: string } & (
   | { type: "need"; need: Need; animation?: Animation }
-  | { type: "item"; item: Item; index: number }
+  | { type: "item"; item: Item; index: number; guest?: Person }
   | { type: "walk"; goal: Cell; run?: boolean }
   | { type: "social"; other: Person; kind: Social }
   | {
@@ -208,6 +212,7 @@ type Person = {
   tag: ReturnType<typeof nameTag>;
   bar: ReturnType<typeof actionBar>;
   route: Cell[];
+  jointWait?: {blockedSince?:number;retryAt?:number};
   // The current route is a run order.
   run: boolean;
   // elapsed counts game seconds at 1×. Sleep ends on energy, not on remaining.
@@ -234,6 +239,7 @@ type Person = {
 };
 
 type Pair = {
+  activity?: {item:Item;index:number};
   a: Person;
   b: Person;
   event: Encounter;
@@ -309,6 +315,7 @@ export async function start(provided?: Store) {
   const walls = worldScene(scene, worldState);
   const items = await loadItems(scene, CATALOG, worldState.instances);
   debugLog("info", "Sahne yüklendi", undefined, { items: items.length, plot: map.active, day: currentDay });
+  const meals=pantry(saved.world?.meals);
   const wallet = readWallet(saved.world?.wallet, items, !!saved.world);
   const phone = document.querySelector<HTMLDialogElement>("#mobile")!;
   const device = mobile(phone,()=>items.some(i=>i.data.id==="stereo"));
@@ -633,7 +640,7 @@ export async function start(provided?: Store) {
   const socialize = document.querySelector<HTMLButtonElement>("#socialize")!;
   const socialStatus = document.querySelector<HTMLElement>("#social-status")!;
   const socialPanel = document.querySelector<HTMLDialogElement>("#social")!;
-  const openSocial = socialDialog<Person>(select, (p, other, kind) =>
+  const openSocial = socialDialog<Person>(()=>saveSoon(), select, (p, other, kind) =>
     enqueue(p, {
       type: "social",
       other,
@@ -684,6 +691,7 @@ export async function start(provided?: Store) {
     return serializeWorld(worldState, {
       version: SAVE_VERSION,
       robot: robot?.snapshot(),
+      meals: [...meals],
       wallet: structuredClone(wallet),
       journal: book,
       companionSeeded: true,
@@ -909,6 +917,17 @@ export async function start(provided?: Store) {
         if (!items.includes(c.item)) return "skip";
         if (bedOwner(c.item) && bedOwner(c.item) !== p) return "skip";
         if (!owner.free(c.item,c.index)) return "wait";
+        const kind=c.item.data.interactions[c.index]?.activity;
+        if(kind && !canServe(kind))return "done";
+        if(shared(kind)){
+          const b=c.guest;
+          if(!b || b===p || !people.includes(b))return "skip";
+          if(busy(b)||b.queue.ticket<p.queue.ticket)return "wait";
+          if(startActivity(p,b,c.item,c.index))return "started";
+          if(people.some(other=>other.route.length))return "wait";
+          showCatNote("İki kişi için yer yok · Eşyanın çevresini aç.");
+          return "done";
+        }
         if (useItem(p, c.item, c.index, undefined, true)) return "started";
         // A resident in a doorway can temporarily close a reachable route.
         return people.some(other => other !== p && other.route.length) &&
@@ -1618,12 +1637,71 @@ export async function start(provided?: Store) {
     }
     return false;
   }
+  // Reserve portions only for active meals. Cancelling a walk never spends food.
+  function canServe(kind:import("./catalog").Activity){
+    let free=meals.length, cooking=0;
+    for(const p of people){
+      const slot=p.pending??(p.pair?.a===p?p.pair.activity:undefined);
+      const k=slot?.item.data.interactions[slot.index]?.activity;
+      free-=portions(k);
+      if(k&&recipes[k])cooking+=2;
+    }
+    if(recipes[kind]&&meals.length+cooking+2>12){
+      showCatNote("Dolap dolu · Önce sofrada yemek ye.");return false;
+    }
+    if(free<portions(kind)){
+      showCatNote("Yemek yetmiyor · Ocakta veya mangalda iki porsiyon hazırla.");return false;
+    }
+    return true;
+  }
+  function startActivity(a:Person,b:Person,item:Item,index:number){
+    if(a===b||busy(a)||busy(b)||owner.has(item))return false;
+    const ga=reservedFor(a),gb=reservedFor(b);
+    // Either participant can leave a doorway while the other follows.
+    let paths=routesFor(item,a.record.cell,b.record.cell,ga,gb,pathCtx());
+    if(!paths){
+      ga.setWalkableAt(...b.record.cell,true);gb.setWalkableAt(...a.record.cell,true);
+      paths=routesFor(item,a.record.cell,b.record.cell,ga,gb,pathCtx());
+    }
+    if(!paths)return false;
+    const action=item.data.interactions[index];
+    owner.set(item,a);owner.set(item,b);
+    a.jointWait={}; b.jointWait={};
+    a.route=paths[0].slice(1);b.route=paths[1].slice(1);
+    const bubble=socialBubble("talk");
+    scene.add(bubble);
+    a.pair=b.pair={a,b,bubble,event:{kind:"talk",remaining:action.duration},ordered:true,activity:{item,index}};
+    dirty=true;
+    return true;
+  }
+  function finishActivity(pair:Pair){
+    const {item,index}=pair.activity!;
+    const action=item.data.interactions[index],kind=action.activity!;
+    const a=pair.a.record,b=pair.b.record;
+    apply(a.needs,action); apply(b.needs,action);
+    const names=a.name+" ve "+b.name;
+    const meal=meals.splice(0,portions(kind));
+    const message=kind==="chess"?finishGame(a,b,Math.random()):
+      kind==="dance"?a.name+" gitar çaldı, "+b.name+" dans etti.":
+      kind==="breakfast"?names+" birlikte kahvaltı etti.":
+      names+" sofrayı paylaştı · "+[...new Set(meal)].join(", ")+".";
+    const milestone=rememberEncounter(a,b,"talk",clock,plot.name,action.action);
+    reactTogether(a,b,"talk");
+    log(message); if(milestone)log(milestone);
+    daily=markRaised({...daily,social:daily.social+1},keys.filter(k=>effect(action,k)>0));
+    refreshGuide();showCatNote(message);
+    if(selected===pair.a||selected===pair.b){
+      update(selected.record.needs,selected.record.emotion);
+      status.textContent="✓ "+action.action;
+    }
+    saveSoon();
+  }
   function showSocial(pair: Pair) {
     const { a, b, event } = pair;
     const text =
       a.route.length || b.route.length
         ? "Buluşuyorlar…"
-        : socials[event.kind].verb + " · " + Math.ceil(event.remaining) + " sn";
+        : (pair.activity ? pair.activity.item.data.interactions[pair.activity.index].action : socials[event.kind].verb) + " · " + Math.ceil(event.remaining) + " sn";
     if (socialStatus.textContent !== text) socialStatus.textContent = text;
   }
   function startSocial(
@@ -1663,16 +1741,22 @@ export async function start(provided?: Store) {
   }
   function endSocial(pair: Pair, completed = false) {
     scene.remove(pair.bubble);
+    if(pair.activity){
+      owner.delete(pair.activity.item);
+      pair.activity.item.parts.play?.(0);
+    }
     for (const p of [pair.a, pair.b]) {
       p.tag.sprite.position.y = 2.66;
       if (completed) remember(p.recent, "social:" + pair.event.kind, simMs);
+      p.jointWait=undefined;
       p.pair = undefined;
       p.route = p.route.slice(0, 1);
       if (completed) p.hold = simMs + 6000;
       else p.grace = grace(15);
       resetPose(p.rig);
     }
-    if (completed) {
+    if (completed && pair.activity) finishActivity(pair);
+    else if (completed) {
       const milestone = rememberEncounter(
         pair.a.record,
         pair.b.record,
@@ -1719,6 +1803,23 @@ export async function start(provided?: Store) {
   function tickSocial(pair: Pair, dt: number) {
     const { a, b, event } = pair;
     if (a.route.length || b.route.length) return;
+    if(pair.activity){
+      const {item,index}=pair.activity;
+      const action=item.data.interactions[index],kind=action.activity!;
+      event.remaining-=dt;
+      if(event.remaining<=0)return endSocial(pair,true);
+      const t=action.duration-event.remaining;
+      activityPose(a.rig,item,kind,t,action.duration);
+      activityPose(b.rig,item,kind,t,action.duration,a.rig);
+      if(kind==="dance"){
+        const left=a.rig.actor,right=b.rig.actor;
+        left.rotation.y=Math.atan2(right.position.x-left.position.x,right.position.z-left.position.z);
+        strum(t,dt);
+      }
+      if(selected?.pair===pair)showSocial(pair);
+      dirty=true;
+      return;
+    }
     if (
       !canCross(
         a.record.cell,
@@ -2044,7 +2145,7 @@ export async function start(provided?: Store) {
       case "need":
         return { type: "need", label: c.label, need: c.need, animation: c.animation };
       case "item":
-        return { type: "item", label: c.label, uid: c.item.uid, index: c.index };
+        return { type: "item", label: c.label, uid: c.item.uid, index: c.index, ...(c.guest && {guest:stampOf(c.guest)}) };
       case "walk":
         return {
           type: "walk",
@@ -2066,7 +2167,7 @@ export async function start(provided?: Store) {
       case "item": {
         const item = items.find((i) => i.uid === o.uid);
         if (!item || !item.data.interactions[o.index]) return;
-        return { type: "item", label: o.label, item, index: o.index };
+        return { type: "item", label: o.label, item, index: o.index, guest:o.guest===undefined?undefined:byStamp(o.guest) };
       }
       case "walk":
         return o;
@@ -2084,6 +2185,11 @@ export async function start(provided?: Store) {
     if (p.pending) {
       const { item, index, remaining, elapsed } = p.pending;
       return { type: "item", uid: item.uid, index, remaining, elapsed, overnight:p.pending.overnight };
+    }
+    if(p.pair?.activity && p.pair.a===p){
+      const {item,index}=p.pair.activity;
+      return {type:"item",uid:item.uid,index,guest:stampOf(p.pair.b),remaining:p.pair.event.remaining,
+        elapsed:item.data.interactions[index].duration-p.pair.event.remaining};
     }
     // The pair is saved once, by the resident who started it.
     if (p.pair?.a === p && byStamp(stampOf(p.pair.b)))
@@ -2126,6 +2232,14 @@ export async function start(provided?: Store) {
       case "item": {
         const item = items.find((i) => i.uid === d.uid);
         if (!item || !item.data.interactions[d.index]) return false;
+        const action=item.data.interactions[d.index];
+        if(action.activity && !canServe(action.activity))return false;
+        if(shared(action.activity)){
+          const b=d.guest===undefined?undefined:byStamp(d.guest);
+          if(!b||!startActivity(p,b,item,d.index)||!p.pair)return false;
+          p.pair.event.remaining=Math.min(action.duration,d.remaining);
+          return true;
+        }
         if (!useItem(p, item, d.index, undefined, ordered) || !p.pending) return false;
         p.pending.remaining = Math.min(
           d.remaining,
@@ -2176,6 +2290,7 @@ export async function start(provided?: Store) {
     if (person.pair) endSocial(person.pair);
     if (person.care) endCare(person, false);
     const item = person.pending?.item;
+    item?.parts.play?.(0);
     item?.parts.animate?.(0);
     person.pending = undefined;
     if (item) owner.delete(item, person);
@@ -2508,16 +2623,17 @@ export async function start(provided?: Store) {
       enqueue(person, { type: "walk", goal, run, label: run ? "Koş" : "Yürü" });
       return;
     }
-    const order = (index: number) =>
+    const order = (index: number,guest?:Person) =>
       enqueue(person, {
         type: "item",
         item,
         index,
-        label: item.data.interactions[index].action,
+        guest,
+        label: item.data.interactions[index].action+(guest?" · "+guest.record.name:""),
       });
     if(item.data.id==="stereo")return openPhone("music");
     if (!item.data.interactions.length) return notice(item.data.name);
-    if (item.data.interactions.length === 1 && item.data.model !== "bed") return order(0);
+    if (item.data.interactions.length === 1 && !item.data.interactions[0].activity && item.data.model !== "bed") return order(0);
     choosing = item;
     menuTarget = item.model;
     actions.replaceChildren();
@@ -2539,6 +2655,9 @@ export async function start(provided?: Store) {
       };
       actions.append(claim);
     }
+    if(item.data.id==="dining")status.textContent=meals.length
+      ? "Sıradaki yemek · "+meals[0]+" · "+meals.length+" porsiyon hazır"
+      : "Ocakta veya mangalda yemek hazırla · Kahvaltı için yemek gerekmez";
     if (item.data.id === "shelf") status.textContent = person.record.name + " · " + bookshelf(person.record);
     const tv = item.parts.television;
     if (tv) {
@@ -2567,7 +2686,33 @@ export async function start(provided?: Store) {
         choice.textContent += " · " + (person.record.reading?.[action.genre] ?? 0) + " kitap";
         if (action.genre === favorite(person.record)) choice.textContent += " ★ +6 eğlence";
       }
-      choice.onclick = () => order(index);
+      const kind=action.activity;
+      if(kind && recipes[kind])choice.textContent+=" · 2 porsiyon";
+      if(portions(kind))choice.textContent+=" · "+meals.length+" porsiyon hazır";
+      if(kind==="study")choice.textContent+=" · "+(person.record.chessPractice??0)+"/10";
+      if(shared(kind))choice.textContent+=" ›";
+      choice.onclick=()=>{
+        if(!shared(kind)){
+          if(kind==="solo")unlockStrings();
+          order(index);return;
+        }
+        const others=people.filter(p=>p!==person);
+        if(!others.length){showCatNote("Bir Sude daha gerekli.");return;}
+        const back=document.createElement("button");
+        back.textContent="‹ "+item.data.name;
+        back.onclick=()=>actions.replaceChildren(...primary);
+        actions.replaceChildren(back,...others.map(other=>{
+          const invite=document.createElement("button");
+          invite.textContent=other.record.name+" · "+action.action;
+          if(kind==="chess"){
+            const a=bond(person.record,other.record).wins??0,b=bond(other.record,person.record).wins??0;
+            if(a+b)invite.textContent=other.record.name+" · Rövanş ("+a+"–"+b+")";
+          }
+          invite.onclick=()=>{if(kind==="dance")unlockStrings();order(index,other)};
+          return invite;
+        }));
+        actions.scrollTop=0;
+      };
       if (item.data.id === "shelf" && action.animation === "read") readings.push(choice);
       else primary.push(choice);
     });
@@ -2662,14 +2807,14 @@ export async function start(provided?: Store) {
     ordered = false,
   ) {
     const mine = person === selected;
-    if (unavailable(item,person,index)) return false;
+    if (unavailable(item,person,index) || shared(item.data.interactions[index]?.activity)) return false;
     if (!item.data.interactions.length) {
       if (mine) notice(item.data.name);
       return false;
     }
     const edges = planned
       ? [planned.at(-1)!]
-      : approachCells(item, person.route[0] || person.record.cell, pathCtx());
+      : spots(item, person.route[0] || person.record.cell, pathCtx());
     if (
       !edges.some(
         (p) =>
@@ -2724,7 +2869,7 @@ export async function start(provided?: Store) {
     if (pair && !pair.a.route.length && !pair.b.route.length) {
       const { kind, remaining } = pair.event;
       return {
-        fill: remaining / socials[kind].duration,
+        fill: remaining / (pair.activity ? pair.activity.item.data.interactions[pair.activity.index].duration : socials[kind].duration),
         text: clockText(remaining),
       };
     }
@@ -2775,7 +2920,10 @@ export async function start(provided?: Store) {
         showProgress(person);
       }
       const minutes = sleep ? sleepMinutesLeft(needs, action) : 0;
-      pose(
+      if(action.activity){
+        activityPose(person.rig,pending.item,action.activity,pending.elapsed,action.duration);
+        if(action.activity==="solo")strum(pending.elapsed,dt);
+      }else pose(
         person.rig,
         pending.item,
         action.animation,
@@ -2799,6 +2947,16 @@ export async function start(provided?: Store) {
       return;
     }
 
+    if(action.activity){
+      const meal=recipes[action.activity];
+      if(meal){
+        meals.push(meal,meal);
+        const message=person.record.name+" iki porsiyon hazırladı · "+meal+".";
+        log(message);showCatNote(message+" Sofrada yiyebilirsin.");
+      }
+      if(action.activity==="eat")log(person.record.name+" sofraya oturdu · "+meals.shift()+".");
+      if(action.activity==="study")person.record.chessPractice=Math.min(10,(person.record.chessPractice??0)+1);
+    }
     if (pending.ordered && pending.item.data.id === "phone") {
       const who = action.action.startsWith("Anneni") ? "annesiyle" : "arkadaşıyla";
       const how = action.duration >= 10 ? "uzun uzun konuştu" : "kısaca konuştu";
@@ -2934,7 +3092,7 @@ export async function start(provided?: Store) {
     while (person.route.length && dt > 1e-9) {
       const route = person.route;
       const [x, z] = route[0];
-      const order = person.pending?.ordered ? person.pending : undefined;
+      const order = person.pending?.ordered ? person.pending : person.jointWait;
       if (order?.retryAt && simMs < order.retryAt) break;
       // Kare kapanırsa ya da başka biri durursa yeniden planla.
       if (
@@ -3826,6 +3984,7 @@ export async function start(provided?: Store) {
     return {
       flush,
       robot,
+      meals,
       book,
       people,
       pets,

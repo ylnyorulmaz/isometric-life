@@ -25,6 +25,7 @@ export type CharacterRecord = {
   id?: number;
   personKey?: string;
   bedUid?: string;
+  chessPractice?: number;
   ties?: Ties;
   emotion?: Emotion;
   habits?: Habit[];
@@ -52,6 +53,7 @@ export type CameraState = {
 export type WorldRecord = {
   // Missing in saves made before versioning. See saves.ts.
   version?: number;
+  meals?: string[];
   wallet?: Wallet;
   robot?: import("./patik.ts").RobotSave;
   journal?: import("./journal.ts").Journal;
@@ -137,6 +139,7 @@ export function sanitizeRecord(value: unknown, index: number): CharacterRecord {
         ? v.bedUid
         : undefined,
     personKey: validKey(v.personKey) ? v.personKey : undefined,
+    ...(typeof v.chessPractice==="number" && Number.isInteger(v.chessPractice) && v.chessPractice > 0 && {chessPractice:Math.min(10,v.chessPractice)}),
     ties: readTies(v.ties),
     emotion: readEmotion(v.emotion),
     career: readCareer(v.career as Career),

@@ -1,0 +1,85 @@
+import type { Activity, Cell } from "./catalog.ts";
+import type { Item } from "./items.ts";
+import type { CharacterRecord } from "./state.ts";
+import { tieFor } from "./relationships.ts";
+import {
+  approachCells,
+  pathTo,
+  type PathContext,
+  type gridFor,
+} from "./navigation.ts";
+
+export const recipes: Partial<Record<Activity, string>> = {
+  eggs: "Menemen",
+  soup: "Mercimek çorbası",
+  cake: "Portakallı kek",
+  skewer: "Sebze şiş",
+  grill: "Izgara köfte",
+};
+export const portions = (k?: Activity) =>
+  k === "dine" ? 2 : k === "eat" ? 1 : 0;
+export const shared = (k?: Activity) =>
+  k === "dance" || k === "chess" || k === "dine" || k === "breakfast";
+export function pantry(raw: unknown): string[] {
+  return Array.isArray(raw)
+    ? raw.filter((s) => Object.values(recipes).includes(s)).slice(0, 12)
+    : [];
+}
+export function finishGame(
+  a: CharacterRecord,
+  b: CharacterRecord,
+  roll: number,
+) {
+  const chance =
+    0.5 +
+    Math.min(0.25, ((a.chessPractice ?? 0) - (b.chessPractice ?? 0)) * 0.025);
+  const winner = roll < Math.max(0.25, chance) ? a : b;
+  const score = tieFor(winner, winner === a ? b : a);
+  score.wins = (score.wins ?? 0) + 1;
+  return (
+    winner.name +
+    " satrancı kazandı. " +
+    a.name +
+    " " +
+    (tieFor(a, b).wins ?? 0) +
+    " – " +
+    (tieFor(b, a).wins ?? 0) +
+    " " +
+    b.name +
+    "."
+  );
+}
+type Grid = ReturnType<typeof gridFor>;
+export function spots(item: Item, from: Cell, ctx: PathContext) {
+  const edges = approachCells(item, from, ctx);
+  if (item.data.model !== "dining" && item.data.model !== "chess") return edges;
+  return edges.filter(([x, z]) =>
+    item.rot ? z === item.z + 1 : x === item.x + 1,
+  );
+}
+// Reserve both destinations together. Test both seat assignments before committing.
+export function routesFor(
+  item: Item,
+  a: Cell,
+  b: Cell,
+  ga: Grid,
+  gb: Grid,
+  ctx: PathContext,
+) {
+  let best: [Cell[], Cell[]] | undefined;
+  for (const left of spots(item, a, ctx)) {
+    const first = pathTo(ga, a, left, ctx);
+    if (!first.length) continue;
+    for (const right of spots(item, b, ctx)) {
+      if (left[0] === right[0] && left[1] === right[1]) continue;
+      const second = pathTo(gb, b, right, ctx);
+      if (!second.length) continue;
+      if (
+        !best ||
+        first.length + second.length < best[0].length + best[1].length
+      )
+        best = [first, second];
+    }
+  }
+  return best;
+}

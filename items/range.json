@@ -1,0 +1,33 @@
+{
+  "id": "range",
+  "name": "Emaye ocak ve fırın",
+  "price": 190,
+  "size": [
+    2,
+    2
+  ],
+  "model": "range",
+  "interactions": [
+    {
+      "action": "Menemen yap",
+      "duration": 8,
+      "manual": true,
+      "activity": "eggs",
+      "fun": 6
+    },
+    {
+      "action": "Mercimek çorbası pişir",
+      "duration": 10,
+      "manual": true,
+      "activity": "soup",
+      "fun": 7
+    },
+    {
+      "action": "Portakallı kek pişir",
+      "duration": 12,
+      "manual": true,
+      "activity": "cake",
+      "fun": 12
+    }
+  ]
+}

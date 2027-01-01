@@ -1,4 +1,12 @@
-import { feelings, stage, refusesHug, memoryLabels } from "./relationships.ts";
+import {
+  roles,
+  setRole,
+  type Role,
+  feelings,
+  stage,
+  refusesHug,
+  memoryLabels,
+} from "./relationships.ts";
 import { formatClock } from "./time.ts";
 import { socialGains, socials, type Social } from "./social.ts";
 import { meters, type Need } from "./needs.ts";
@@ -13,12 +21,18 @@ export function socialSummary(kind: Social, person: CharacterRecord) {
   return socials[kind].duration + " sn · " + parts.join(" · ");
 }
 export function socialDialog<T extends { record: CharacterRecord }>(
+  changed: () => void,
   select: (person: T) => void,
   start: (a: T, b: T, kind: Social) => boolean,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#social")!;
   const title = document.querySelector<HTMLElement>("#social-title")!;
   const partner = document.querySelector<HTMLSelectElement>("#partner")!;
+  const role = document.querySelector<HTMLSelectElement>("#relation")!;
+  role.replaceChildren(
+    new Option("Belirtilmedi", ""),
+    ...Object.entries(roles).map(([key, text]) => new Option(text, key)),
+  );
   const choices = document.querySelector<HTMLElement>("#social-choices")!;
   const switchTo = document.querySelector<HTMLButtonElement>("#switch-person")!;
   const error = document.querySelector<HTMLElement>("#social-error")!;
@@ -58,6 +72,14 @@ export function socialDialog<T extends { record: CharacterRecord }>(
         b = selected().record;
       const panel = dialog.querySelector<HTMLElement>("#connections")!;
       panel.replaceChildren();
+      dialog.querySelector("#relation-label")!.textContent =
+        a.name + " → " + b.name + " · İlişki (anında kaydedilir)";
+      role.value = feelings(a, b).role ?? "";
+      role.onchange = () => {
+        setRole(a, b, (role.value || undefined) as Role | undefined);
+        changed();
+        refresh();
+      };
       for (const [from, to] of [
         [a, b],
         [b, a],
@@ -66,7 +88,17 @@ export function socialDialog<T extends { record: CharacterRecord }>(
         const row = document.createElement("div"),
           title = document.createElement("strong"),
           stats = document.createElement("small");
-        title.textContent = from.name + " → " + to.name + " · " + stage(t);
+        title.textContent =
+          from.name +
+          " → " +
+          to.name +
+          " · " +
+          (t.role ? roles[t.role] + " · " : "") +
+          (t.role && stage(t) === "Arkadaş"
+            ? "Yakın"
+            : t.role && stage(t) === "Yeni tanışıyor"
+              ? "Henüz ortak anı yok"
+              : stage(t));
         stats.textContent =
           "Yakınlık " +
           t.closeness +
@@ -93,7 +125,7 @@ export function socialDialog<T extends { record: CharacterRecord }>(
             " · " +
             m.place +
             " · " +
-            memoryLabels[m.kind] +
+            (m.activity ?? memoryLabels[m.kind]) +
             " (" +
             (m.initiated ? a : b).name +
             ")";

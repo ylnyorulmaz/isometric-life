@@ -1,3 +1,4 @@
+import {range, dining, chess, guitar, grill} from "./activityModels.ts";
 import {tv, shower, aquarium, tea} from "./homeObjects.ts";
 import * as THREE from "three";
 import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
@@ -5,6 +6,7 @@ import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
 // Etkileşim sırasında hareket eden parçalar. Eşya bunları kullanıcıya
 // gösterir, poz sistemi de kullandıktan sonra yerine geri koyar.
 export type Parts = {
+  play?: (fraction: number, kind?: import("./catalog.ts").Activity, rig?: import("three").Object3D) => void;
   animate?: (fraction: number) => void;
   television?: ReturnType<typeof tv>["television"];
   handset?: THREE.Object3D;
@@ -16,6 +18,7 @@ export type Parts = {
 
 const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
+  range, dining, chess, guitar, grill,
   tv, shower, aquarium, tea,
   stereo(g:THREE.Group): Parts {
     for(const x of [-.76,.76])box(g,dark,x,.23,0,.12,.46,.58);

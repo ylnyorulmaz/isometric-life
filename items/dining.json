@@ -1,0 +1,36 @@
+{
+  "id": "dining",
+  "name": "Keten örtülü sofra",
+  "price": 145,
+  "size": [
+    3,
+    3
+  ],
+  "model": "dining",
+  "interactions": [
+    {
+      "action": "Birlikte sofraya otur",
+      "duration": 12,
+      "manual": true,
+      "activity": "dine",
+      "hunger": 46,
+      "social": 23,
+      "fun": 10
+    },
+    {
+      "action": "Tek başına ye",
+      "duration": 7,
+      "manual": true,
+      "activity": "eat",
+      "hunger": 46
+    },
+    {
+      "action": "Birlikte kahvaltı et",
+      "duration": 9,
+      "manual": true,
+      "activity": "breakfast",
+      "hunger": 24,
+      "social": 15
+    }
+  ]
+}

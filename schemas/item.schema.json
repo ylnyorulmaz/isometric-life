@@ -36,6 +36,7 @@
         "required": ["action", "duration"],
         "properties": {
           "action": { "type": "string", "pattern": "\\S" },
+          "activity": { "enum": ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance"] },
           "manual": { "type": "boolean" },
           "genre": { "enum": ["scifi", "mystery", "fantasy", "romance", "history"] },
           "duration": { "type": "number", "exclusiveMinimum": 0 },
