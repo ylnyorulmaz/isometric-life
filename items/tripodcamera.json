@@ -1,0 +1,34 @@
+{
+  "id": "tripodcamera",
+  "name": "Retro fotoğraf makinesi",
+  "price": 175,
+  "size": [
+    2,
+    2
+  ],
+  "model": "tripodcamera",
+  "interactions": [
+    {
+      "action": "Kadrajı ayarla",
+      "duration": 8,
+      "manual": true,
+      "activity": "photo-frame",
+      "fun": 9
+    },
+    {
+      "action": "Manzara fotoğraflayıp anı kaydet",
+      "duration": 12,
+      "manual": true,
+      "activity": "photo-shot",
+      "fun": 22
+    },
+    {
+      "action": "Portre çek ve anı kaydet",
+      "duration": 15,
+      "manual": true,
+      "activity": "photo-portrait",
+      "fun": 24,
+      "social": 18
+    }
+  ]
+}

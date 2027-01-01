@@ -1,0 +1,28 @@
+{
+  "id": "potterywheel",
+  "name": "Seramik çarkı",
+  "price": 185,
+  "size": [
+    2,
+    2
+  ],
+  "model": "potterywheel",
+  "interactions": [
+    {
+      "action": "Kilden kupa biçimlendir",
+      "duration": 14,
+      "manual": true,
+      "activity": "pottery-cup",
+      "fun": 25,
+      "energy": -4
+    },
+    {
+      "action": "Kilden kase biçimlendir",
+      "duration": 16,
+      "manual": true,
+      "activity": "pottery-bowl",
+      "fun": 28,
+      "energy": -5
+    }
+  ]
+}

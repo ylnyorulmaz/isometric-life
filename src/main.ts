@@ -1,3 +1,4 @@
+import {playroomNotes,playroomResult} from "./playroomPose.ts";
 import { darkSky, requiresDark, pianoActivity, vinylActivity, leisureNotes, sharedLeisureNotes } from "./leisure";
 import { hobbyNotes } from "./hobbyPose";
 import { bookshelf, favorite, finishBook, genres } from "./reading.ts";
@@ -1702,6 +1703,7 @@ export async function start(provided?: Store) {
       kind==="dance"?a.name+" gitar çaldı, "+b.name+" dans etti.":
       kind==="breakfast"?names+" birlikte kahvaltı etti.":
       sharedLeisureNotes[kind]?names+" "+sharedLeisureNotes[kind]+".":
+      (kind==="photo-portrait"||kind==="tavla-match"||kind==="pong-match")?playroomResult(kind,a.name,b.name,kind==="photo-portrait"?0:Math.random())!:
       names+" sofrayı paylaştı · "+[...new Set(meal)].join(", ")+".";
     const milestone=rememberEncounter(a,b,"talk",clock,plot.name,action.action);
     reactTogether(a,b,"talk");
@@ -1963,8 +1965,10 @@ export async function start(provided?: Store) {
     );
   }
   const canYarn=(pet:PetEntry)=>pet.data.breed==="cat" && items.some(i=>i.data.id==="yarnbasket");
+  const canDogBall=(pet:PetEntry)=>pet.data.breed!=="cat" && items.some(i=>i.data.id==="dogtoybox");
   function startCare(p: Person, pet: PetEntry, kind: CareKind): Outcome {
     if(kind==="yarn"&&!canYarn(pet))return "skip";
+    if(kind==="dog-ball"&&!canDogBall(pet))return "skip";
     if (rider === pet) endRide();
     if (!pets.some((e) => e === pet) || !pet.animal.cell) return "skip";
     const other = tending.get(pet);
@@ -1974,6 +1978,7 @@ export async function start(provided?: Store) {
     if (!spot || !move(p, spot)) return "skip";
     clearPending(p);
     if(kind==="yarn")p.rig.ensureYarn();
+    if(kind==="dog-ball")p.rig.ensureDogToy();
     p.care = { pet, kind, elapsed: 0, tries: 0 };
     tending.set(pet, p);
     const pos = p.rig.actor.position;
@@ -2056,7 +2061,7 @@ export async function start(provided?: Store) {
     actions.hidden = false;
     status.textContent =
       pet.data.name + " · Bağ: " + bondLabel(pet.data.bond);
-    for (const kind of canYarn(pet) ? [...careOrder, "yarn" as const] : careOrder) {
+    for (const kind of canYarn(pet) ? [...careOrder, "yarn" as const] : canDogBall(pet) ? [...careOrder,"dog-ball" as const] : careOrder) {
       const choice = document.createElement("button");
       choice.textContent = careLabel(kind);
       choice.title = careSummary(kind);
@@ -2715,6 +2720,24 @@ export async function start(provided?: Store) {
       };
       actions.append(play);
     }
+    if(item.data.id==="dogtoybox"){
+      const play=document.createElement("button");
+      play.textContent="Köpekle top oyna ›";
+      play.onclick=()=>{
+        const dogs=pets.filter(canDogBall);
+        if(!dogs.length){showCatNote("Önce eve bir köpek ekle.");return;}
+        const back=document.createElement("button");
+        back.textContent="‹ Köpek oyuncak sepeti";
+        back.onclick=()=>actions.replaceChildren(play,...primary);
+        actions.replaceChildren(back,...dogs.map(pet=>{
+          const choice=document.createElement("button");
+          choice.textContent=pet.data.name+" · "+careLabel("dog-ball");
+          choice.onclick=()=>enqueue(person,{type:"pet",pet,kind:"dog-ball",label:"Top · "+pet.data.name});
+          return choice;
+        }));
+      };
+      actions.append(play);
+    }
     const readings: HTMLButtonElement[] = [];
     const primary: HTMLButtonElement[] = [];
     item.data.interactions.forEach((action, index) => {
@@ -2996,7 +3019,7 @@ export async function start(provided?: Store) {
     }
 
     if(action.activity){
-      const note=hobbyNotes[action.activity]??leisureNotes[action.activity];
+      const note=hobbyNotes[action.activity]??leisureNotes[action.activity]??playroomNotes[action.activity];
       if(note && pending.ordered) log(person.record.name + " " + note + ".");
       const meal=recipes[action.activity];
       if(meal){

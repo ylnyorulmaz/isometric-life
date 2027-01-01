@@ -20,7 +20,7 @@ export const portions = (k?: Activity) =>
   k === "dine" ? 2 : k === "eat" ? 1 : 0;
 export const shared = (k?: Activity) =>
   k === "dance" || k === "chess" || k === "dine" || k === "breakfast" ||
-  k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance";
+  k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance" || k === "photo-portrait" || k === "tavla-match" || k === "pong-match";
 export const PANTRY_LIMIT = 12;
 export function mealBlockReason(kind: Activity, stock: number, cooking: number, reserved: number) {
   if (recipes[kind] && stock + cooking + 2 > PANTRY_LIMIT)
@@ -59,9 +59,18 @@ export function finishGame(
   );
 }
 type Grid = ReturnType<typeof gridFor>;
-export function spots(item: Item, from: Cell, ctx: PathContext) {
+export function spots(item: Item, from: Cell, ctx: PathContext, guest=false) {
   const edges = approachCells(item, from, ctx);
-  if (item.data.model !== "dining" && item.data.model !== "chess") return edges;
+  const model=item.data.model;
+  if(model==="tripodcamera"){
+    // Photographer behind the camera (+Z), subject in front of its lens (-Z).
+    return edges.filter(([x,z]) => item.rot ? x===(guest?item.x-1:item.x+item.w) : z===(guest?item.z-1:item.z+item.d));
+  }
+  if(model==="tavla"||model==="pingpong")
+    return edges.filter(([x,z])=>item.rot ?
+      (x===item.x-1||x===item.x+item.w)&&z===item.z+1 :
+      (z===item.z-1||z===item.z+item.d)&&x===item.x+1);
+  if (model !== "dining" && model !== "chess") return edges;
   return edges.filter(([x, z]) =>
     item.rot ? z === item.z + 1 : x === item.x + 1,
   );
@@ -79,8 +88,10 @@ export function routesFor(
   for (const left of spots(item, a, ctx)) {
     const first = pathTo(ga, a, left, ctx);
     if (!first.length) continue;
-    for (const right of spots(item, b, ctx)) {
+    for (const right of spots(item, b, ctx, true)) {
       if (left[0] === right[0] && left[1] === right[1]) continue;
+      if ((item.data.model==="tavla"||item.data.model==="pingpong") &&
+          (item.rot?left[0]===right[0]:left[1]===right[1])) continue;
       const second = pathTo(gb, b, right, ctx);
       if (!second.length) continue;
       if (

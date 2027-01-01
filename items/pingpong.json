@@ -1,0 +1,29 @@
+{
+  "id": "pingpong",
+  "name": "Masa tenisi masası",
+  "price": 245,
+  "size": [
+    3,
+    4
+  ],
+  "model": "pingpong",
+  "interactions": [
+    {
+      "action": "Servis çalış",
+      "duration": 12,
+      "manual": true,
+      "activity": "pong-serve",
+      "fun": 23,
+      "energy": -7
+    },
+    {
+      "action": "Masa tenisi oyna",
+      "duration": 18,
+      "manual": true,
+      "activity": "pong-match",
+      "fun": 33,
+      "social": 18,
+      "energy": -9
+    }
+  ]
+}

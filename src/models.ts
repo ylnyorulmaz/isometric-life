@@ -1,3 +1,4 @@
+import {tripodcamera,tavla,potterywheel,dogtoybox,pingpong} from "./playroomModels.ts";
 import {piano,telescope,swing,turntable,yarnbasket} from "./leisureModels.ts";
 import {computer, laundry, fireplace, sewing, vegetablebed} from "./hobbyModels.ts";
 import {range, dining, chess, guitar, grill} from "./activityModels.ts";
@@ -8,7 +9,7 @@ import { ball, box, shape, group, oak, cream, dark } from "./shapes.ts";
 // Etkileşim sırasında hareket eden parçalar. Eşya bunları kullanıcıya
 // gösterir, poz sistemi de kullandıktan sonra yerine geri koyar.
 export type Parts = {
-  play?: (fraction: number, kind?: import("./catalog.ts").Activity, rig?: import("three").Object3D) => void;
+  play?: (fraction: number, kind?: import("./catalog.ts").Activity, rig?: import("three").Object3D, guest?: import("three").Object3D) => void;
   animate?: (fraction: number) => void;
   television?: ReturnType<typeof tv>["television"];
   handset?: THREE.Object3D;
@@ -23,6 +24,7 @@ export const builders = {
   range, dining, chess, guitar, grill,
   computer, laundry, fireplace, sewing, vegetablebed,
   piano,telescope,swing,turntable,yarnbasket,
+  tripodcamera,tavla,potterywheel,dogtoybox,pingpong,
   tv, shower, aquarium, tea,
   stereo(g:THREE.Group): Parts {
     for(const x of [-.76,.76])box(g,dark,x,.23,0,.12,.46,.58);
