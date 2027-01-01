@@ -1,3 +1,4 @@
+import {computer, laundry, fireplace, sewing, vegetablebed} from "./hobbyModels.ts";
 import {range, dining, chess, guitar, grill} from "./activityModels.ts";
 import {tv, shower, aquarium, tea} from "./homeObjects.ts";
 import * as THREE from "three";
@@ -19,6 +20,7 @@ export type Parts = {
 const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
   range, dining, chess, guitar, grill,
+  computer, laundry, fireplace, sewing, vegetablebed,
   tv, shower, aquarium, tea,
   stereo(g:THREE.Group): Parts {
     for(const x of [-.76,.76])box(g,dark,x,.23,0,.12,.46,.58);

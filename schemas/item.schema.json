@@ -36,7 +36,7 @@
         "required": ["action", "duration"],
         "properties": {
           "action": { "type": "string", "pattern": "\\S" },
-          "activity": { "enum": ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance"] },
+          "activity": { "enum": ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance", "pc-game", "pc-draw", "pc-chat", "laundry-quick", "laundry-wash", "laundry-fold", "fire-warm", "fire-watch", "sew-stitch", "sew-patch", "veg-water", "veg-tend", "veg-pick"] },
           "manual": { "type": "boolean" },
           "genre": { "enum": ["scifi", "mystery", "fantasy", "romance", "history"] },
           "duration": { "type": "number", "exclusiveMinimum": 0 },

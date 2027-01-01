@@ -190,3 +190,16 @@ Yeni odalı evde ocak, sofra, satranç masası, gitar ve bahçe mangalı hazır 
 - Menü → Sosyalleş bölümünde ilişkiyi seç. Okun solundaki kişinin sağdaki kişiye göre rolünü belirlersin. Karşı tarafın rolü otomatik güncellenir. Yakınlık ve güven ayrı gelişir.
 
 Eşya katkılarında `manual: true` olan eylemler için `activity` alanı mevcut davranışlardan birini seçer. Örnekler için `items/dining.json` ve `items/guitar.json` dosyalarına bak. Yeni davranış türleri TypeScript ve şema değişikliği gerektirir.
+
+### Hobi ve ev işleri
+
+İnşaat → Eşya koy menüsündeki beş yeni eşya mevcut evlerine satın alınabilir.
+Önceden kaydedilmiş evler veya bütçeler otomatik olarak değiştirilmez.
+
+- **Retro bilgisayar masası:** oyun oyna, dijital çizim yap veya mesaj yaz; ekranda üç farklı hareketli görünüm ve oturan karakter animasyonu.
+- **Çamaşır makinesi:** hızlı yıkama, renkli çamaşır döngüsü ve çamaşır katlama; dönen tambur, açılan kapak ve kumaş animasyonu.
+- **Tuğla şömine:** ateşi yakıp ısın veya alevleri seyret; düşük maliyetli alev ve kıvılcım animasyonu.
+- **Dikiş makinesi:** kumaş dik veya yama yap; dönen makara, hareketli iğne ve ilerleyen dikişler.
+- **Sebze bahçesi:** fideleri sula, toprağı havalandır veya domates toplayıp tadına bak; bahçe eylemlerinin kendine özgü karakter ve eşya animasyonları.
+
+Bu eylemler isteğe bağlı, oyuncu tarafından başlatılır; ihtiyaçlara ve günlüğe etkileri ancak tamamlanınca işlenir. Sebze yetiştirme takvimi, kıyafet envanteri veya gerçek mesaj gönderimi eklenmez. Dört iç mekân eşyasının önünde (döndürünce yeni ön kenarında) en az bir boş, erişilebilir kare bırak.

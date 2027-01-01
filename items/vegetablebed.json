@@ -1,0 +1,38 @@
+{
+  "id": "vegetablebed",
+  "name": "Sebze bahçesi",
+  "price": 85,
+  "size": [
+    3,
+    2
+  ],
+  "model": "vegetablebed",
+  "interactions": [
+    {
+      "action": "Fideleri sula",
+      "duration": 9,
+      "manual": true,
+      "activity": "veg-water",
+      "fun": 12,
+      "energy": -3
+    },
+    {
+      "action": "Toprağı havalandır",
+      "duration": 10,
+      "manual": true,
+      "activity": "veg-tend",
+      "fun": 14,
+      "energy": -5,
+      "hygiene": -5
+    },
+    {
+      "action": "Domates topla ve tadına bak",
+      "duration": 8,
+      "manual": true,
+      "activity": "veg-pick",
+      "hunger": 18,
+      "fun": 8
+    }
+  ],
+  "outdoor": true
+}

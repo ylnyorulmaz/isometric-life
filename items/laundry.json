@@ -1,0 +1,36 @@
+{
+  "id": "laundry",
+  "name": "Çamaşır makinesi",
+  "price": 225,
+  "size": [
+    2,
+    2
+  ],
+  "model": "laundry",
+  "interactions": [
+    {
+      "action": "Hızlı yıkama",
+      "duration": 9,
+      "manual": true,
+      "activity": "laundry-quick",
+      "hygiene": 16,
+      "energy": -3
+    },
+    {
+      "action": "Renkli çamaşırları yıka",
+      "duration": 16,
+      "manual": true,
+      "activity": "laundry-wash",
+      "hygiene": 27,
+      "energy": -5
+    },
+    {
+      "action": "Temiz çamaşırları katla",
+      "duration": 8,
+      "manual": true,
+      "activity": "laundry-fold",
+      "fun": 8,
+      "hygiene": 5
+    }
+  ]
+}

@@ -16,7 +16,8 @@ export const animations = [
   "look",
 ] as const;
 export type Animation = (typeof animations)[number];
-export const activities = ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance"] as const;
+export const activities = ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance",
+  "pc-game", "pc-draw", "pc-chat", "laundry-quick", "laundry-wash", "laundry-fold", "fire-warm", "fire-watch", "sew-stitch", "sew-patch", "veg-water", "veg-tend", "veg-pick"] as const;
 export type Activity = typeof activities[number];
 export type Action = {
   activity?: Activity;
