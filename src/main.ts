@@ -2765,7 +2765,7 @@ export async function start(provided?: Store) {
       if(shared(kind))choice.textContent+=" ›";
       choice.onclick=()=>{
         if(!shared(kind)){
-          if(kind==="solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
+          if(kind==="solo"||kind==="drum-practice"||kind==="drum-solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
           order(index);return;
         }
         const others=people.filter(p=>p!==person);
