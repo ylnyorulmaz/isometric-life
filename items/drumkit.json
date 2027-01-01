@@ -1,0 +1,28 @@
+{
+  "id": "drumkit",
+  "name": "Akustik bateri seti",
+  "price": 310,
+  "size": [
+    3,
+    3
+  ],
+  "model": "drumkit",
+  "interactions": [
+    {
+      "action": "Ritim çalış",
+      "duration": 12,
+      "manual": true,
+      "activity": "drum-practice",
+      "fun": 21,
+      "energy": -5
+    },
+    {
+      "action": "Solo çal",
+      "duration": 18,
+      "manual": true,
+      "activity": "drum-solo",
+      "fun": 33,
+      "energy": -8
+    }
+  ]
+}

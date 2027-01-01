@@ -217,3 +217,21 @@ Bu eylemler isteğe bağlı, oyuncu tarafından başlatılır; ihtiyaçlara ve g
 Eylemler normal sıra ve kayıt kurallarını izler. Piyano ve salıncak iki ayrı ön koltuk karesi ister. Teleskopun gece eylemleri gündüz kullanılamaz. Yeni eşyalar var olan evlerin düzenini ve bütçesini değiştirmez. Önceki ocak, mangal, masa, gitar, bilgisayar, çamaşır makinesi, şömine, dikiş ve bahçe modelleri ile yeni objeler aynı sıcak minyatür sanat yönünü korur. Yeni görseller prosedüreldir; harici GLB veya telifli ses kaydı eklenmedi.
 
 The Playroom collection adds five catalog objects: tripod camera (framing, scenic and paired portrait journal memories), walnut tavla table (setup and simulated two-person match), pottery wheel (shaping a cup or bowl), dog toy basket (tidying and dog-only ball play), and table tennis (serve practice and simulated two-person match). Photos are recorded as text memories in the journal, not image files; ceramic practice does not create saleable inventory. Both match activities use the existing shared action queue, route reservations and relationship memories. Dog play requires the toy basket and a dog, and is distinct from the cat's yarn toy.
+
+### 50 eşyalı katalog
+
+Mevcut evler ve eski kayıtlar otomatik olarak yeni mobilyalarla doldurulmaz.
+İnşaat → Eşya koy menüsünden dilediğin parçayı satın alabilir, satabilir
+veya döndürebilirsin. Kataloğun tamamının eski 16×16 başlangıç evine sığması
+gerekmez.
+
+- Minyatür tren: hareketli lokomotif ve vagonlar, makaslı yan hat, ortak izleme.
+- Akustik bateri: solo ve ritim egzersizi; hareketli bagetler, ziller ve özgün sentetik vurmalılar.
+- Retro küvet: köpük banyosu ve ılık su; su, köpük ve oturma animasyonu.
+- Bahçe yemliği: yem doldurma ve izleme; açık bahçedeki tepsi gerçek kuşların iniş noktasıdır.
+- Marangoz tezgâhı: oyma, zımpara ve küçük kuş heykeli; hareketli aletler ve talaş.
+- Dondurma makinesi: hazırla/tat, ye, ortak ikram; dönen kapak ve elde dondurma.
+
+Bunlar elle verilen süreli eylemlerdir. Ahşap heykel ve dondurma ayrı satılabilir
+eserler veya dolap stoku oluşturmaz. Kuş yemliği gündüz gelen ziyaretçilere
+iniş noktası sağlar; her izleme eyleminde kuş gelmesi garanti değildir.

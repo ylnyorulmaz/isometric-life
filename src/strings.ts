@@ -73,3 +73,38 @@ export function keyTone(t:number,dt:number,kind:string) {
     osc.onended=()=>{osc.disconnect();if(--remaining===0)envelope.disconnect();};
   }
 }
+
+// Original percussion, synthesized only on beat boundaries. Cap the wall
+// clock event rate at high simulation speeds; all nodes disconnect.
+let drumNoise: AudioBuffer | undefined, lastDrum=-Infinity;
+export function drumHit(t:number,dt:number,kind:string){
+  const c=audio;
+  if(!c||c.state!=="running")return;
+  const beats=kind==="drum-solo"?4:3;
+  const n=Math.floor(t*beats);
+  if(Math.floor((t-dt)*beats)===n&&t>dt+.0001)return;
+  if(c.currentTime-lastDrum<.08)return;
+  lastDrum=c.currentTime;
+  try{
+    const at=c.currentTime,kick=n%4===0,snare=n%4===2;
+    const env=c.createGain(),len=kick?.19:snare?.14:.065;
+    env.gain.setValueAtTime(.0001,at);
+    env.gain.exponentialRampToValueAtTime(kick?.074:snare?.038:.019,at+.005);
+    env.gain.exponentialRampToValueAtTime(.0001,at+len);env.connect(c.destination);
+    if(kick){
+      const osc=c.createOscillator();osc.frequency.setValueAtTime(126,at);
+      osc.frequency.exponentialRampToValueAtTime(48,at+.11);
+      osc.connect(env);osc.onended=()=>{osc.disconnect();env.disconnect()};osc.start(at);osc.stop(at+len);
+    }else{
+      if(!drumNoise){
+        drumNoise=c.createBuffer(1,Math.ceil(c.sampleRate*.2),c.sampleRate);
+        const samples=drumNoise.getChannelData(0);
+        for(let i=0;i<samples.length;i++)samples[i]=Math.sin(i*78.233+Math.sin(i*.17)*43758.54);
+      }
+      const sample=c.createBufferSource(),filter=c.createBiquadFilter();
+      sample.buffer=drumNoise;filter.type=snare?"bandpass":"highpass";filter.frequency.value=snare?1750:7200;
+      sample.connect(filter).connect(env);sample.onended=()=>{sample.disconnect();filter.disconnect();env.disconnect()};
+      sample.start(at);sample.stop(at+len);
+    }
+  }catch(e){log("warn","Bateri sesi çalınamadı",e)}
+}

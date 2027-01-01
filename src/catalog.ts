@@ -18,7 +18,7 @@ export const animations = [
 export type Animation = (typeof animations)[number];
 export const activities = ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance",
   "pc-game", "pc-draw", "pc-chat", "laundry-quick", "laundry-wash", "laundry-fold", "fire-warm", "fire-watch", "sew-stitch", "sew-patch", "veg-water", "veg-tend", "veg-pick",
-  "piano-practice", "piano-compose", "piano-duet", "scope-view", "scope-stars", "scope-duet", "swing-solo", "swing-chat", "swing-rest", "vinyl-listen", "vinyl-dance", "yarn-wind", "photo-frame", "photo-shot", "photo-portrait", "tavla-setup", "tavla-match", "pottery-cup", "pottery-bowl", "dog-tidy", "pong-serve", "pong-match"] as const;
+  "piano-practice", "piano-compose", "piano-duet", "scope-view", "scope-stars", "scope-duet", "swing-solo", "swing-chat", "swing-rest", "vinyl-listen", "vinyl-dance", "yarn-wind", "photo-frame", "photo-shot", "photo-portrait", "tavla-setup", "tavla-match", "pottery-cup", "pottery-bowl", "dog-tidy", "pong-serve", "pong-match", "train-run", "train-switch", "train-watch", "drum-practice", "drum-solo", "bath-soak", "bath-bubbles", "bird-feed", "bird-watch", "wood-carve", "wood-sand", "wood-sculpt", "ice-make", "ice-eat", "ice-share"] as const;
 export type Activity = typeof activities[number];
 export type Action = {
   activity?: Activity;
@@ -46,13 +46,9 @@ export const MAX_LOT = 36;
 const pair = (p: unknown): p is Cell =>
   Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
 const label = (s: unknown) => typeof s === "string" && s.trim().length > 0;
-export function layout(definitions: Definition[]) {
+export function validateCatalog(definitions: Definition[]) {
   const ids = new Set<string>();
-  const result: (Rect & { data: Definition })[] = [];
-  // Reserve explicit positions first. A new JSON file needs no layout edits.
-  for (const data of [...definitions].sort(
-    (a, b) => Number(!!b.position) - Number(!!a.position),
-  )) {
+  for (const data of definitions) {
     const { id, name, price, size, position, model, color, interactions } =
       data;
     const fail = (field: string): never => {
@@ -89,7 +85,18 @@ export function layout(definitions: Definition[]) {
           fail(key);
       }
     }
+  }
+}
+export function layout(definitions: Definition[]) {
+  validateCatalog(definitions);
+  const result: (Rect & { data: Definition })[] = [];
+  // This legacy packer is only for a specific layout, not a product catalog.
+  for (const data of [...definitions].sort(
+    (a, b) => Number(!!b.position) - Number(!!a.position),
+  )) {
     if (data.outdoor || data.wall) continue;
+    const { size, position } = data;
+    const fail = (field: string): never => { throw Error(data.id + ": invalid " + field); };
     const [w, d] = size;
     const fits = ([x, z]: Cell) =>
       x >= 0 &&

@@ -129,7 +129,7 @@ export async function furnish(scene: THREE.Scene): Promise<Item[]> {
   return loadItems(
     scene,
     CATALOG,
-    layout(CATALOG).map(({ data, x, z }) => ({
+    layout(CATALOG.filter(data => data.position)).map(({ data, x, z }) => ({
       uid: data.id,
       defId: data.id,
       x,

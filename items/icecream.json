@@ -1,0 +1,37 @@
+{
+  "id": "icecream",
+  "name": "Retro dondurma makinesi",
+  "price": 85,
+  "size": [
+    2,
+    2
+  ],
+  "model": "icecream",
+  "interactions": [
+    {
+      "action": "Dondurma hazırla ve tadına bak",
+      "duration": 12,
+      "manual": true,
+      "activity": "ice-make",
+      "hunger": 12,
+      "fun": 16
+    },
+    {
+      "action": "Dondurma ye",
+      "duration": 7,
+      "manual": true,
+      "activity": "ice-eat",
+      "hunger": 12,
+      "fun": 12
+    },
+    {
+      "action": "Birlikte dondurma ye",
+      "duration": 14,
+      "manual": true,
+      "activity": "ice-share",
+      "hunger": 12,
+      "fun": 20,
+      "social": 18
+    }
+  ]
+}

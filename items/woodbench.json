@@ -1,0 +1,36 @@
+{
+  "id": "woodbench",
+  "name": "Marangoz tezgâhı",
+  "price": 195,
+  "size": [
+    3,
+    2
+  ],
+  "model": "woodbench",
+  "interactions": [
+    {
+      "action": "Ahşap oy",
+      "duration": 11,
+      "manual": true,
+      "activity": "wood-carve",
+      "fun": 17,
+      "energy": -4
+    },
+    {
+      "action": "Zımparala",
+      "duration": 9,
+      "manual": true,
+      "activity": "wood-sand",
+      "fun": 11,
+      "energy": -3
+    },
+    {
+      "action": "Küçük heykel yap",
+      "duration": 16,
+      "manual": true,
+      "activity": "wood-sculpt",
+      "fun": 30,
+      "energy": -6
+    }
+  ]
+}

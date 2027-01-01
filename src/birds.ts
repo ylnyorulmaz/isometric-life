@@ -88,6 +88,17 @@ export function landingSpots(
   const ray = new THREE.Raycaster();
   for (const item of items) {
     if (!item.data.outdoor || item.w * item.d < 2) continue;
+    if (item.data.model === "birdfeeder") {
+      const {x:left,z:top,rot}=item;
+      // The tray projects in front of the roof. Only garden placements
+      // invite actual birds; a feeder can still be decorative indoors.
+      if (!world.garden || inside(world.garden,left+item.w/2,top+item.d/2)) continue;
+      const x=left+item.w/2+(rot?.49:0),z=top+item.d/2+(rot?0:.49);
+      const holds=()=>items.includes(item)&&item.x===left&&item.z===top&&item.rot===rot
+        && walkers().every(p=>Math.hypot(p.x-x,p.z-z)>.85);
+      if(holds())perches.push({kind:"feeder",x,y:1.653,z,holds});
+      continue;
+    }
     const { x: left, z: top, rot } = item;
     const x = left + item.w / 2 + (Math.random() - 0.5) * 1.1,
       z = top + item.d / 2 + (Math.random() - 0.5) * 1.1;
@@ -247,7 +258,7 @@ export function gardenBirds(
       bird.rotation.y =
         -b.heading + (resting ? 0.5 * Math.sign(Math.sin(t * 1.3)) * fold : 0);
       const peck =
-        b.perch?.kind === "ground" && Math.sin(t * 0.9) > 0.2
+        (b.perch?.kind === "ground" || b.perch?.kind === "feeder") && Math.sin(t * 0.9) > 0.2
           ? Math.max(0, Math.sin(t * 9))
           : 0;
       const climb = Math.atan2(

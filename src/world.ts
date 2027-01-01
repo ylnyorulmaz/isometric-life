@@ -83,7 +83,7 @@ function legacyInstances(
 ): FurnitureInstance[] {
   // The 16×16 house holds only items with a fixed position. Newer furniture
   // belongs to the house with rooms (homePlan.ts) and to build mode.
-  const placed = layout(catalog).filter((item) => item.data.position);
+  const placed = layout(catalog.filter(data => data.position));
   const list: FurnitureInstance[] = [];
   for (const item of placed) {
     const cell = layoutRecord[item.data.id];

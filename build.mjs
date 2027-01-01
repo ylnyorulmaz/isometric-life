@@ -2,7 +2,7 @@ import Ajv from "ajv";
 import { builders } from "./src/models.ts";
 import { build } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
-import { layout } from "./src/catalog.ts";
+import { layout, validateCatalog } from "./src/catalog.ts";
 const ajv = new Ajv({ allErrors: true });
 const validate = ajv.compile(
   JSON.parse(readFileSync("schemas/item.schema.json", "utf8")),
@@ -15,7 +15,8 @@ const catalog = readdirSync("items")
     if (!validate(data)) throw Error(f + " " + ajv.errorsText(validate.errors));
     return data;
   });
-layout(catalog);
+validateCatalog(catalog);
+layout(catalog.filter(item => item.position));
 const assets = {};
 for (const { model } of catalog) {
   if (!model || model === "box" || Object.hasOwn(builders, model)) continue;
