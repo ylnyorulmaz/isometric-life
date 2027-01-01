@@ -11,3 +11,7 @@ Third-party software retains its own [notices](THIRD_PARTY_NOTICES.txt).
 ### Playroom collection
 
 `src/playroomModels.ts` and `src/dogToyModel.ts` are original procedural Three.js designs: brass tripod and camera detail, wood-inlaid tavla with 24 points/30 checkers/dice, a rotating ceramic wheel with hollow cup and bowl, woven pet toy basket, and regulation-inspired table tennis surface with a moving ball and paddles. Static detail is baked with the existing shared geometry/material cache. Moving parts are created only when their item or an explicit pet-play prop is created. No downloaded models, textures, recordings or third-party art.
+
+### Fifty-item milestone
+
+`src/milestoneModels.ts` contains six original procedural designs: miniature railroad and rolling stock, acoustic drum kit, hollow ceramic bathtub, garden feeder, woodworking station and ice-cream maker. The static trim uses existing baked geometry; all moving parts are reused and reset on interruption. Percussion is synthesized without recordings. No third-party art or sound files.

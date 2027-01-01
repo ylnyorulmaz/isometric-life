@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { autonomy } from "../../src/autonomy.ts";
 import { remember } from "../../src/ai.ts";
-import { layout } from "../../src/catalog.ts";
+import { layout, validateCatalog } from "../../src/catalog.ts";
 import { gridFor } from "../../src/navigation.ts";
 import { initialNeeds } from "../../src/needs.ts";
 import { balanced, walkPace } from "../../src/personality.ts";
@@ -24,7 +24,8 @@ const catalog = readdirSync(new URL("../../items", import.meta.url))
   .filter((f) => f.endsWith(".json"))
   .sort()
   .map((f) => read("../../items/" + f));
-layout(catalog);
+validateCatalog(catalog);
+layout(catalog.filter(item => item.position));
 
 export function household({
   size = 1,

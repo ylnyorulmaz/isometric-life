@@ -1,7 +1,7 @@
 // Where the garden birds are and what they do next. No DOM or Three.js here.
 export type Point = { x: number; y: number; z: number };
 export type Perch = Point & {
-  kind: "ground" | "item" | "wall";
+  kind: "ground" | "item" | "wall" | "feeder";
   // False once the tree is sold, the wall is lowered or someone walks by.
   holds: () => boolean;
 };

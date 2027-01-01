@@ -1,3 +1,4 @@
+import {milestonePose} from "./milestonePose.ts";
 import {playroomPose} from "./playroomPose.ts";
 import { leisurePose } from "./leisurePose.ts";
 import { hobbyPose } from "./hobbyPose.ts";
@@ -22,6 +23,10 @@ export function activityPose(
     dz = item.z + item.d / 2 - actor.position.z;
   const beat = Math.sin(t * Math.PI * 4);
   actor.rotation.y = Math.atan2(dx, dz);
+  if (milestonePose(r,item,kind,t,duration,f,partner)) {
+    item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
+    return;
+  }
   if (playroomPose(r,item,kind,t,duration,f,partner)) {
     item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
     return;

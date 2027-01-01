@@ -1,0 +1,27 @@
+{
+  "id": "birdfeeder",
+  "name": "Bahçe kuş yemliği",
+  "price": 28,
+  "size": [
+    2,
+    2
+  ],
+  "model": "birdfeeder",
+  "interactions": [
+    {
+      "action": "Yem doldur",
+      "duration": 7,
+      "manual": true,
+      "activity": "bird-feed",
+      "fun": 8
+    },
+    {
+      "action": "Kuşları izle",
+      "duration": 12,
+      "manual": true,
+      "activity": "bird-watch",
+      "fun": 18
+    }
+  ],
+  "outdoor": true
+}

@@ -20,7 +20,7 @@ export const portions = (k?: Activity) =>
   k === "dine" ? 2 : k === "eat" ? 1 : 0;
 export const shared = (k?: Activity) =>
   k === "dance" || k === "chess" || k === "dine" || k === "breakfast" ||
-  k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance" || k === "photo-portrait" || k === "tavla-match" || k === "pong-match";
+  k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance" || k === "photo-portrait" || k === "tavla-match" || k === "pong-match" || k === "train-watch" || k === "ice-share";
 export const PANTRY_LIMIT = 12;
 export function mealBlockReason(kind: Activity, stock: number, cooking: number, reserved: number) {
   if (recipes[kind] && stock + cooking + 2 > PANTRY_LIMIT)

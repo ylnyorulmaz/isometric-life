@@ -1,3 +1,4 @@
+import {milestoneNotes,milestoneSharedNotes} from "./milestonePose.ts";
 import {playroomNotes,playroomResult} from "./playroomPose.ts";
 import { darkSky, requiresDark, pianoActivity, vinylActivity, leisureNotes, sharedLeisureNotes } from "./leisure";
 import { hobbyNotes } from "./hobbyPose";
@@ -79,7 +80,7 @@ import {
 import { needsPanel } from "./hud";
 import {activityPose} from "./activityPose";
 import {pantry, portions, recipes, spots, routesFor, shared, finishGame, mealBlockReason, PANTRY_LIMIT} from "./activities";
-import {unlockStrings,strum,keyTone} from "./strings";
+import {unlockStrings,strum,keyTone,drumHit} from "./strings";
 import {feelings as bond} from "./relationships";
 import * as THREE from "three";
 import {
@@ -1702,6 +1703,7 @@ export async function start(provided?: Store) {
     const message=kind==="chess"?finishGame(a,b,Math.random()):
       kind==="dance"?a.name+" gitar çaldı, "+b.name+" dans etti.":
       kind==="breakfast"?names+" birlikte kahvaltı etti.":
+      milestoneSharedNotes[kind]?names+" "+milestoneSharedNotes[kind]+".":
       sharedLeisureNotes[kind]?names+" "+sharedLeisureNotes[kind]+".":
       (kind==="photo-portrait"||kind==="tavla-match"||kind==="pong-match")?playroomResult(kind,a.name,b.name,kind==="photo-portrait"?0:Math.random())!:
       names+" sofrayı paylaştı · "+[...new Set(meal)].join(", ")+".";
@@ -2763,7 +2765,7 @@ export async function start(provided?: Store) {
       if(shared(kind))choice.textContent+=" ›";
       choice.onclick=()=>{
         if(!shared(kind)){
-          if(kind==="solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
+          if(kind==="solo"||kind==="drum-practice"||kind==="drum-solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
           order(index);return;
         }
         const others=people.filter(p=>p!==person);
@@ -2993,6 +2995,7 @@ export async function start(provided?: Store) {
       if(action.activity){
         activityPose(person.rig,pending.item,action.activity,pending.elapsed,action.duration);
         if(action.activity==="solo")strum(pending.elapsed,dt);
+        if(action.activity==="drum-practice"||action.activity==="drum-solo")drumHit(pending.elapsed,dt,action.activity);
         if(pianoActivity(action.activity)||vinylActivity(action.activity))keyTone(pending.elapsed,dt,action.activity);
       }else pose(
         person.rig,
@@ -3019,7 +3022,7 @@ export async function start(provided?: Store) {
     }
 
     if(action.activity){
-      const note=hobbyNotes[action.activity]??leisureNotes[action.activity]??playroomNotes[action.activity];
+      const note=hobbyNotes[action.activity]??leisureNotes[action.activity]??playroomNotes[action.activity]??milestoneNotes[action.activity];
       if(note && pending.ordered) log(person.record.name + " " + note + ".");
       const meal=recipes[action.activity];
       if(meal){

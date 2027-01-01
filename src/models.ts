@@ -1,3 +1,4 @@
+import {modeltrain,drumkit,bathtub,birdfeeder,woodbench,icecream} from "./milestoneModels.ts";
 import {tripodcamera,tavla,potterywheel,dogtoybox,pingpong} from "./playroomModels.ts";
 import {piano,telescope,swing,turntable,yarnbasket} from "./leisureModels.ts";
 import {computer, laundry, fireplace, sewing, vegetablebed} from "./hobbyModels.ts";
@@ -21,6 +22,7 @@ export type Parts = {
 
 const foliage = new THREE.DodecahedronGeometry(1);
 export const builders = {
+  modeltrain,drumkit,bathtub,birdfeeder,woodbench,icecream,
   range, dining, chess, guitar, grill,
   computer, laundry, fireplace, sewing, vegetablebed,
   piano,telescope,swing,turntable,yarnbasket,

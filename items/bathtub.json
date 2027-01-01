@@ -1,0 +1,29 @@
+{
+  "id": "bathtub",
+  "name": "Retro ayaklı küvet",
+  "price": 290,
+  "size": [
+    3,
+    2
+  ],
+  "model": "bathtub",
+  "interactions": [
+    {
+      "action": "Köpük banyosu yap",
+      "duration": 16,
+      "manual": true,
+      "activity": "bath-bubbles",
+      "hygiene": 48,
+      "fun": 12
+    },
+    {
+      "action": "Ilık suda rahatla",
+      "duration": 18,
+      "manual": true,
+      "activity": "bath-soak",
+      "hygiene": 28,
+      "energy": 14,
+      "fun": 10
+    }
+  ]
+}

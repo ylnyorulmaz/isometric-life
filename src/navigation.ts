@@ -206,7 +206,8 @@ export function approachCells(
   const frontOnly = item.data.model === "computer" || item.data.model === "laundry" ||
     item.data.model === "fireplace" || item.data.model === "sewing" ||
     item.data.model === "piano" || item.data.model === "telescope" ||
-    item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel";
+    item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel" || item.data.model === "drumkit" ||
+    item.data.model === "woodbench" || item.data.model === "birdfeeder" || item.data.model === "bathtub";
   const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
   // Reserve a real seat on either side of the bench, even after rotation.
   const seats = item.data.model === "piano" || item.data.model === "swing"
@@ -214,5 +215,7 @@ export function approachCells(
         const pos=rot?b-z:a-x, span=rot?d:w;
         return span===3 ? pos===0 || pos===2 : pos===1 || pos===2;
       }) : accessible;
-  return seats.sort((a, b) => rank(a) - rank(b));
+  const centered = item.data.model === "drumkit"
+    ? seats.filter(([a,b]) => rot ? b===z+1 : a===x+1) : seats;
+  return centered.sort((a, b) => rank(a) - rank(b));
 }
