@@ -72,3 +72,18 @@ test("multiline Turkish prose survives a world round trip and resets with the ho
   await store.clear();
   assert.equal((await store.load()).world, undefined);
 });
+
+test("daily background events roll up across saves without hiding memories", () => {
+  let book = readJournal();
+  recordMoment(book, 1, "Tarçın kanepesini özledi.");
+  recordMoment(book, 2, "Patik temizlik yaptı.", "cleaning");
+  book = readJournal(book);
+  recordMoment(book, 300, "Patik temizlik yaptı.", "cleaning");
+  assert.equal(book.events.length, 2);
+  assert.equal(book.events[1].count, 2);
+  recordMoment(book, 1440, "Patik temizlik yaptı.", "cleaning");
+  assert.equal(book.events[2].count, 1);
+  for (let i=0;i<MAX_EVENTS-2;i++) recordMoment(book, 1450+i, "Anı " + i);
+  assert.equal(book.events[0].text, "Tarçın kanepesini özledi.");
+  assert.equal(book.events[1].minute, 1440);
+});

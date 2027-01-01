@@ -85,7 +85,7 @@ export function mobile(panel: HTMLDialogElement, hasStereo: () => boolean) {
         el("p", "Hane bütçesi · " + money(wallet.balance)),
         el(
           "p",
-          "Hane başına günlük iki alıcı. İlk teklif tam, ikincisi yarı fiyat.",
+          "Günde 4 alıcı var. İlki tam, ikincisi yarı, son ikisi çeyrek fiyat verir.",
         ),
       );
       if (!work) {

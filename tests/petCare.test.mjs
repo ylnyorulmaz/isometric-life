@@ -33,7 +33,7 @@ test("pet care offers petting, head scratches, play and 2 and 3 minute play", ()
     "Uzun oyna · 2 dk",
     "Tüylerini tara · 14 sn",
     "Pati vermeyi öğret · 20 sn",
-    "Uzun oyna · 3 dk",
+    "Oyun maratonu · 3 dk",
   ]);
   assert.equal(careKinds.play2.duration, 120);
   assert.equal(careKinds.play3.duration, 180);

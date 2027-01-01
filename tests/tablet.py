@@ -103,7 +103,7 @@ def pet_notice(browser):
       actions.hidden = false;
       document.querySelector("#cancel").hidden = false;
       for (const label of ['Sev · 6 sn','Başını okşa · 10 sn','Oyna · 1 dk','Uzun oyna · 2 dk',
-                           'Tüylerini tara · 14 sn','Pati vermeyi öğret · 20 sn','Uzun oyna · 3 dk','Evden çıkar']) {
+                           'Tüylerini tara · 14 sn','Pati vermeyi öğret · 20 sn','Oyun maratonu · 3 dk','Evden çıkar']) {
         const button = document.createElement('button');
         button.textContent = label;
         actions.append(button);
@@ -141,6 +141,28 @@ def check(p):
     page.wait_for_selector("#menu-button")
     page.tap("[data-speed=pause]")
     layout(page)
+    page.set_viewport_size(dict(width=1366,height=768))
+    expect(page.locator("#welcome")).to_be_visible()
+    page.tap("#guide-job")
+    expect(page.locator("#account")).to_be_visible()
+    page.tap("#account form button")
+    page.tap("#guide-map")
+    expect(page.locator("#neighborhood")).to_be_visible()
+    page.tap("#neighborhood form button")
+    page.tap("#decorate-toggle")
+    page.get_by_role("button", name="Eşya koy", exact=True).tap()
+    catalog=page.locator("#build-catalog")
+    expect(catalog).to_be_visible()
+    assert catalog.bounding_box()["height"] <= 94
+    catalog.locator("button:enabled").first.tap()
+    expect(catalog).to_be_hidden()
+    assert page.locator("#build").bounding_box()["height"] < 155
+    page.tap("#catalog-toggle")
+    expect(catalog).to_be_visible()
+    page.tap("#catalog-toggle")
+    expect(catalog).to_be_hidden()
+    page.tap("#build-done")
+    page.set_viewport_size(dict(width=390,height=844))
     page.tap("#menu-button")
     page.tap("#show-patik")
     expect(page.locator("#patik strong")).to_contain_text("Patik")

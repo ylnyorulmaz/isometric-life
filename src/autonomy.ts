@@ -73,7 +73,9 @@ export function autonomy<P extends Resident, I extends Furniture>(
         other.route[0],
         other.route.at(-1),
       ])
-        if (cell) reserved.setWalkableAt(cell[0], cell[1], false);
+        // A waiting neighbor must not block our own starting tile.
+        if (cell && (cell[0] !== person.record.cell[0] || cell[1] !== person.record.cell[1]))
+          reserved.setWalkableAt(cell[0], cell[1], false);
     }
     return reserved;
   }
@@ -118,7 +120,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
     const night = isNight(home.clock());
     const { needs, personality, cell } = person.record;
     const essential = person.record.agency === "needs";
-    if (!night && !essential)
+    if (!night && !essential && needs.social < 35)
       for (const other of people) {
         if (
           other === person ||

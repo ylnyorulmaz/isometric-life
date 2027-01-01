@@ -1,5 +1,6 @@
 import {
   attendance,
+  maxXP,
   chooseJob,
   expenses,
   jobs,
@@ -70,9 +71,9 @@ export function showEconomy(
       ...jobs.map((j) => {
         const row = document.createElement("li");
         const bar = document.createElement("progress");
-        bar.max = 16;
+        bar.max = maxXP;
         bar.value = c.xp[j];
-        row.textContent = trades[j].skill + " · Seviye " + level(c, j);
+        row.textContent = trades[j].skill + " · Seviye " + level(c, j) + " · " + c.xp[j] + "/" + maxXP;
         row.append(bar);
         return row;
       }),

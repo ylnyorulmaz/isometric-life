@@ -1,5 +1,5 @@
 import type { CharacterRecord } from "./state.ts";
-import { level, post, type Wallet } from "./economy.ts";
+import { level, offers, post, type Wallet } from "./economy.ts";
 import { identify, validKey } from "./relationships.ts";
 
 type Credit = { key: string; name: string };
@@ -153,8 +153,7 @@ export function recall(p: CharacterRecord, w: Work) {
 // Demand belongs to the household, independent of creator, gifts or ledger rollover.
 export function offer(w:Work, wallet:Wallet,day:number){
   const sold=wallet.market?.day===day?wallet.market.sold:0;
-  if(wallet.sandbox || sold>=2)return 0;
-  return sold===0?price(w):Math.floor(price(w)/2);
+  return wallet.sandbox ? 0 : Math.floor(price(w) * (offers[sold] ?? 0));
 }
 export function sellWork(
   p: CharacterRecord,

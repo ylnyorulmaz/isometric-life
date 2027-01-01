@@ -16,7 +16,7 @@ export function houseCat(
   pet?: Pet,
 ) {
   const bond = attachment(savedMemory, pet?.name, !!pet && pet.breed !== "cat");
-  let chase = 0, spin = 0;
+  let chase = 0, spin = 0, mischiefNote = false;
   const ginger = pet?.breed === "cat" && pet.coat === "ginger";
   const calm = pet?.temper === "calm",
     curious = pet?.temper === "curious";
@@ -156,6 +156,7 @@ export function houseCat(
       }
     }
     if (before < 1 && n.up >= 1 && n.note) {
+      mischiefNote = false;
       note = n.note;
       n.note = "";
     }
@@ -245,6 +246,7 @@ export function houseCat(
       if (mischief <= 0 && !next && !trip) {
         mischief = delay();
         explore = true;
+        mischiefNote = true;
         spinning = random() >= 0.5;
         if (!spinning) {
           burst = 3;
@@ -366,9 +368,11 @@ export function houseCat(
     get next() {
       return next;
     },
+    get isMischief() { return !!note && mischiefNote; },
     takeNote() {
       const text = note || bond.takeMessage();
       note = "";
+      mischiefNote = false;
       return text;
     },
     get walking() {

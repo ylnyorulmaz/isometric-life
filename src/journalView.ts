@@ -41,7 +41,7 @@ export function journalView(
       const row = document.createElement("li"),
         stamp = document.createElement("time");
       stamp.textContent = formatClock(e.minute).time;
-      row.append(stamp, document.createTextNode(e.text));
+      row.append(stamp, document.createTextNode(e.count && e.count > 1 ? e.text + " · " + e.count + " kez" : e.text));
       list.append(row);
     }
     if (!list.childElementCount)

@@ -96,6 +96,12 @@ export function openBuild(host: BuildHost) {
     );
   const undoBtn = document.querySelector<HTMLButtonElement>("#build-undo")!;
 
+  const fold = document.querySelector<HTMLButtonElement>("#catalog-toggle")!;
+  let compact = false;
+  fold.onclick = () => {
+    compact = !compact;
+    refresh();
+  };
   const toolButtons = tools.map((tool) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -167,6 +173,7 @@ export function openBuild(host: BuildHost) {
       button.disabled = !host.wallet.sandbox && price > host.wallet.balance;
       button.onclick = () => {
         host.setPlaceId(def.id);
+        compact = true;
         host.setTool("place");
         refresh();
       };
@@ -210,6 +217,12 @@ export function openBuild(host: BuildHost) {
     toggle.setAttribute("aria-pressed", String(active));
     panel.hidden = !active;
     const tool = host.tool();
+    fold.hidden = !active || tool !== "place";
+    if (fold.hidden) compact = false;
+    panel.classList.toggle("compact", compact);
+    fold.setAttribute("aria-expanded", String(!compact));
+    const selected = compact && host.catalog().find(d => d.id === host.placeId());
+    fold.textContent = compact ? "Kataloğu aç" : "Kataloğu daralt";
     erase.hidden = tool !== "wall" || !active;
     if (erase.hidden) erase.setAttribute("aria-pressed", "false");
     const budget = host.wallet.sandbox
@@ -220,7 +233,7 @@ export function openBuild(host: BuildHost) {
       " · " +
       (tool === "erase" && !host.wallet.sandbox
         ? "Satış %60 · Ücretsiz eşyalar 0 ₺"
-        : hints[tool]);
+        : selected ? selected.name + " · Yerleştirmek için zemine dokun" : hints[tool]);
     const eraseTool = toolButtons.find((t) => t.id === "erase")!;
     eraseTool.button.textContent = host.wallet.sandbox ? "Sil" : "Sat";
     for (const { button, id } of toolButtons)

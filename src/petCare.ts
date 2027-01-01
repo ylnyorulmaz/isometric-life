@@ -57,7 +57,7 @@ export const careKinds = {
     verb: "ile pati verme alıştırması yaptı",
   },
   play3: {
-    label: "Uzun oyna",
+    label: "Oyun maratonu",
     time: "3 dk",
     duration: 180,
     gains: { fun: 42, social: 22, energy: -12 },
