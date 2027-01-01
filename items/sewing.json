@@ -1,0 +1,28 @@
+{
+  "id": "sewing",
+  "name": "Dikiş makinesi",
+  "price": 180,
+  "size": [
+    2,
+    2
+  ],
+  "model": "sewing",
+  "interactions": [
+    {
+      "action": "Kumaş dik",
+      "duration": 12,
+      "manual": true,
+      "activity": "sew-stitch",
+      "fun": 20,
+      "energy": -4
+    },
+    {
+      "action": "Kumaşa yama yap",
+      "duration": 9,
+      "manual": true,
+      "activity": "sew-patch",
+      "fun": 14,
+      "energy": -2
+    }
+  ]
+}

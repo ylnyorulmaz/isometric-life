@@ -1,0 +1,28 @@
+{
+  "id": "fireplace",
+  "name": "Tuğla şömine",
+  "price": 240,
+  "size": [
+    2,
+    1
+  ],
+  "model": "fireplace",
+  "interactions": [
+    {
+      "action": "Ateşi yak ve ısın",
+      "duration": 12,
+      "manual": true,
+      "activity": "fire-warm",
+      "energy": 13,
+      "fun": 12
+    },
+    {
+      "action": "Ateşi seyret",
+      "duration": 16,
+      "manual": true,
+      "activity": "fire-watch",
+      "fun": 23,
+      "energy": 6
+    }
+  ]
+}

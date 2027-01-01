@@ -201,5 +201,10 @@ export function approachCells(
       (hinge ? 50 : 0)
     );
   }
-  return edges.sort((a, b) => rank(a) - rank(b));
+  // Control panels and built-in chairs are on the front of these objects.
+  // Do not animate through a rear wall or from behind a desk.
+  const frontOnly = item.data.model === "computer" || item.data.model === "laundry" ||
+    item.data.model === "fireplace" || item.data.model === "sewing";
+  const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
+  return accessible.sort((a, b) => rank(a) - rank(b));
 }

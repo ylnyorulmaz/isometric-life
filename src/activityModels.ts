@@ -33,7 +33,7 @@ const paint = new T.MeshStandardMaterial({
   vertexColors: true,
   roughness: 0.78,
 });
-function detail(parent: G, key: string, draw: (g: T.Group) => void) {
+export function detail(parent: G, key: string, draw: (g: T.Group) => void) {
   let geo = baked.get(key);
   if (!geo) {
     const root = new T.Group();
@@ -49,7 +49,15 @@ function detail(parent: G, key: string, draw: (g: T.Group) => void) {
       m.setAttribute("color", new T.BufferAttribute(color, 3));
       pieces.push(m);
     });
-    geo = mergeGeometries(pieces);
+    // Some procedural primitives (e.g. foliage) are non-indexed.
+    // Normalize only mixed batches so existing indexed models stay compact.
+    const mixed = pieces.some(m => !m.index) && pieces.some(m => m.index);
+    const compatible = mixed ? pieces.map(m => m.index ? m.toNonIndexed() : m) : pieces;
+    const merged = mergeGeometries(compatible);
+    for (const m of compatible) if (!pieces.includes(m)) m.dispose();
+    for (const m of pieces) m.dispose();
+    if (!merged) throw Error("Eşya geometrisi birleştirilemedi: " + key);
+    geo = merged;
     baked.set(key, geo);
   }
   const mesh = new T.Mesh(geo, paint);

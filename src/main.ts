@@ -1,3 +1,4 @@
+import { hobbyNotes } from "./hobbyPose";
 import { bookshelf, favorite, finishBook, genres } from "./reading.ts";
 import { patik } from "./patik";
 import { patikView, showPatik } from "./patikView";
@@ -2948,6 +2949,8 @@ export async function start(provided?: Store) {
     }
 
     if(action.activity){
+      const note=hobbyNotes[action.activity];
+      if(note && pending.ordered) log(person.record.name + " " + note + ".");
       const meal=recipes[action.activity];
       if(meal){
         meals.push(meal,meal);

@@ -1,0 +1,36 @@
+{
+  "id": "computer",
+  "name": "Retro bilgisayar masası",
+  "price": 280,
+  "size": [
+    2,
+    2
+  ],
+  "model": "computer",
+  "interactions": [
+    {
+      "action": "Bilgisayarda oyun oyna",
+      "duration": 12,
+      "manual": true,
+      "activity": "pc-game",
+      "fun": 27,
+      "energy": -5
+    },
+    {
+      "action": "Dijital çizim yap",
+      "duration": 10,
+      "manual": true,
+      "activity": "pc-draw",
+      "fun": 20,
+      "energy": -3
+    },
+    {
+      "action": "Arkadaşına mesaj yaz",
+      "duration": 8,
+      "manual": true,
+      "activity": "pc-chat",
+      "social": 20,
+      "fun": 6
+    }
+  ]
+}
