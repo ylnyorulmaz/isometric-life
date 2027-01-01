@@ -36,6 +36,20 @@ export function journalView(
     editor.value = book.pages[day] ?? "";
     editor.scrollTop = 0;
     list.replaceChildren();
+    const archive = book.archive?.[day];
+    if (archive) {
+      const summary = document.createElement("li");
+      summary.className = "journal-archive";
+      const title = document.createElement("strong");
+      title.textContent = "Arşiv özeti · " + archive.count + " eski olay";
+      summary.append(title);
+      for (const text of archive.highlights) {
+        const line = document.createElement("span");
+        line.textContent = text;
+        summary.append(line);
+      }
+      list.append(summary);
+    }
     for (const e of book.events) {
       if (dayOf(e.minute) !== day) continue;
       const row = document.createElement("li"),

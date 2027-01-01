@@ -77,7 +77,7 @@ import {
 } from "./needs";
 import { needsPanel } from "./hud";
 import {activityPose} from "./activityPose";
-import {pantry, portions, recipes, spots, routesFor, shared, finishGame} from "./activities";
+import {pantry, portions, recipes, spots, routesFor, shared, finishGame, mealBlockReason, PANTRY_LIMIT} from "./activities";
 import {unlockStrings,strum,keyTone} from "./strings";
 import {feelings as bond} from "./relationships";
 import * as THREE from "three";
@@ -1640,22 +1640,35 @@ export async function start(provided?: Store) {
     return false;
   }
   // Reserve portions only for active meals. Cancelling a walk never spends food.
-  function canServe(kind:import("./catalog").Activity){
-    if(requiresDark(kind)&&!darkSky(clock)){showCatNote("Yıldızlar için geceyi bekle · 20.00–06.00");return false;}
-    let free=meals.length, cooking=0;
+  function mealReason(kind:import("./catalog").Activity){
+    let reserved=0, cooking=0;
     for(const p of people){
       const slot=p.pending??(p.pair?.a===p?p.pair.activity:undefined);
       const k=slot?.item.data.interactions[slot.index]?.activity;
-      free-=portions(k);
+      reserved+=portions(k);
       if(k&&recipes[k])cooking+=2;
     }
-    if(recipes[kind]&&meals.length+cooking+2>12){
-      showCatNote("Dolap dolu · Önce sofrada yemek ye.");return false;
-    }
-    if(free<portions(kind)){
-      showCatNote("Yemek yetmiyor · Ocakta veya mangalda iki porsiyon hazırla.");return false;
-    }
+    return mealBlockReason(kind,meals.length,cooking,reserved);
+  }
+  function canServe(kind:import("./catalog").Activity){
+    const reason=requiresDark(kind)&&!darkSky(clock)
+      ?"Yıldızlar için geceyi bekle · 20.00–06.00":mealReason(kind);
+    if(reason){showCatNote(reason);return false;}
     return true;
+  }
+  // Menu decisions use the same capacity/reservation rules as the queue.
+  function updateCookingChoices(){
+    if(!choosing || actions.hidden)return;
+    for(const button of actions.querySelectorAll<HTMLButtonElement>("button[data-cook]")){
+      const index=Number(button.dataset.cook);
+      const action=choosing.data.interactions[index];
+      if(!action?.activity||!recipes[action.activity])continue;
+      const reason=mealReason(action.activity);
+      const text=action.action+" · "+action.duration+" sn · 2 porsiyon · "+meals.length+"/"+PANTRY_LIMIT+(reason?" · Dolap dolu":"");
+      if(button.textContent!==text)button.textContent=text;
+      button.disabled=!!reason;
+      button.title=reason??"";
+    }
   }
   function startActivity(a:Person,b:Person,item:Item,index:number){
     if(a===b||busy(a)||busy(b)||owner.has(item))return false;
@@ -2663,6 +2676,7 @@ export async function start(provided?: Store) {
       };
       actions.append(claim);
     }
+    if(item.data.id==="range"||item.data.id==="grill")status.textContent="Hazır yemek · "+meals.length+"/"+PANTRY_LIMIT+" porsiyon";
     if(item.data.id==="dining")status.textContent=meals.length
       ? "Sıradaki yemek · "+meals[0]+" · "+meals.length+" porsiyon hazır"
       : "Ocakta veya mangalda yemek hazırla · Kahvaltı için yemek gerekmez";
@@ -2712,7 +2726,13 @@ export async function start(provided?: Store) {
         if (action.genre === favorite(person.record)) choice.textContent += " ★ +6 eğlence";
       }
       const kind=action.activity;
-      if(kind && recipes[kind])choice.textContent+=" · 2 porsiyon";
+      if(kind && recipes[kind]){
+        choice.dataset.cook=String(index);
+        const reason=mealReason(kind);
+        choice.disabled=choice.disabled||!!reason;
+        choice.title=reason??"";
+        choice.textContent+=" · 2 porsiyon · "+meals.length+"/"+PANTRY_LIMIT+(reason?" · Dolap dolu":"");
+      }
       if(portions(kind))choice.textContent+=" · "+meals.length+" porsiyon hazır";
       if(requiresDark(kind)&&!darkSky(clock)){choice.disabled=true;choice.textContent+=" · 20.00–06.00";}
       if(kind==="study")choice.textContent+=" · "+(person.record.chessPractice??0)+"/10";
@@ -3867,6 +3887,7 @@ export async function start(provided?: Store) {
     if (elapsed >= 0.2) {
       if (selected) update(selected.record.needs, selected.record.emotion);
       checkCriticals();
+      updateCookingChoices();
       elapsed = 0;
     }
     showClock();
