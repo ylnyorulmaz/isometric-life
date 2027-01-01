@@ -1,0 +1,27 @@
+{
+  "id": "tavla",
+  "name": "Ceviz tavla masası",
+  "price": 95,
+  "size": [
+    3,
+    3
+  ],
+  "model": "tavla",
+  "interactions": [
+    {
+      "action": "Tavla taşlarını diz",
+      "duration": 8,
+      "manual": true,
+      "activity": "tavla-setup",
+      "fun": 12
+    },
+    {
+      "action": "Tavla oyna",
+      "duration": 18,
+      "manual": true,
+      "activity": "tavla-match",
+      "fun": 28,
+      "social": 20
+    }
+  ]
+}

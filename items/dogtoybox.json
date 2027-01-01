@@ -1,0 +1,19 @@
+{
+  "id": "dogtoybox",
+  "name": "Köpek oyuncak sepeti",
+  "price": 24,
+  "size": [
+    2,
+    2
+  ],
+  "model": "dogtoybox",
+  "interactions": [
+    {
+      "action": "Oyuncakları düzenle",
+      "duration": 7,
+      "manual": true,
+      "activity": "dog-tidy",
+      "fun": 9
+    }
+  ]
+}

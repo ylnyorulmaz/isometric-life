@@ -51,6 +51,7 @@ export function resetPose(rig: Rig, item?: Item) {
     prop.visible = false;
   }
   if (rig.yarn) { rest(rig.yarn); rig.yarn.visible=false; }
+  if (rig.dogToy) { rest(rig.dogToy); rig.dogToy.visible=false; }
   for (const part of Object.values(item?.parts ?? {})) if (part instanceof THREE.Object3D) rest(part);
 }
 

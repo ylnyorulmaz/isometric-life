@@ -61,6 +61,10 @@ export const careKinds = {
     gains: { fun: 17, social: 12, energy: -3 }, bond: 5, play: true,
     verb: "ile yün yumağı oynadı",
   },
+  "dog-ball": {
+    label:"Topla oyna", time:"20 sn", duration:20,
+    gains:{fun:20,social:14,energy:-4}, bond:6, play:true, verb:"ile top oynadı",
+  },
   play3: {
     label: "Oyun maratonu",
     time: "3 dk",
@@ -83,7 +87,7 @@ export const careKinds = {
   }
 >;
 export type CareKind = keyof typeof careKinds;
-export const careOrder = (Object.keys(careKinds) as CareKind[]).filter(k=>k!=="yarn");
+export const careOrder = (Object.keys(careKinds) as CareKind[]).filter(k=>k!=="yarn"&&k!=="dog-ball");
 
 export const careLabel = (kind: CareKind) =>
   careKinds[kind].label + " · " + careKinds[kind].time;
@@ -216,6 +220,14 @@ export function carePose(
       yarn.visible=true;
       yarn.position.set(.24*swing,.34+.13*Math.abs(Math.sin(t*5)),-body.position.z+.68);
       yarn.rotation.z=t*5;
+    }
+    if(kind==="dog-ball"&&f>.2&&rig.dogToy){
+      const toy=rig.dogToy;
+      toy.visible=true;
+      // Tease the toy at nose height, rolling it left and right near the
+      // dog rather than teleporting a pet through a wall.
+      toy.position.set(.28*swing,.45+.20*Math.abs(Math.sin(t*4)),-body.position.z+.74);
+      toy.rotation.z=t*4;
     }
   }
 }

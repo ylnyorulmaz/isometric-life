@@ -206,7 +206,7 @@ export function approachCells(
   const frontOnly = item.data.model === "computer" || item.data.model === "laundry" ||
     item.data.model === "fireplace" || item.data.model === "sewing" ||
     item.data.model === "piano" || item.data.model === "telescope" ||
-    item.data.model === "swing" || item.data.model === "turntable";
+    item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel";
   const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
   // Reserve a real seat on either side of the bench, even after rotation.
   const seats = item.data.model === "piano" || item.data.model === "swing"

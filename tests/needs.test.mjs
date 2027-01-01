@@ -11,8 +11,8 @@ import {
   mood,
   effect,
 } from "../src/needs.ts";
-import { layout } from "../src/catalog.ts";
-import { gridFor, pathTo } from "../src/navigation.ts";
+import { newParcel, footprint } from "../src/world.ts";
+import { gridFor, pathTo, approachCells } from "../src/navigation.ts";
 test("all needs decay by elapsed time, independently of frame rate", () => {
   const a = initialNeeds(),
     b = initialNeeds();
@@ -57,31 +57,29 @@ test("an urgent need overrides a high average mood", () => {
   s.hygiene = 5;
   assert.deepEqual(mood(s), { label: "Çok kötü", lowest: "hygiene" });
 });
-test("all six needs can be restored from reachable furniture", () => {
-  const entries = layout(
-    readdirSync("items")
-      .filter((f) => f.endsWith(".json"))
-      .map((f) => JSON.parse(readFileSync("items/" + f))),
-  );
-  const grid = gridFor(16, 16, entries);
-  for (const key of keys) {
-    const item = entries.find((o) =>
-      o.data.interactions.some((a) => effect(a, key) > 0),
-    );
-    assert.ok(item, key);
-    const { x, z, w, d } = item;
-    assert.ok(
-      [
-        [x - 1, z],
-        [x + w, z],
-        [x, z - 1],
-        [x, z + d],
-      ].some((goal) => pathTo(grid, [0, 0], goal).length),
-      key,
-    );
+test("all six needs can be restored from reachable furniture in each furnished starter house", () => {
+  const catalog = readdirSync("items")
+    .filter(f=>f.endsWith(".json"))
+    .map(f=>JSON.parse(readFileSync("items/"+f)));
+  // A build catalog is not a room: packing every optional object into the
+  // old 16×16 layout increasingly obscures routes that no player starts with.
+  for(const [preset,spawn] of [["home",[0,0]],["rooms",[10,7]]]){
+    const world=newParcel(preset,catalog);
+    const entries=world.instances.map(inst=>{
+      const data=catalog.find(d=>d.id===inst.defId);
+      const [w,d]=footprint(data,inst.rot);
+      return {...inst,w,d,data};
+    });
+    const grid=gridFor(world.lotW,world.lotD,entries.filter(i=>!i.data.wall));
+    for(const key of keys){
+      const reachable=entries.some(item=>
+        item.data.interactions.some(a=>effect(a,key)>0)&&
+        approachCells(item,spawn,world).some(goal=>grid.isWalkableAt(...goal)&&pathTo(grid,spawn,goal,world).length>0)
+      );
+      assert.ok(reachable,preset+" "+key);
+    }
   }
 });
-
 test("a missed meal reduces patience, full and hungry curves compose exactly", async () => {
   const { socialGains } = await import("../src/social.ts");
   const a = initialNeeds(),
