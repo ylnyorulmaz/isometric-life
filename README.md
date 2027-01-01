@@ -203,3 +203,15 @@ Eşya katkılarında `manual: true` olan eylemler için `activity` alanı mevcut
 - **Sebze bahçesi:** fideleri sula, toprağı havalandır veya domates toplayıp tadına bak; bahçe eylemlerinin kendine özgü karakter ve eşya animasyonları.
 
 Bu eylemler isteğe bağlı, oyuncu tarafından başlatılır; ihtiyaçlara ve günlüğe etkileri ancak tamamlanınca işlenir. Sebze yetiştirme takvimi, kıyafet envanteri veya gerçek mesaj gönderimi eklenmez. Dört iç mekân eşyasının önünde (döndürünce yeni ön kenarında) en az bir boş, erişilebilir kare bırak.
+
+### Müzik, gökyüzü ve bahçe zamanı
+
+İnşaat → Eşya koy üzerinden beş yeni eşya daha satın alınabilir:
+
+- **Ceviz konsol piyano:** egzersiz, serbest melodi denemesi ve iki kişilik dört el piyano; tuş hareketi ve kısa özgün Web Audio notaları.
+- **Pirinç teleskop:** gündüz manzara, 20.00–06.00 arasında yıldız ve birlikte gökyüzünü izleme; hareketli mercek gövdesi ve tripod.
+- **Ahşap ikili bahçe salıncağı:** tek başına sallanma, iki kişilik sohbet ve hafif salınarak dinlenme. Karakter ve koltuk aynı açıyla hareket eder.
+- **Retro pikap konsolu:** plak dinleme veya dansa davet; oluklu plak, hareketli iğne kolu ve kısa özgün sesler.
+- **Renkli yün sepeti:** yumağı sar veya evde bir kedi varsa onunla oyna. Kedinin bağı artar; eylem bitince eldeki yün kaybolur.
+
+Eylemler normal sıra ve kayıt kurallarını izler. Piyano ve salıncak iki ayrı ön koltuk karesi ister. Teleskopun gece eylemleri gündüz kullanılamaz. Yeni eşyalar var olan evlerin düzenini ve bütçesini değiştirmez. Önceki ocak, mangal, masa, gitar, bilgisayar, çamaşır makinesi, şömine, dikiş ve bahçe modelleri ile yeni objeler aynı sıcak minyatür sanat yönünü korur. Yeni görseller prosedüreldir; harici GLB veya telifli ses kaydı eklenmedi.

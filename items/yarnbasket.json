@@ -1,0 +1,19 @@
+{
+  "id": "yarnbasket",
+  "name": "Renkli yün sepeti",
+  "price": 55,
+  "size": [
+    1,
+    1
+  ],
+  "model": "yarnbasket",
+  "interactions": [
+    {
+      "action": "Yün yumağını sar",
+      "duration": 8,
+      "manual": true,
+      "activity": "yarn-wind",
+      "fun": 12
+    }
+  ]
+}

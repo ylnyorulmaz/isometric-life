@@ -35,17 +35,52 @@ const ring = (
   r: number,
 ) => shape(g, torus, color, x, y, z, r, r, r);
 const active = (t: number) => t > 0 && t < 1;
+const flameGold = new T.MeshStandardMaterial({
+  color: 0xffb94c,
+  emissive: 0xff8627,
+  emissiveIntensity: 0.55,
+  roughness: 0.9,
+});
+const flameRed = new T.MeshStandardMaterial({
+  color: 0xe86c31,
+  emissive: 0xe55219,
+  emissiveIntensity: 0.4,
+  roughness: 0.9,
+});
+const hearthGlow = new T.MeshStandardMaterial({
+  color: 0xe27038,
+  emissive: 0xd75522,
+  emissiveIntensity: 0.7,
+  roughness: 0.85,
+});
 
 function desk(g: Obj, color: number) {
   for (const x of [-0.83, 0.83])
     for (const z of [-0.74, 0.05]) b(g, wood, x, 0.57, z, 0.105, 1.14, 0.1);
   b(g, oak, 0, 1.18, -0.34, 1.9, 0.14, 1.06);
+  // Real plank edges and broken grain lines stay visible at isometric zoom.
+  b(g, 0xd28d5e, 0, 1.18, 0.192, 1.89, 0.048, 0.018);
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 3; j++)
+      b(
+        g,
+        i % 2 ? 0xbc7d50 : 0x91563a,
+        (j - 1) * 0.59 + 0.055 * Math.sin(i + j),
+        1.253,
+        -0.78 + i * 0.19,
+        0.38 + 0.08 * Math.sin(j * 3 + i),
+        0.004,
+        0.014,
+      );
+  b(g, wood, 0.61, 0.6, -0.32, 0.6, 0.05, 0.89);
   b(g, color, 0.61, 0.85, -0.32, 0.58, 0.49, 0.88);
   b(g, brass, 0.61, 0.9, 0.135, 0.2, 0.04, 0.05);
   for (const x of [-0.31, 0.31])
     for (const z of [0.36, 0.85]) b(g, wood, x, 0.31, z, 0.08, 0.62, 0.08);
   b(g, color, 0, 0.66, 0.61, 0.76, 0.12, 0.65);
   b(g, wood, 0, 0.94, 0.9, 0.69, 0.48, 0.09);
+  b(g, 0xc58763, 0, 1.15, 0.951, 0.69, 0.06, 0.015);
+  for (const x of [-0.28, 0.28]) b(g, cream, x, 0.726, 0.61, 0.016, 0.012, 0.6);
 }
 
 // All displays are modeled in geometry; no external images or video, no texture
@@ -57,6 +92,10 @@ export function computer(g: T.Group): Parts {
     b(s, slate, -0.18, 1.5, -0.57, 0.14, 0.26, 0.13);
     b(s, cream, -0.18, 1.88, -0.57, 1.28, 0.81, 0.27);
     b(s, slate, -0.18, 1.9, -0.42, 1.09, 0.61, 0.035);
+    b(s, 0xd6c4a3, -0.18, 1.58, -0.411, 1.13, 0.045, 0.02);
+    for (let i = 0; i < 5; i++)
+      b(s, 0xb7aa93, 0.48, 1.78 + i * 0.045, -0.56, 0.012, 0.018, 0.145);
+    b(s, 0xb3a58b, -0.15, 1.27, 0.135, 0.88, 0.027, 0.018);
     b(s, teal, 0.34, 1.52, -0.41, 0.07, 0.045, 0.03);
     b(s, cream, -0.15, 1.28, -0.015, 1.04, 0.067, 0.29);
     for (let y = 0; y < 3; y++)
@@ -75,6 +114,22 @@ export function computer(g: T.Group): Parts {
     ball(s, white, 0.58, 1.34, 0.08, 0.105, 0.065, 0.15);
     b(s, slate, 0.73, 0.47, -0.56, 0.3, 0.74, 0.52);
     b(s, teal, 0.73, 0.67, -0.286, 0.12, 0.055, 0.018);
+    for (let i = 0; i < 5; i++)
+      b(s, 0x75858b, 0.73, 0.36 + i * 0.042, -0.282, 0.17, 0.014, 0.012);
+    const cup = shape(
+      s,
+      cylinder,
+      rose,
+      -0.72,
+      1.34,
+      -0.42,
+      0.115,
+      0.17,
+      0.115,
+    );
+    shape(s, cylinder, 0x543a33, -0.72, 1.431, -0.42, 0.081, 0.012, 0.081);
+    const grip = ring(s, cream, -0.59, 1.35, -0.42, 0.061);
+    grip.rotation.y = Math.PI / 2;
   });
   const screen = group(g, -0.18, 1.9, -0.394);
   const game = group(screen),
@@ -151,6 +206,15 @@ export function laundry(g: T.Group): Parts {
     disc(s, brass, 0.54, 1.45, 0.87, 0.115, 0.07);
     b(s, cream, 0.56, 1.46, 0.91, 0.025, 0.09, 0.025);
     disc(s, dark, 0, 0.8, 0.825, 0.59, 0.058);
+    for (const side of [-1, 1]) {
+      b(s, 0xc0c6bc, side * 0.895, 0.81, 0, 0.012, 1.2, 1.29);
+      for (let i = 0; i < 3; i++)
+        b(s, 0xa8b1ad, side * 0.903, 0.58 + i * 0.19, 0, 0.01, 0.023, 1.14);
+    }
+    for (let j = 0; j < 5; j++)
+      b(s, cream, -0.61 + j * 0.067, 1.465, 0.895, 0.038, 0.055, 0.012);
+    b(s, white, 0.03, 1.46, 0.874, 0.18, 0.087, 0.023);
+    b(s, 0xb8bdb1, 0, 0.16, 0.821, 1.52, 0.055, 0.035);
     ring(s, slate, 0, 0.8, 0.88, 0.58);
     for (const x of [-0.71, 0.71])
       for (const z of [-0.63, 0.63]) b(s, slate, x, 0.045, z, 0.19, 0.09, 0.19);
@@ -238,10 +302,38 @@ export function fireplace(g: T.Group): Parts {
           0.18,
           0.79,
         );
-        b(s, cream, side * 0.7, y + 0.1, 0.36, 0.44, 0.022, 0.013);
+        b(s, 0xcba98b, side * 0.7, y + 0.1, 0.36, 0.44, 0.022, 0.013);
+        b(
+          s,
+          0xcba98b,
+          side * 0.7 + (row % 2 ? 0.11 : -0.1),
+          y,
+          0.362,
+          0.014,
+          0.173,
+          0.016,
+        );
+        for (const zz of [-0.21, 0.16])
+          b(
+            s,
+            0xcba98b,
+            side * 0.942,
+            y,
+            zz + (row % 2 ? 0.075 : 0),
+            0.013,
+            0.174,
+            0.014,
+          );
       }
     b(s, 0xaf7255, 0, 1.41, -0.04, 1.84, 0.35, 0.8);
     b(s, oak, 0, 1.65, -0.04, 1.99, 0.15, 0.92);
+    for (let i = 0; i < 6; i++) {
+      b(s, 0xcba98b, (i - 2.5) * 0.28, 1.41, 0.368, 0.013, 0.29, 0.012);
+      b(s, 0x8e573d, 0, 1.726, -0.38 + i * 0.13, 1.65, 0.005, 0.013);
+    }
+    b(s, 0x857565, 0, 0.155, 0.11, 1.26, 0.055, 0.69);
+    for (let i = 0; i < 5; i++)
+      b(s, slate, (i - 2) * 0.185, 0.255, 0.13, 0.025, 0.045, 0.46);
     b(s, dark, 0, 0.2, 0.04, 1.19, 0.14, 0.65);
     for (let i = 0; i < 3; i++) {
       b(s, 0x73472f, (i - 1) * 0.21, 0.31, 0.12, 0.69, 0.12, 0.13).rotation.y =
@@ -269,7 +361,9 @@ export function fireplace(g: T.Group): Parts {
   const sparks = Array.from({ length: 4 }, () =>
     ball(flame, 0xffdf92, 0, 0, 0, 0.035, 0.04, 0.024),
   );
+  tongues.forEach((m, i) => (m.material = i % 2 ? flameGold : flameRed));
   const glow = b(g, 0xb95430, 0, 0.23, 0.13, 0.88, 0.045, 0.38);
+  glow.material = hearthGlow;
   function play(t: number) {
     flame.visible = active(t);
     glow.visible = active(t);
@@ -301,6 +395,15 @@ export function sewing(g: T.Group): Parts {
     b(s, teal, -0.03, 1.94, -0.29, 1.2, 0.28, 0.4);
     b(s, teal, 0.49, 1.72, -0.29, 0.22, 0.55, 0.4);
     b(s, brass, 0.49, 1.47, -0.04, 0.18, 0.14, 0.07);
+    b(s, 0x6caaa0, -0.03, 2.085, -0.29, 1.16, 0.048, 0.38);
+    b(s, cream, -0.13, 1.94, -0.082, 0.4, 0.077, 0.012);
+    for (let i = 0; i < 3; i++) {
+      const knob = disc(s, brass, -0.24 + i * 0.14, 1.84, -0.073, 0.045, 0.026);
+      knob.rotation.x = Math.PI / 2;
+    }
+    b(s, 0x86a59c, -0.49, 1.62, -0.076, 0.2, 0.48, 0.018);
+    b(s, brass, 0.44, 1.59, -0.063, 0.032, 0.29, 0.02);
+    b(s, slate, 0.44, 1.43, 0.017, 0.2, 0.028, 0.25);
     b(s, slate, 0.49, 1.42, -0.08, 0.15, 0.05, 0.24);
     b(s, cream, 0.1, 2.105, -0.28, 0.11, 0.13, 0.1);
     for (let i = 0; i < 4; i++)
@@ -325,8 +428,16 @@ export function sewing(g: T.Group): Parts {
   const spool = group(g, 0.1, 2.14, -0.28);
   b(spool, rose, 0, 0, 0, 0.16, 0.14, 0.14);
   b(spool, cream, 0, 0.083, 0, 0.2, 0.026, 0.18);
+  for (let i = 0; i < 5; i++) {
+    const wind = ring(spool, 0xa84f50, 0, -0.052 + i * 0.025, 0, 0.079);
+    wind.rotation.x = Math.PI / 2;
+  }
+  b(g, rose, 0.3, 1.94, -0.015, 0.008, 0.53, 0.008).rotation.z = -0.34;
   const fabric = group(g, 0.31, 1.365, 0.02);
   b(fabric, 0xb5cbac, 0, 0.015, 0, 0.73, 0.055, 0.56);
+  for (let i = 0; i < 4; i++)
+    b(fabric, 0x819b81, (i - 1.5) * 0.16, 0.044, 0, 0.012, 0.005, 0.51);
+  b(fabric, cream, 0, 0.046, 0.257, 0.64, 0.008, 0.014);
   const patch = b(fabric, rose, -0.08, 0.047, 0, 0.25, 0.026, 0.24);
   const stitches = Array.from({ length: 10 }, (_, i) =>
     b(fabric, cream, 0.14, 0.052, -0.22 + i * 0.047, 0.027, 0.009, 0.024),
@@ -350,6 +461,23 @@ export function vegetablebed(g: T.Group): Parts {
     b(s, 0x614332, 0, 0.35, 0, 2.62, 0.07, 1.6);
     for (const x of [-1.4, 1.4]) b(s, oak, x, 0.28, 0, 0.14, 0.45, 1.88);
     for (const z of [-0.87, 0.87]) b(s, oak, 0, 0.28, z, 2.9, 0.45, 0.14);
+    for (const z of [-0.945, 0.945])
+      for (let i = 0; i < 3; i++) {
+        b(s, 0x815438, 0, 0.16 + i * 0.13, z, 2.72, 0.012, 0.008);
+        for (const x of [-1.18, 1.18])
+          ball(s, brass, x, 0.16 + i * 0.13, z, 0.022, 0.022, 0.009);
+      }
+    for (let i = 0; i < 12; i++)
+      ball(
+        s,
+        i % 2 ? 0x8c6347 : 0x4c3a31,
+        -1.18 + (i % 6) * 0.43,
+        0.411,
+        i < 6 ? -0.67 : 0.69,
+        0.034,
+        0.024,
+        0.028,
+      );
     for (let x = -1; x <= 1; x++)
       for (let z = -1; z <= 1; z++)
         b(s, 0x76503b, x * 0.85, 0.403, z * 0.51, 0.65, 0.045, 0.035);

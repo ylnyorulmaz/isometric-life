@@ -1,3 +1,4 @@
+import { leisurePose } from "./leisurePose.ts";
 import { hobbyPose } from "./hobbyPose.ts";
 import type { character } from "./actor.ts";
 import type { Item } from "./items.ts";
@@ -20,6 +21,10 @@ export function activityPose(
     dz = item.z + item.d / 2 - actor.position.z;
   const beat = Math.sin(t * Math.PI * 4);
   actor.rotation.y = Math.atan2(dx, dz);
+  if (leisurePose(r, item, kind, t, duration, f, partner)) {
+    if (!partner) item.parts.play?.(t / duration, kind, body);
+    return;
+  }
   if (hobbyPose(r, item, kind, t, f)) {
     item.parts.play?.(t / duration, kind, body);
     return;

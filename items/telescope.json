@@ -1,0 +1,36 @@
+{
+  "id": "telescope",
+  "name": "Pirinç teleskop",
+  "price": 230,
+  "size": [
+    2,
+    2
+  ],
+  "model": "telescope",
+  "interactions": [
+    {
+      "action": "Manzarayı incele",
+      "duration": 10,
+      "manual": true,
+      "activity": "scope-view",
+      "fun": 14
+    },
+    {
+      "action": "Yıldızları izle",
+      "duration": 15,
+      "manual": true,
+      "activity": "scope-stars",
+      "fun": 27,
+      "energy": -2
+    },
+    {
+      "action": "Birlikte gökyüzüne bak",
+      "duration": 18,
+      "manual": true,
+      "activity": "scope-duet",
+      "fun": 25,
+      "social": 20
+    }
+  ],
+  "outdoor": true
+}

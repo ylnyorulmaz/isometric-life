@@ -1,0 +1,37 @@
+{
+  "id": "swing",
+  "name": "Ahşap ikili bahçe salıncağı",
+  "price": 210,
+  "size": [
+    4,
+    3
+  ],
+  "model": "swing",
+  "interactions": [
+    {
+      "action": "Sallan",
+      "duration": 12,
+      "manual": true,
+      "activity": "swing-solo",
+      "fun": 27,
+      "energy": -3
+    },
+    {
+      "action": "Birlikte sallan ve sohbet et",
+      "duration": 16,
+      "manual": true,
+      "activity": "swing-chat",
+      "fun": 28,
+      "social": 23
+    },
+    {
+      "action": "Salıncakta dinlen",
+      "duration": 16,
+      "manual": true,
+      "activity": "swing-rest",
+      "energy": 15,
+      "fun": 11
+    }
+  ],
+  "outdoor": true
+}
