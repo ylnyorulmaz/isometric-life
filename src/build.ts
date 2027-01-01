@@ -232,7 +232,7 @@ export function openBuild(host: BuildHost) {
       budget +
       " · " +
       (tool === "erase" && !host.wallet.sandbox
-        ? "Satış %60 · Ücretsiz eşyalar 0 ₺"
+        ? "Satış %60 · Ücretsiz eşyalar " + money(0)
         : selected ? selected.name + " · Yerleştirmek için zemine dokun" : hints[tool]);
     const eraseTool = toolButtons.find((t) => t.id === "erase")!;
     eraseTool.button.textContent = host.wallet.sandbox ? "Sil" : "Sat";

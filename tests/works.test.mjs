@@ -56,7 +56,7 @@ test("gift changes ownership once, tension colors memories, sale cannot be repea
   assert.ok(!sellWork(a, w, wallet, 3));
   assert.ok(sellWork(b, w, wallet, 3));
   assert.ok(!sellWork(b, w, wallet, 3));
-  assert.equal(wallet.balance, 1200 + price(w));
+  assert.equal(wallet.balance, 1000 + price(w));
   assert.equal(wallet.ledger.length, 1);
 });
 function until(h, condition) {
@@ -117,7 +117,7 @@ test("market demand is shared across sellers, persists and resets the next day",
   assert.ok(gift(a, b, second));
   w = readWallet(w, []);
   assert.ok(sellWork(b, second, w, 1));
-  assert.equal(w.balance, 1200 + price(first) + Math.floor(price(second) / 2));
+  assert.equal(w.balance, 1000 + price(first) + Math.floor(price(second) / 2));
   w = readWallet(w, []);
   for (let i = 0; i < 2; i++) {
     const extra = createWork(a, "paint", 1);

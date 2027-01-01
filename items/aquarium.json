@@ -1,7 +1,7 @@
 {
   "id": "aquarium",
   "name": "Akvaryum",
-  "price": 155,
+  "price": 85,
   "size": [2, 1],
   "model": "aquarium",
   "interactions": [

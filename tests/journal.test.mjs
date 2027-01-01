@@ -105,3 +105,10 @@ test("evicted daily history becomes a compact archive and survives reload", () =
   assert.equal(legacy.archive[0].highlights.length, 4);
   assert.equal(legacy.events.length, MAX_EVENTS);
 });
+
+test("old generated Turkish-lira labels display as SL; handwritten notes are unchanged", () => {
+  const b=readJournal({pages:{0:"100 ₺ notum"},events:[{minute:1,text:"Ev giderleri · 40 ₺"}],archive:{0:{count:1,highlights:["Bakiye 1.200 ₺"]}}});
+  assert.equal(b.events[0].text,"Ev giderleri · 40 S\u0338");
+  assert.equal(b.archive[0].highlights[0],"Bakiye 1.200 S\u0338");
+  assert.equal(b.pages[0],"100 ₺ notum");
+});

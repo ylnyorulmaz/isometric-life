@@ -1,7 +1,7 @@
 {
   "id": "table",
   "name": "Sehpa",
-  "price": 95,
+  "price": 50,
   "size": [3, 2],
   "position": [6, 8],
   "model": "table",

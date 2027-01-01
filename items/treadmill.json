@@ -1,7 +1,7 @@
 {
   "id": "treadmill",
   "name": "Koşu bandı",
-  "price": 300,
+  "price": 320,
   "size": [2, 3],
   "model": "treadmill",
   "interactions": [

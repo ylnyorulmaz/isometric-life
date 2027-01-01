@@ -1,7 +1,7 @@
 {
   "id": "tv",
   "name": "Televizyon",
-  "price": 240,
+  "price": 200,
   "size": [3, 1],
   "model": "tv",
   "interactions": [

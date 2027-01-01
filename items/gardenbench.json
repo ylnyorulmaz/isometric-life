@@ -2,7 +2,7 @@
   "id": "gardenbench",
   "outdoor": true,
   "name": "Bahçe bankı",
-  "price": 45,
+  "price": 75,
   "size": [3, 1],
   "model": "gardenbench",
   "interactions": [

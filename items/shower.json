@@ -1,7 +1,7 @@
 {
   "id": "shower",
   "name": "Duşakabin",
-  "price": 270,
+  "price": 210,
   "size": [2, 2],
   "model": "shower",
   "interactions": [

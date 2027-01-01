@@ -1,3 +1,4 @@
+import { historicalMoney } from "./currency.ts";
 import { MINUTES_PER_DAY } from "./time.ts";
 
 export type Moment = { minute: number; text: string; routine?: string; count?: number };
@@ -48,8 +49,8 @@ export function readJournal(raw?: Partial<Journal>): Journal {
         )
         .map(({ minute, text, routine, count }) =>
           typeof routine === "string" && routine.length > 0 && routine.length <= 100
-            ? { minute, text, routine, count: count && Number.isSafeInteger(count) && count > 0 ? Math.min(9999, count) : 1 }
-            : { minute, text })
+            ? { minute, text: historicalMoney(text), routine, count: count && Number.isSafeInteger(count) && count > 0 ? Math.min(9999, count) : 1 }
+            : { minute, text: historicalMoney(text) })
     : [];
   const book: Journal = { pages, events };
   if (raw?.archive && typeof raw.archive === "object" && !Array.isArray(raw.archive)) {
@@ -59,7 +60,7 @@ export function readJournal(raw?: Partial<Journal>): Journal {
       (book.archive ??= {})[day] = {
         count: a.count,
         highlights: Array.isArray(a.highlights)
-          ? [...new Set(a.highlights.filter((t): t is string => typeof t === "string" && !!t.trim()))].slice(-MAX_HIGHLIGHTS)
+          ? [...new Set(a.highlights.filter((t): t is string => typeof t === "string" && !!t.trim()))].slice(-MAX_HIGHLIGHTS).map(historicalMoney)
           : [],
       };
     }
@@ -89,6 +90,6 @@ export function recordMoment(book: Journal, clock: number, text: string, routine
     )
   )
     return;
-  book.events.push(routine ? { minute, text, routine, count: 1 } : { minute, text });
+  book.events.push(routine ? { minute, text, routine, count: 1 } : { minute, text: historicalMoney(text) });
   trim(book, minute);
 }

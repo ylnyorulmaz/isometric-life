@@ -4,7 +4,7 @@
   "position": [1, 3],
   "size": [2, 2],
   "model": "fridge",
-  "price": 150,
+  "price": 230,
   "interactions": [
     {
       "action": "Yemek ye",

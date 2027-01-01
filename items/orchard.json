@@ -2,7 +2,7 @@
   "id": "orchard",
   "outdoor": true,
   "name": "Elma ağacı",
-  "price": 65,
+  "price": 45,
   "size": [3, 3],
   "model": "orchard",
   "interactions": [

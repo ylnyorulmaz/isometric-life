@@ -1,7 +1,7 @@
 {
   "id": "plant",
   "name": "Bitki",
-  "price": 45,
+  "price": 25,
   "size": [2, 2],
   "position": [1, 11],
   "model": "plant",

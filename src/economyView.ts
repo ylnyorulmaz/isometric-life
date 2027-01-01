@@ -14,6 +14,7 @@ import {
   type Career,
   type Wallet,
 } from "./economy.ts";
+import { CURRENCY_NAME, CURRENCY_CODE, SUPPORT_FLOOR } from "./currency.ts";
 import { MINUTES_PER_DAY } from "./time.ts";
 
 export function showEconomy(
@@ -44,12 +45,12 @@ export function showEconomy(
     const shift = attendance(c, home, day);
     const k = c.job;
     job.disabled = !!shift;
-    el("balance").textContent = money(w.balance);
+    el("balance").textContent = money(w.balance) + " · " + CURRENCY_NAME + " (" + CURRENCY_CODE + ")";
     el("bills").textContent = w.sandbox
       ? "Bütçe donduruldu. Ücretsiz eşyalar satılamaz."
       : "Gece yarısı ev gideri " +
         money(expenses(count)) +
-        " · 45 ₺ altına düşersen mahalle destek olur.";
+        " · " + money(SUPPORT_FLOOR) + " altına düşersen mahalle destek olur.";
     el("shift").textContent = k
       ? [
           ranks[rank(c, k)],

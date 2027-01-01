@@ -1,7 +1,7 @@
 {
   "id": "tea",
   "name": "Çay köşesi",
-  "price": 85,
+  "price": 35,
   "size": [2, 1],
   "model": "tea",
   "interactions": [

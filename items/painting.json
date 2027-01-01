@@ -1,7 +1,7 @@
 {
   "id": "painting",
   "name": "Manzara tablosu",
-  "price": 90,
+  "price": 50,
   "size": [1, 1],
   "wall": true,
   "model": "painting",

@@ -1,3 +1,6 @@
+import { START_BALANCE, SUPPORT_FLOOR } from "./currency.ts";
+export { money } from "./currency.ts";
+import { money } from "./currency.ts";
 import type { Action } from "./catalog.ts";
 import type { Item } from "./items.ts";
 import { MINUTES_PER_DAY } from "./time.ts";
@@ -102,7 +105,50 @@ export function readCareer(raw?: Partial<Career>): Career {
     attendance,
   };
 }
-export const money = (n: number) => n.toLocaleString("tr-TR") + " ₺";
+// Maximum prices from the previous catalog. Old purchased furniture keeps
+// the recorded resale amount rather than losing value during the price change.
+const previousPrices: Record<string, number> = {
+  "aquarium": 155,
+  "bed": 400,
+  "chess": 155,
+  "coffee": 165,
+  "computer": 280,
+  "dining": 145,
+  "easel": 120,
+  "fireplace": 240,
+  "fridge": 150,
+  "gardenbench": 45,
+  "grill": 125,
+  "guitar": 115,
+  "laundry": 225,
+  "lavender": 10,
+  "mirror": 60,
+  "orchard": 65,
+  "painting": 90,
+  "phone": 150,
+  "photos": 40,
+  "piano": 360,
+  "plant": 45,
+  "range": 190,
+  "sewing": 180,
+  "shelf": 210,
+  "shower": 270,
+  "sink": 150,
+  "sofa": 350,
+  "stereo": 135,
+  "stool": 80,
+  "swing": 210,
+  "table": 95,
+  "tea": 85,
+  "telescope": 230,
+  "toilet": 150,
+  "treadmill": 300,
+  "turntable": 195,
+  "tv": 240,
+  "vegetablebed": 85,
+  "yarnbasket": 55
+};
+
 export function readWallet(
   raw: Partial<Wallet> | undefined,
   items: Pick<Item, "uid" | "data">[],
@@ -110,8 +156,9 @@ export function readWallet(
 ): Wallet {
   const resale: Record<string, number> = {};
   for (const i of items) {
-    const limit = Math.floor(Math.ceil(i.data.price) * 0.6);
-    const amount = raw ? raw.resale?.[i.uid] : limit;
+    const current = Math.ceil(i.data.price);
+    const limit = Math.floor(Math.max(current, previousPrices[i.data.id] ?? 0) * 0.6);
+    const amount = raw ? raw.resale?.[i.uid] : Math.floor(current * 0.6);
     if (valid(amount) && amount > 0) resale[i.uid] = Math.min(limit, amount);
   }
   return {
@@ -119,7 +166,7 @@ export function readWallet(
       raw?.market && valid(raw.market.day) && valid(raw.market.sold)
         ? { day: raw.market.day, sold: Math.min(offers.length, raw.market.sold) }
         : undefined,
-    balance: valid(raw?.balance) ? raw.balance : 1200,
+    balance: valid(raw?.balance) ? raw.balance : START_BALANCE,
     sandbox: raw ? raw.sandbox === true : legacy,
     resale,
     ledger: Array.isArray(raw?.ledger)
@@ -169,8 +216,8 @@ export function settle(w: Wallet, day: number, residents: number) {
   if (w.sandbox) return;
   const charge = Math.min(w.balance, expenses(residents));
   post(w, day, "Ev giderleri", -charge);
-  // A basic plant costs 45. Preserve a way back into paid work on empty lots.
-  if (w.balance < 45) post(w, day, "Mahalle desteği", 45 - w.balance);
+  // Preserve a way back into paid work on empty lots (including a basic plant).
+  if (w.balance < SUPPORT_FLOOR) post(w, day, "Mahalle desteği", SUPPORT_FLOOR - w.balance);
   return charge;
 }
 export const level = (c: Career, k: Trade) =>

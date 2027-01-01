@@ -1,7 +1,7 @@
 {
   "id": "shelf",
   "name": "Kitaplık",
-  "price": 210,
+  "price": 90,
   "size": [3, 1],
   "position": [12, 1],
   "model": "shelf",

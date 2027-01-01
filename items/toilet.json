@@ -4,7 +4,7 @@
   "position": [9, 1],
   "size": [1, 2],
   "model": "toilet",
-  "price": 150,
+  "price": 110,
   "interactions": [
     {
       "action": "Tuvaleti kullan",
