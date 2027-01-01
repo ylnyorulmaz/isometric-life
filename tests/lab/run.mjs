@@ -17,7 +17,7 @@ const base = {
   calendarStart: "2026-01-01",
   timeZone: "UTC",
   companionSeeded: true,
-  wallet: { balance: 1200, sandbox: false },
+  wallet: { balance: 1000, sandbox: false },
 };
 const home = (seed, world, characters) =>
   household(
@@ -51,7 +51,7 @@ export async function offlineAudit() {
       { savedAt: now - hours * 3600000, paused: true, speed: 10 },
       [{ name: "Ada", createdAt: 1, needs: meters(100) }],
     );
-    if (h.clock !== START_CLOCK || h.wallet.balance !== 1200)
+    if (h.clock !== START_CLOCK || h.wallet.balance !== 1000)
       throw Error("Çevrimdışı saat veya bakiye değişti");
     const needs = { ...h.people[0].record.needs };
     for (const k of keys) {

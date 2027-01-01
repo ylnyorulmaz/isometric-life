@@ -56,7 +56,7 @@ test("CI balance regression: reproducible art shift, ledger, demand and pets", a
   assert.equal(a.economy.sales, 2);
   assert.equal(a.economy.expenses, 40);
   assert.deepEqual(a.economy.dailyBalances, [a.economy.end]);
-  assert.ok(a.economy.end > 1200 && a.economy.end < 1300);
+  assert.ok(a.economy.end > 1000 && a.economy.end < 1100);
   assert.ok(a.robot.cleaned > 0);
   assert.deepEqual(
     a.animals.map((x) => x.breed),
@@ -76,7 +76,7 @@ test("one resident, no companion injection, no unearned income", async () => {
   });
   assert.equal(a.residents.length, 1);
   assert.equal(a.animals.length, 0);
-  assert.equal(a.economy.end, 1170);
+  assert.equal(a.economy.end, 970);
   assert.equal(a.stalls, 0);
 });
 

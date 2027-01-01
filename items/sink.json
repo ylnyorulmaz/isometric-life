@@ -4,7 +4,7 @@
   "position": [5, 1],
   "size": [2, 1],
   "model": "sink",
-  "price": 150,
+  "price": 90,
   "interactions": [
     { "action": "Yıkan", "duration": 3, "hygiene": 45, "animation": "wash" },
     {"action": "Diş fırçala", "animation": "wash", "duration": 4, "manual": true, "hygiene": 24, "fun": 2},

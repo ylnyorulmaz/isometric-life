@@ -1,7 +1,7 @@
 {
   "id": "bed",
   "name": "Yatak",
-  "price": 400,
+  "price": 220,
   "size": [2, 4],
   "position": [13, 11],
   "model": "bed",

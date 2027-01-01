@@ -1,7 +1,7 @@
 {
   "id": "mirror",
   "name": "Ayna",
-  "price": 60,
+  "price": 45,
   "size": [1, 1],
   "wall": true,
   "model": "mirror",
