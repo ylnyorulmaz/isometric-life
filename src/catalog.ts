@@ -16,7 +16,10 @@ export const animations = [
   "look",
 ] as const;
 export type Animation = (typeof animations)[number];
+export const activities = ["eggs", "soup", "cake", "skewer", "grill", "dine", "eat", "breakfast", "chess", "study", "solo", "dance"] as const;
+export type Activity = typeof activities[number];
 export type Action = {
+  activity?: Activity;
   animation?: Animation;
   genre?: Genre;
   manual?: boolean;
@@ -72,6 +75,7 @@ export function layout(definitions: Definition[]) {
       if (!label(a.action) || !Number.isFinite(a.duration) || a.duration <= 0)
         fail("action/duration");
       for (const [key, value] of Object.entries(a)) {
+        if (key === "activity" && a.manual && activities.includes(value as Activity)) continue;
         if (key === "manual" && typeof value === "boolean") continue;
         if (key === "genre" && a.animation === "read" && typeof value === "string" && Object.hasOwn(genres, value)) continue;
         if (key === "animation") {

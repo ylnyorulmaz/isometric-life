@@ -1,0 +1,27 @@
+{
+  "id": "chess",
+  "name": "Ceviz satranç masası",
+  "price": 155,
+  "size": [
+    3,
+    3
+  ],
+  "model": "chess",
+  "interactions": [
+    {
+      "action": "Satranç oyna",
+      "duration": 16,
+      "manual": true,
+      "activity": "chess",
+      "fun": 30,
+      "social": 17
+    },
+    {
+      "action": "Açılış çalış",
+      "duration": 8,
+      "manual": true,
+      "activity": "study",
+      "fun": 14
+    }
+  ]
+}

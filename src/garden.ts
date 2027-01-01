@@ -148,6 +148,7 @@ export function surround(
     [X - 8, Z - 2],
   ])
     plant("lavender", x, z);
+  if (w.parcelId === "rooms") plant("grill", X - 12, Z - 3);
 }
 
 // Move the façade one tile towards the street, carrying its doors and trim.

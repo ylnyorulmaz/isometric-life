@@ -1,0 +1,27 @@
+{
+  "id": "grill",
+  "name": "Bahçe mangalı",
+  "price": 125,
+  "size": [
+    2,
+    2
+  ],
+  "model": "grill",
+  "interactions": [
+    {
+      "action": "Sebze şiş hazırla",
+      "duration": 8,
+      "manual": true,
+      "activity": "skewer",
+      "fun": 10
+    },
+    {
+      "action": "Köfte ızgara yap",
+      "duration": 10,
+      "manual": true,
+      "activity": "grill",
+      "fun": 9
+    }
+  ],
+  "outdoor": true
+}

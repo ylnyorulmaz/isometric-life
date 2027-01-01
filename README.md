@@ -179,3 +179,14 @@ Run `npm run simulate -- --mode all --days 7 --people 2 --seed 17` after
 `npm ci` on Node 24. The lab runs the real game loop in memory without a
 browser, network service or player save. See [Simulation Lab](SIMULATION.md)
 for repeatable trials, JSON output, metrics and the first balance audit.
+
+### Sofra, satranç ve müzik
+
+Yeni odalı evde ocak, sofra, satranç masası, gitar ve bahçe mangalı hazır gelir. Mevcut kayıtların yerleşimi korunur. Bu evlerde İnşaat → Eşya koy üzerinden ekleyebilirsin. Sofra ve satranç için iki sandalyenin arkasında birer boş kare bırak.
+
+- Bir tarif iki porsiyon verir. Evde en fazla 12 porsiyon saklanır. Sofrada tek başına veya birini davet ederek sırayla tüketebilirsin. Kahvaltı her zaman hazırdır.
+- Satrançta açılış çalışmak kazanma şansını artırır. Maç sonucu beceri ve şansla hesaplanır. Rakip seçerken önceki skor görünür.
+- Gitarda tek başına çalabilir veya bir Sude’yi dansa çağırabilirsin.
+- Menü → Sosyalleş bölümünde ilişkiyi seç. Okun solundaki kişinin sağdaki kişiye göre rolünü belirlersin. Karşı tarafın rolü otomatik güncellenir. Yakınlık ve güven ayrı gelişir.
+
+Eşya katkılarında `manual: true` olan eylemler için `activity` alanı mevcut davranışlardan birini seçer. Örnekler için `items/dining.json` ve `items/guitar.json` dosyalarına bak. Yeni davranış türleri TypeScript ve şema değişikliği gerektirir.

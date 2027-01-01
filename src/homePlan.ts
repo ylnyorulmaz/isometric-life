@@ -88,13 +88,17 @@ function floors() {
 // [defId, x, z]. Rotation 0 everywhere: beds have the headboard at the back
 // wall and the sofa faces the street.
 const furniture: [string, number, number][] = [
+  ["range", 6, 0],
+  ["dining", 8, 12],
+  ["chess", 15, 13],
+  ["guitar", 21, 14],
   ["fridge", 2, 0],
   ["tea", 4, 0],
   ["coffee", 0, 5],
   ["shower", 10, 3],
   ["tv", 7, 9],
   ["aquarium", 21, 16],
-  ["plant", 6, 0],
+  ["plant", 16, 1],
   ["table", 2, 3],
   ["stool", 5, 3],
   ["toilet", 8, 0],
@@ -107,7 +111,7 @@ const furniture: [string, number, number][] = [
   ["shelf", 8, 16],
   ["plant", 0, 16],
   ["shelf", 14, 17],
-  ["table", 13, 12],
+  ["table", 12, 10],
   ["treadmill", 19, 13],
   ["easel", 22, 10],
   // Hung on the walls; each picks the wall beside its cell.

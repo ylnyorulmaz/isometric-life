@@ -11,7 +11,7 @@ import { isCell } from "./state.ts";
 // People are found by createdAt, items by uid and pets by name.
 export type SavedOrder = { label: string } & (
   | { type: "need"; need: Need; animation?: Animation }
-  | { type: "item"; uid: string; index: number }
+  | { type: "item"; uid: string; index: number; guest?: number }
   | { type: "walk"; goal: Cell; run?: boolean }
   | { type: "social"; with: number; kind: Social }
   | { type: "pet"; pet: string; kind: CareKind }
@@ -23,6 +23,7 @@ export type SavedDoing =
       index: number;
       remaining: number;
       elapsed: number;
+      guest?: number;
       overnight?: boolean;
     }
   | { type: "social"; with: number; kind: Social; remaining: number }
@@ -67,7 +68,7 @@ function readOrder(v: unknown): SavedOrder | undefined {
       };
     case "item":
       if (!text(v.uid) || !index(v.index)) return;
-      return { type: "item", label, uid: v.uid, index: v.index };
+      return { type: "item", label, uid: v.uid, index: v.index, ...(stamp(v.guest) && {guest:v.guest}) };
     case "walk":
       if (!isCell(v.goal)) return;
       return {
@@ -97,6 +98,7 @@ function readDoing(v: unknown): SavedDoing | undefined {
         index: v.index,
         remaining: v.remaining as number,
         elapsed: v.elapsed as number,
+        ...(stamp(v.guest) && {guest:v.guest}),
         ...(typeof v.overnight === "boolean" ? {overnight:v.overnight} : {}),
       };
     case "social":

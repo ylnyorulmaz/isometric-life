@@ -1,0 +1,27 @@
+{
+  "id": "guitar",
+  "name": "Akustik gitar",
+  "price": 115,
+  "size": [
+    2,
+    1
+  ],
+  "model": "guitar",
+  "interactions": [
+    {
+      "action": "Gitar çal",
+      "duration": 12,
+      "manual": true,
+      "activity": "solo",
+      "fun": 21
+    },
+    {
+      "action": "Çal ve dansa davet et",
+      "duration": 16,
+      "manual": true,
+      "activity": "dance",
+      "fun": 31,
+      "social": 21
+    }
+  ]
+}
