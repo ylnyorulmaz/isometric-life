@@ -1,0 +1,29 @@
+{
+  "id": "turntable",
+  "name": "Retro pikap konsolu",
+  "price": 195,
+  "size": [
+    2,
+    2
+  ],
+  "model": "turntable",
+  "interactions": [
+    {
+      "action": "Plak dinle",
+      "duration": 14,
+      "manual": true,
+      "activity": "vinyl-listen",
+      "fun": 24,
+      "energy": 3
+    },
+    {
+      "action": "Birlikte plakla dans et",
+      "duration": 16,
+      "manual": true,
+      "activity": "vinyl-dance",
+      "fun": 30,
+      "social": 20,
+      "energy": -5
+    }
+  ]
+}

@@ -56,6 +56,11 @@ export const careKinds = {
     gains: { fun: 12, social: 8, energy: -3 }, bond: 4, play: true,
     verb: "ile pati verme alıştırması yaptı",
   },
+  yarn: {
+    label: "Yün yumağıyla oyna", time: "18 sn", duration: 18,
+    gains: { fun: 17, social: 12, energy: -3 }, bond: 5, play: true,
+    verb: "ile yün yumağı oynadı",
+  },
   play3: {
     label: "Oyun maratonu",
     time: "3 dk",
@@ -78,7 +83,7 @@ export const careKinds = {
   }
 >;
 export type CareKind = keyof typeof careKinds;
-export const careOrder = Object.keys(careKinds) as CareKind[];
+export const careOrder = (Object.keys(careKinds) as CareKind[]).filter(k=>k!=="yarn");
 
 export const careLabel = (kind: CareKind) =>
   careKinds[kind].label + " · " + careKinds[kind].time;
@@ -206,5 +211,11 @@ export function carePose(
     body.rotation.z = 0.06 * swing * f;
     head.rotation.y = 0.25 * swing * f;
     rig.expression[1] = 0.4 * Math.max(0, Math.sin(t * 6)) * f;
+    if(kind==="yarn" && f>.2 && rig.yarn){
+      const yarn=rig.yarn;
+      yarn.visible=true;
+      yarn.position.set(.24*swing,.34+.13*Math.abs(Math.sin(t*5)),-body.position.z+.68);
+      yarn.rotation.z=t*5;
+    }
   }
 }

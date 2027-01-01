@@ -19,7 +19,8 @@ export const recipes: Partial<Record<Activity, string>> = {
 export const portions = (k?: Activity) =>
   k === "dine" ? 2 : k === "eat" ? 1 : 0;
 export const shared = (k?: Activity) =>
-  k === "dance" || k === "chess" || k === "dine" || k === "breakfast";
+  k === "dance" || k === "chess" || k === "dine" || k === "breakfast" ||
+  k === "piano-duet" || k === "scope-duet" || k === "swing-chat" || k === "vinyl-dance";
 export function pantry(raw: unknown): string[] {
   return Array.isArray(raw)
     ? raw.filter((s) => Object.values(recipes).includes(s)).slice(0, 12)

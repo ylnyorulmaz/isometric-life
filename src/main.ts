@@ -1,3 +1,4 @@
+import { darkSky, requiresDark, pianoActivity, vinylActivity, leisureNotes, sharedLeisureNotes } from "./leisure";
 import { hobbyNotes } from "./hobbyPose";
 import { bookshelf, favorite, finishBook, genres } from "./reading.ts";
 import { patik } from "./patik";
@@ -77,7 +78,7 @@ import {
 import { needsPanel } from "./hud";
 import {activityPose} from "./activityPose";
 import {pantry, portions, recipes, spots, routesFor, shared, finishGame} from "./activities";
-import {unlockStrings,strum} from "./strings";
+import {unlockStrings,strum,keyTone} from "./strings";
 import {feelings as bond} from "./relationships";
 import * as THREE from "three";
 import {
@@ -1640,6 +1641,7 @@ export async function start(provided?: Store) {
   }
   // Reserve portions only for active meals. Cancelling a walk never spends food.
   function canServe(kind:import("./catalog").Activity){
+    if(requiresDark(kind)&&!darkSky(clock)){showCatNote("Yıldızlar için geceyi bekle · 20.00–06.00");return false;}
     let free=meals.length, cooking=0;
     for(const p of people){
       const slot=p.pending??(p.pair?.a===p?p.pair.activity:undefined);
@@ -1685,6 +1687,7 @@ export async function start(provided?: Store) {
     const message=kind==="chess"?finishGame(a,b,Math.random()):
       kind==="dance"?a.name+" gitar çaldı, "+b.name+" dans etti.":
       kind==="breakfast"?names+" birlikte kahvaltı etti.":
+      sharedLeisureNotes[kind]?names+" "+sharedLeisureNotes[kind]+".":
       names+" sofrayı paylaştı · "+[...new Set(meal)].join(", ")+".";
     const milestone=rememberEncounter(a,b,"talk",clock,plot.name,action.action);
     reactTogether(a,b,"talk");
@@ -1817,6 +1820,7 @@ export async function start(provided?: Store) {
         left.rotation.y=Math.atan2(right.position.x-left.position.x,right.position.z-left.position.z);
         strum(t,dt);
       }
+      if(pianoActivity(kind)||vinylActivity(kind)) keyTone(t,dt,kind);
       if(selected?.pair===pair)showSocial(pair);
       dirty=true;
       return;
@@ -1944,7 +1948,9 @@ export async function start(provided?: Store) {
         canCross(a, b, worldState.lotW, worldState.lotD, worldState.structure),
     );
   }
+  const canYarn=(pet:PetEntry)=>pet.data.breed==="cat" && items.some(i=>i.data.id==="yarnbasket");
   function startCare(p: Person, pet: PetEntry, kind: CareKind): Outcome {
+    if(kind==="yarn"&&!canYarn(pet))return "skip";
     if (rider === pet) endRide();
     if (!pets.some((e) => e === pet) || !pet.animal.cell) return "skip";
     const other = tending.get(pet);
@@ -1953,6 +1959,7 @@ export async function start(provided?: Store) {
     const spot = careReach(pet, from);
     if (!spot || !move(p, spot)) return "skip";
     clearPending(p);
+    if(kind==="yarn")p.rig.ensureYarn();
     p.care = { pet, kind, elapsed: 0, tries: 0 };
     tending.set(pet, p);
     const pos = p.rig.actor.position;
@@ -2035,7 +2042,7 @@ export async function start(provided?: Store) {
     actions.hidden = false;
     status.textContent =
       pet.data.name + " · Bağ: " + bondLabel(pet.data.bond);
-    for (const kind of careOrder) {
+    for (const kind of canYarn(pet) ? [...careOrder, "yarn" as const] : careOrder) {
       const choice = document.createElement("button");
       choice.textContent = careLabel(kind);
       choice.title = careSummary(kind);
@@ -2676,6 +2683,23 @@ export async function start(provided?: Store) {
       tune(tv.channel);
       actions.append(power, next);
     }
+    if(item.data.id==="yarnbasket"){
+      const play=document.createElement("button");
+      play.textContent="Kediyle yün yumağı oyna ›";
+      play.onclick=()=>{
+        const cats=pets.filter(canYarn);
+        if(!cats.length){showCatNote("Önce eve bir kedi ekle.");return;}
+        const back=document.createElement("button");back.textContent="‹ Yün sepeti";
+        back.onclick=()=>{actions.replaceChildren(play,...primary);};
+        actions.replaceChildren(back,...cats.map(pet=>{
+          const choice=document.createElement("button");
+          choice.textContent=pet.data.name+" · "+careLabel("yarn");
+          choice.onclick=()=>enqueue(person,{type:"pet",pet,kind:"yarn",label:"Yün yumağı · "+pet.data.name});
+          return choice;
+        }));
+      };
+      actions.append(play);
+    }
     const readings: HTMLButtonElement[] = [];
     const primary: HTMLButtonElement[] = [];
     item.data.interactions.forEach((action, index) => {
@@ -2690,11 +2714,12 @@ export async function start(provided?: Store) {
       const kind=action.activity;
       if(kind && recipes[kind])choice.textContent+=" · 2 porsiyon";
       if(portions(kind))choice.textContent+=" · "+meals.length+" porsiyon hazır";
+      if(requiresDark(kind)&&!darkSky(clock)){choice.disabled=true;choice.textContent+=" · 20.00–06.00";}
       if(kind==="study")choice.textContent+=" · "+(person.record.chessPractice??0)+"/10";
       if(shared(kind))choice.textContent+=" ›";
       choice.onclick=()=>{
         if(!shared(kind)){
-          if(kind==="solo")unlockStrings();
+          if(kind==="solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
           order(index);return;
         }
         const others=people.filter(p=>p!==person);
@@ -2709,7 +2734,7 @@ export async function start(provided?: Store) {
             const a=bond(person.record,other.record).wins??0,b=bond(other.record,person.record).wins??0;
             if(a+b)invite.textContent=other.record.name+" · Rövanş ("+a+"–"+b+")";
           }
-          invite.onclick=()=>{if(kind==="dance")unlockStrings();order(index,other)};
+          invite.onclick=()=>{if(kind==="dance"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();order(index,other)};
           return invite;
         }));
         actions.scrollTop=0;
@@ -2924,6 +2949,7 @@ export async function start(provided?: Store) {
       if(action.activity){
         activityPose(person.rig,pending.item,action.activity,pending.elapsed,action.duration);
         if(action.activity==="solo")strum(pending.elapsed,dt);
+        if(pianoActivity(action.activity)||vinylActivity(action.activity))keyTone(pending.elapsed,dt,action.activity);
       }else pose(
         person.rig,
         pending.item,
@@ -2949,7 +2975,7 @@ export async function start(provided?: Store) {
     }
 
     if(action.activity){
-      const note=hobbyNotes[action.activity];
+      const note=hobbyNotes[action.activity]??leisureNotes[action.activity];
       if(note && pending.ordered) log(person.record.name + " " + note + ".");
       const meal=recipes[action.activity];
       if(meal){

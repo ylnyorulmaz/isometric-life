@@ -204,7 +204,15 @@ export function approachCells(
   // Control panels and built-in chairs are on the front of these objects.
   // Do not animate through a rear wall or from behind a desk.
   const frontOnly = item.data.model === "computer" || item.data.model === "laundry" ||
-    item.data.model === "fireplace" || item.data.model === "sewing";
+    item.data.model === "fireplace" || item.data.model === "sewing" ||
+    item.data.model === "piano" || item.data.model === "telescope" ||
+    item.data.model === "swing" || item.data.model === "turntable";
   const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
-  return accessible.sort((a, b) => rank(a) - rank(b));
+  // Reserve a real seat on either side of the bench, even after rotation.
+  const seats = item.data.model === "piano" || item.data.model === "swing"
+    ? accessible.filter(([a,b]) => {
+        const pos=rot?b-z:a-x, span=rot?d:w;
+        return span===3 ? pos===0 || pos===2 : pos===1 || pos===2;
+      }) : accessible;
+  return seats.sort((a, b) => rank(a) - rank(b));
 }

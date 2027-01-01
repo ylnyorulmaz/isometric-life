@@ -42,3 +42,34 @@ export function strum(t: number, dt: number) {
     string.stop(start + 0.75);
   }
 }
+
+// An original little practice figure, not a recording or a known tune.
+// At high game speeds skip audio events rather than stacking notes.
+const exercise=[60,64,67,71,69,65,62,67,60,62,65,69,67,64,59,62];
+const vinyl=[57,60,64,67,62,65,69,72,55,59,62,65,60,64,67,69];
+let lastKeys=-Infinity;
+export function keyTone(t:number,dt:number,kind:string) {
+  const c=audio;
+  if(!c||c.state!=="running")return;
+  const beat=kind==="piano-practice"?3:2.5;
+  const n=Math.floor(t*beat);
+  if(Math.floor((t-dt)*beat)===n&&t>dt+.0001)return;
+  if(c.currentTime-lastKeys<.085)return;
+  lastKeys=c.currentTime;
+  const record=kind.startsWith("vinyl-"), notes=record?vinyl:exercise;
+  const note=notes[n%notes.length];
+  const envelope=c.createGain();
+  const at=c.currentTime;
+  envelope.gain.setValueAtTime(.0001,at);
+  envelope.gain.exponentialRampToValueAtTime(record?.029:.05,at+.012);
+  envelope.gain.exponentialRampToValueAtTime(.0001,at+.56);
+  envelope.connect(c.destination);
+  const voices=kind==="piano-duet"||record?[note,n%2===0?note-12:note-5]:[note];
+  let remaining=voices.length;
+  for(const midi of voices){
+    const osc=c.createOscillator();
+    osc.type=record?"triangle":"sine";osc.frequency.value=440*2**((midi-69)/12);
+    osc.connect(envelope);osc.start(at);osc.stop(at+.57);
+    osc.onended=()=>{osc.disconnect();if(--remaining===0)envelope.disconnect();};
+  }
+}

@@ -1,3 +1,4 @@
+import { yarnBall } from "./yarnModel.ts";
 import * as THREE from "three";
 import { ball, box, group, cream } from "./shapes.ts";
 import { defaultLook, type Look } from "./look.ts";
@@ -30,7 +31,14 @@ export function character(scene: THREE.Scene, look: Look = defaultLook) {
   const drops = group(body);
   for (let i = 0; i < 6; i++)
     ball(drops, 0x74ccec, 0, 0, 0, 0.035, 0.055, 0.035);
+  let yarn: THREE.Group | undefined;
+  // A household without the toy never creates extra rig geometry. Create it
+  // once when a yarn command starts, not during the frame/pose loop.
+  function ensureYarn() {
+    if (!yarn) { yarn=yarnBall(body); yarn.visible=false; }
+    return yarn;
+  }
   const props = { book, snack, handset, can, drops };
   for (const prop of Object.values(props)) prop.visible = false;
-  return { actor, body, props, ...rig };
+  return { actor, body, props, ensureYarn, get yarn(){return yarn;}, ...rig };
 }
