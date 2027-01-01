@@ -135,6 +135,7 @@ export function controls(
     .querySelectorAll<HTMLButtonElement>("nav button")
     .forEach((b) => (b.onclick = () => command(b.id)));
   window.addEventListener("keydown", (e) => {
+    if (typeof e.key !== "string") return;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     // Yazı alanları ve açık diyaloglar kısayolları yutmasın.
     const target = e.target as HTMLElement | null;

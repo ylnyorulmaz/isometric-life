@@ -87,6 +87,7 @@ export function neighborhood(
   draw();
   document.querySelector<HTMLButtonElement>("#show-map")!.onclick = open;
   window.addEventListener("keydown", (e) => {
+    if (typeof e.key !== "string") return;
     if (
       e.key.toLowerCase() !== "m" ||
       e.repeat ||
