@@ -485,12 +485,58 @@ export async function start(provided?: Store) {
   const directionArrows = accessArrows(scene, !HEADLESS && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const accessText = document.querySelector<HTMLOutputElement>("#build-access")!;
   let previewCell: Cell | undefined, previewKey="", touchConfirmKey="";
+  // Keep preview meshes separate from world picking and simulation. Their
+  // cloned materials never mutate shared live furniture.
+  const previewRoot = new THREE.Group();
+  scene.add(previewRoot);
+  const previewCache = new Map<string, Promise<THREE.Group>>();
+  let previewSerial = 0;
+  function hideModelPreview() {
+    previewSerial++;
+    previewRoot.visible = false;
+    previewRoot.clear();
+  }
+  function modelPreview(def: Definition, rect: Rect, rot: Turn) {
+    if (HEADLESS) return;
+    const serial = ++previewSerial;
+    previewRoot.position.set(rect.x+rect.w/2, .06, rect.z+rect.d/2);
+    previewRoot.rotation.y = rot*Math.PI/2;
+    if (previewRoot.children[0]?.name === def.id) {
+      previewRoot.visible=true;
+      return;
+    }
+    previewRoot.visible=false;
+    previewRoot.clear();
+    let pending=previewCache.get(def.id);
+    if (!pending) {
+      const staging=new THREE.Scene();
+      pending=addItem(staging,CATALOG,def,0,0,0,"preview").then(item=>{
+        const model=item.model;
+        staging.remove(model);model.position.set(0,0,0);model.rotation.set(0,0,0);model.name=def.id;
+        const materials=new Map<THREE.Material, THREE.Material>();
+        const faded=(material:THREE.Material)=>{
+          let clone=materials.get(material);
+          if(!clone){clone=material.clone();clone.transparent=true;clone.opacity=Math.min(.55,clone.opacity);clone.depthWrite=false;materials.set(material,clone);}
+          return clone;
+        };
+        model.traverse(node=>{
+          if(node instanceof THREE.Mesh){node.material=Array.isArray(node.material)?node.material.map(faded):faded(node.material);node.castShadow=false;node.receiveShadow=false;}
+        });
+        return model;
+      });
+      previewCache.set(def.id,pending);
+    }
+    void pending.then(model=>{
+      if(serial!==previewSerial||!building||!previewCell)return;
+      previewRoot.clear();previewRoot.add(model);previewRoot.visible=true;dirty=true;
+    }).catch(error=>{previewCache.delete(def.id);report("Eşya önizlemesi başarısız",error,friendly.action);});
+  }
   function accessNote(message="",state=""){
     if(accessText.textContent!==message)accessText.textContent=message;
     if(!HEADLESS)accessText.dataset.state=state;
   }
   function clearPlacement(){
-    ghost.visible=false;directionArrows.hide();
+    ghost.visible=false;directionArrows.hide();hideModelPreview();
     previewCell=undefined;previewKey="";touchConfirmKey="";
     accessNote(building&&(buildTool==="place"||buildTool==="move")?"Yeşil ok: açık geçiş · Kırmızı ×: kapalı geçiş.":"");
   }
@@ -507,6 +553,7 @@ export async function start(provided?: Store) {
     ghost.scale.set(w,d,1);
     ghost.position.set(rect.x+w/2,.045,rect.z+d/2);
     ghost.visible=true;hover.visible=false;
+    modelPreview(def,rect,rot);
     if(!ok){
       pickMaterial.color.setHex(0xb4482f);
       directionArrows.hide();accessNote("Yerleştirilemez · alan dolu veya parsel dışında.","blocked");
@@ -579,7 +626,9 @@ export async function start(provided?: Store) {
     const item = picked?.target.value.kind === "item" ? picked.target.value.item : itemAtCell(goal);
     return item && (item.data.interactions.length || item.data.id === "stereo") ? item.model : undefined;
   }
+  const selectionHint=document.querySelector<HTMLElement>("#selection-hint");
   function pointAt(object: THREE.Object3D | undefined) {
+    if(selectionHint && !HEADLESS && !object) selectionHint.hidden=true;
     hovered = object;
     canvas.style.cursor = object ? "pointer" : "";
   }
@@ -588,6 +637,16 @@ export async function start(provided?: Store) {
     dirty = true;
     const c = pick(e);
     pointAt(building ? undefined : pointedAt(c));
+    if(selectionHint && !HEADLESS && hovered && !building){
+      const item=items.find(i=>i.model===hovered);
+      const resident=people.find(p=>p.rig.actor===hovered);
+      const pet=pets.find(p=>p.view.root===hovered);
+      const behind=resident?pickNearest(ray,items.map(itemPickTarget))?.target.value:undefined;
+      selectionHint.textContent=item?item.data.name:resident?resident.record.name+(behind?" · Alt+tıkla: "+behind.data.name:""):pet?pet.data.name:helper?.root===hovered?robot?.bot.name??"Robot":"Sokak kedisi";
+      selectionHint.hidden=false;
+      selectionHint.style.left=Math.max(4,Math.min(e.clientX+12,innerWidth-250))+"px";
+      selectionHint.style.top=Math.max(4,e.clientY-36)+"px";
+    }
     if (building && c && (buildTool === "place" || (buildTool === "move" && buildItem))) {
       showPlacement(c);
       return;
@@ -643,6 +702,21 @@ export async function start(provided?: Store) {
   const progress = document.querySelector<HTMLProgressElement>("#progress")!;
   const cancel = document.querySelector<HTMLButtonElement>("#cancel")!;
   let choosing: Item | undefined;
+  const actionContext=document.querySelector<HTMLElement>("#action-context");
+  const closeActions=document.querySelector<HTMLButtonElement>("#close-actions");
+  function menuHeading(person:Person,name:string) {
+    if(actionContext && !HEADLESS) actionContext.textContent=person.record.name + " · " + name;
+  }
+  function dismissActions(){
+    choosing=undefined;
+    actions.hidden=true;
+    menuTarget=undefined;
+    refreshUi();
+  }
+  if(closeActions && !HEADLESS) closeActions.onclick=dismissActions;
+  if(!HEADLESS && typeof MutationObserver!=="undefined"){
+    new MutationObserver(()=>{if(actionContext) actionContext.hidden=actions.hidden;if(closeActions) closeActions.hidden=actions.hidden;}).observe(actions,{attributes:true,attributeFilter:["hidden"]});
+  }
   const people: Person[] = [];
   let selected: Person | undefined;
   const story = document.querySelector<HTMLDialogElement>("#story")!;
@@ -873,7 +947,7 @@ export async function start(provided?: Store) {
         const waiting = i === 0 && person.queue.waiting;
         btn.toggleAttribute("data-wait", waiting);
         btn.textContent =
-          (waiting ? "Bekliyor · " : i + 1 + " · ") + command.label + " ×";
+          (waiting ? "Yer/ekip bekliyor · " : i===0&&person.queue.active ? "Sürüyor · " : i + 1 + " · ") + command.label + " ×";
         btn.setAttribute("aria-label", command.label + " sıradan çıkar");
         btn.onclick = () => {
           if (i === 0) stop(false, true);
@@ -1065,9 +1139,10 @@ export async function start(provided?: Store) {
     socialize.disabled = people.length < 2;
     socialStatus.hidden = !person?.pair;
     if (person?.pair) showSocial(person.pair);
-    cancel.hidden = !(
+    if(actionContext && !HEADLESS) actionContext.hidden=actions.hidden;
+    if(closeActions && !HEADLESS) closeActions.hidden=actions.hidden;
+    cancel.hidden = !actions.hidden || !(
       selected?.queue.list.length ||
-      choosing ||
       person?.pair ||
       person?.pending ||
       person?.care ||
@@ -2096,12 +2171,14 @@ export async function start(provided?: Store) {
     menuTarget = pets.find((p) => p === pet)?.view.root;
     actions.replaceChildren();
     actions.hidden = false;
+    menuHeading(person,pet.data.name + " · Bağ: " + bondLabel(pet.data.bond));
     status.textContent =
       pet.data.name + " · Bağ: " + bondLabel(pet.data.bond);
     for (const kind of canYarn(pet) ? [...careOrder, "yarn" as const] : canDogBall(pet) ? [...careOrder,"dog-ball" as const] : careOrder) {
       const choice = document.createElement("button");
       choice.textContent = careLabel(kind);
       choice.title = careSummary(kind);
+      if(!HEADLESS){const detail=document.createElement("small");detail.textContent=choice.title;choice.append(detail);}
       choice.onclick = () => {
         actions.hidden = true;
         enqueue(person, {
@@ -2490,10 +2567,8 @@ export async function start(provided?: Store) {
   function stop(all = false, removeStep = false) {
     const person = selected;
     if (!person) return;
-    if (choosing && !all && !removeStep) {
-      choosing = undefined;
-      actions.hidden = true;
-      refreshUi();
+    if (!actions.hidden && !all && !removeStep) {
+      dismissActions();
       return;
     }
     if (all) person.queue.clear();
@@ -2515,7 +2590,7 @@ export async function start(provided?: Store) {
     if (p !== selected) saveOnboarding({ switched: true });
     select(p);
     const { x, z } = p.rig.actor.position;
-    cam.focus(x, z);
+    cam.focus(x, z, true);
     showRoster(false);
     dirty = true;
   }
@@ -2630,13 +2705,25 @@ export async function start(provided?: Store) {
       showCatNote(error || robot.bot.name + " · Temizliğe başlıyorum!");
       return;
     }
-    const picked = scenePick();
-    const choice = picked?.target.value;
+    const alternative=event.altKey?pickNearest(ray,items.map(itemPickTarget))?.target.value:undefined;
+    const picked = alternative?undefined:scenePick();
+    const choice = alternative?{kind:"item" as const,item:alternative}:picked?.target.value;
     if (choice?.kind === "person") {
       const hitPerson = choice.person;
       if (hitPerson !== person && picked?.label) select(hitPerson);
-      else if (people.length > 1)
-        openSocial(person, people.filter(p => p !== person), hitPerson === person ? undefined : hitPerson);
+      else if (people.length > 1) {
+        const behind=pickNearest(ray,items.map(itemPickTarget))?.target.value;
+        if(behind && !HEADLESS && event.pointerType==="touch"){
+          // An explicit alternate target keeps foreground taps predictable.
+          choosing=undefined;menuTarget=hitPerson.rig.actor;actions.hidden=false;actions.replaceChildren();
+          menuHeading(person,hitPerson.record.name+" / "+behind.data.name);
+          const social=document.createElement("button");social.textContent="Sosyalleş · "+hitPerson.record.name;
+          social.onclick=()=>{dismissActions();openSocial(person,people.filter(p=>p!==person),hitPerson===person?undefined:hitPerson);};
+          const furniture=document.createElement("button");furniture.textContent=behind.data.name+" ile etkileşim";
+          furniture.onclick=()=>{dismissActions();openItem(person,behind);};
+          actions.append(social,furniture);refreshUi();
+        } else openSocial(person, people.filter(p => p !== person), hitPerson === person ? undefined : hitPerson);
+      }
       return;
     }
     if (choice?.kind === "pet") return showCareChoices(person, choice.pet);
@@ -2660,6 +2747,9 @@ export async function start(provided?: Store) {
       enqueue(person, { type: "walk", goal, run, label: run ? "Koş" : "Yürü" });
       return;
     }
+    openItem(person,item);
+  }
+  function openItem(person:Person,item:Item) {
     const order = (index: number,guest?:Person) => {
       if (item.data.model === "drumkit" && !spots(item, person.route.at(-1) ?? person.record.cell, pathCtx()).some(
         cell => pathTo(grid, person.route.at(-1) ?? person.record.cell, cell, pathCtx()).length)) {
@@ -2678,8 +2768,9 @@ export async function start(provided?: Store) {
     };
     if(item.data.id==="stereo")return openPhone("music");
     if (!item.data.interactions.length) return notice(item.data.name);
-    if (item.data.interactions.length === 1 && !item.data.interactions[0].activity && item.data.model !== "bed") return order(0);
+    // All interactive furniture uses the same named menu, even one-action items.
     choosing = item;
+    menuHeading(person,item.data.name);
     menuTarget = item.model;
     actions.replaceChildren();
     actions.hidden = false;
@@ -2728,7 +2819,7 @@ export async function start(provided?: Store) {
         const cats=pets.filter(canYarn);
         if(!cats.length){showCatNote("Önce eve bir kedi ekle.");return;}
         const back=document.createElement("button");back.textContent="‹ Yün sepeti";
-        back.onclick=()=>{actions.replaceChildren(play,...primary);};
+        back.onclick=()=>restoreChoices();
         actions.replaceChildren(back,...cats.map(pet=>{
           const choice=document.createElement("button");
           choice.textContent=pet.data.name+" · "+careLabel("yarn");
@@ -2746,7 +2837,7 @@ export async function start(provided?: Store) {
         if(!dogs.length){showCatNote("Önce eve bir köpek ekle.");return;}
         const back=document.createElement("button");
         back.textContent="‹ Köpek oyuncak sepeti";
-        back.onclick=()=>actions.replaceChildren(play,...primary);
+        back.onclick=()=>restoreChoices();
         actions.replaceChildren(back,...dogs.map(pet=>{
           const choice=document.createElement("button");
           choice.textContent=pet.data.name+" · "+careLabel("dog-ball");
@@ -2756,6 +2847,7 @@ export async function start(provided?: Store) {
       };
       actions.append(play);
     }
+    const initialChoices=Array.from(actions.children) as HTMLButtonElement[];
     const readings: HTMLButtonElement[] = [];
     const primary: HTMLButtonElement[] = [];
     item.data.interactions.forEach((action, index) => {
@@ -2778,7 +2870,11 @@ export async function start(provided?: Store) {
       if(portions(kind))choice.textContent+=" · "+meals.length+" porsiyon hazır";
       if(requiresDark(kind)&&!darkSky(clock)){choice.disabled=true;choice.textContent+=" · 20.00–06.00";}
       if(kind==="study")choice.textContent+=" · "+(person.record.chessPractice??0)+"/10";
-      if(shared(kind))choice.textContent+=" ›";
+      if(shared(kind))choice.textContent+=" · 2 kişi ›";
+      if(!HEADLESS){
+        const gains=keys.filter(k=>effect(action,k)!==0).map(k=>meters[k].label+(effect(action,k)>0?" ↑":" ↓"));
+        if(gains.length){const detail=document.createElement("small");detail.textContent=gains.join(" · ");choice.append(detail);}
+      }
       choice.onclick=()=>{
         if(!shared(kind)){
           if(kind==="solo"||kind==="drum-practice"||kind==="drum-solo"||pianoActivity(kind)||vinylActivity(kind))unlockStrings();
@@ -2788,7 +2884,7 @@ export async function start(provided?: Store) {
         if(!others.length){showCatNote("Bir Sude daha gerekli.");return;}
         const back=document.createElement("button");
         back.textContent="‹ "+item.data.name;
-        back.onclick=()=>actions.replaceChildren(...primary);
+        back.onclick=()=>restoreChoices();
         actions.replaceChildren(back,...others.map(other=>{
           const invite=document.createElement("button");
           invite.textContent=other.record.name+" · "+action.action;
@@ -2804,9 +2900,12 @@ export async function start(provided?: Store) {
       if (item.data.id === "shelf" && action.animation === "read") readings.push(choice);
       else primary.push(choice);
     });
+    let readTrigger:HTMLButtonElement|undefined;
+    function restoreChoices(){actions.replaceChildren(...initialChoices,...(readTrigger?[readTrigger]:[]),...primary);actions.scrollTop=0;}
     if (readings.length) {
       const read = document.createElement("button");
       const back = document.createElement("button");
+      readTrigger=read;
       read.textContent = "Kitap oku ›";
       back.textContent = "‹ Kitaplık";
       read.onclick = () => {
@@ -2815,7 +2914,7 @@ export async function start(provided?: Store) {
         readings[0].focus({ preventScroll: true });
       };
       back.onclick = () => {
-        actions.replaceChildren(read, ...primary);
+        restoreChoices();
         read.focus({ preventScroll: true });
       };
       actions.append(read);

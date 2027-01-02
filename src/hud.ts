@@ -14,7 +14,9 @@ export function needsPanel(choose: (key: Need) => void) {
   const header = panel.querySelector("summary")!;
   const container = panel.querySelector("div")!;
   // Open from the start except on very short (phone landscape) screens.
-  panel.open = innerHeight >= 520;
+  let compact=innerHeight<520 || innerWidth<=740;
+  panel.open = !compact;
+  window.addEventListener("resize",()=>{const next=innerHeight<520||innerWidth<=740;if(next!==compact){compact=next;panel.open=!compact;}});
   const rows = keys.map((key) => {
     const button = document.createElement("button");
     button.type = "button";

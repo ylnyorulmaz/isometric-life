@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 export const GLOW = new THREE.Color(0xfff0c8);
-export const STRENGTH = 0.22;
+export const STRENGTH = 0.34;
 type Materials = THREE.Material | THREE.Material[];
 type Copy = { original: Materials; lit: Materials };
 

@@ -66,3 +66,12 @@ test("focus does nothing while building", (t) => {
   cam.focus(2.5, 2.5);
   assert.ok(camera.position.equals(before));
 });
+
+test("explicit resident focus gently zooms, never shrinks existing zoom", (t) => {
+  const { cam } = setup(t);
+  cam.focus(4, 5, true);
+  assert.equal(cam.state().zoom, 1.35);
+  cam.restore({zoom: 2});
+  cam.focus(4, 5, true);
+  assert.equal(cam.state().zoom, 2);
+});

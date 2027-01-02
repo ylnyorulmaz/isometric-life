@@ -145,7 +145,7 @@ export function showPatik(
 ) {
   const { bot } = robot;
   panel.innerHTML =
-    '<header><strong></strong><button type="button" aria-label="Kapat">×</button></header><p></p><section></section><b>Birlikte</b><section></section><form><input maxlength="18" required aria-label="Robot adı"><button>Adını değiştir</button></form>';
+    '<header><strong></strong><button type="button" aria-label="Kapat">×</button></header><p></p><b>Temizlik ve hareket</b><section></section><b>Birlikte</b><section></section><b>İsim ve bilgi</b><form><input maxlength="18" required aria-label="Robot adı"><button>Adını değiştir</button></form>';
   panel.querySelector("strong")!.textContent =
     bot.name + " · %" + Math.round(bot.battery);
   panel.querySelector("button")!.onclick = () => panel.close();

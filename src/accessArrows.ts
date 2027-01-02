@@ -29,7 +29,7 @@ export function accessArrows(scene:T.Scene, reduced=false){
       const dx=T.MathUtils.clamp(px,rect.x+.5,rect.x+rect.w-.5)-px;
       const dz=T.MathUtils.clamp(pz,rect.z+.5,rect.z+rect.d-.5)-pz;
       p.group.position.set(px,.14,pz);
-      p.group.scale.setScalar(1.16);
+      p.group.scale.setScalar(1.48);
       p.group.rotation.y=Math.atan2(dx,dz);
       p.group.visible=true;p.edge.geometry=p.fill.geometry=open?arrow:cross;
       p.fill.material=open?green:red;

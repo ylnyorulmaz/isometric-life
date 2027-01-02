@@ -1153,6 +1153,68 @@
         #build-actions{justify-content:flex-start;flex-wrap:wrap}
       }
 </style>
+
+<style>
+/* UX audit: distinct control rows and a clear, compact first view. */
+#action-context{width:100%;font-weight:750;font-size:14px;color:#214d41;text-align:left;padding:3px 8px}
+#action-context[hidden],#close-actions[hidden],#selection-hint[hidden],#guide-next[hidden]{display:none!important}
+#task:has(#actions:not([hidden])){display:flex;background:#fffdf5ed;border-radius:18px;padding:7px;white-space:normal;max-height:43dvh;overflow:auto;width:min(660px,calc(100vw - 20px));align-items:flex-start}
+#actions:not([hidden]){flex:1;min-width:0;max-height:30dvh;overflow:auto}
+#actions button{white-space:normal;text-align:left;line-height:1.28;min-height:44px}
+#actions button small{display:block;font-size:11px;color:inherit;opacity:.85}
+#close-actions{position:static;flex:none;background:#e8ded0;color:#214d41;box-shadow:none;padding:9px 12px;border-radius:12px}
+#selection-hint{position:fixed;pointer-events:none;z-index:5;background:#214d41;color:#fffaf0;border-radius:9px;padding:6px 10px;font-size:12px;max-width:240px}
+#needs:not([open]) > :not(summary){display:none!important}
+#guide:not([open]) > :not(summary){display:none!important}
+#guide-next{font-weight:700;font-size:12px;margin-left:5px;color:#804723;line-height:1.25}
+#guide[open] #guide-next{display:none}
+#guide[data-mode=daily] #guide-next{color:#214d41}
+#guide:not([open]) #guide-next{display:inline}
+#guide summary span:first-child{flex:none}
+#build #build-actions{position:sticky;bottom:0;z-index:3;background:#fffaf0;padding:5px 0;box-shadow:0 -5px 10px #fffaf0;flex-wrap:nowrap;overflow-x:auto}
+#build-done{position:sticky!important;right:0;z-index:4;background:#214d41;color:white;min-width:65px;flex:none}
+#social-choices{background:#fffaf0;padding:6px 0}
+dialog .dialog-actions{position:sticky;bottom:0;z-index:2;background:#fffaf0;padding:8px 0 2px;box-shadow:0 -6px 11px #fffaf0}
+#creator .creator-options{scrollbar-width:auto;padding-bottom:16px;scroll-padding-bottom:10px}
+#creator-scroll-note{font-size:12px;color:#527568;margin:4px 0}
+#creator:has([data-page=traits][aria-pressed=true]) #creator-scroll-note{display:none}
+#account .today-card{background:#e5eee1;border-radius:12px;padding:12px;margin:10px 0}
+#neighborhood .plot-badge{position:absolute;top:4px;left:4px;right:4px;font-size:10px;background:#fffaf0d9;border-radius:6px;padding:3px;white-space:normal}
+#account details{margin:12px 0;border-top:1px solid #d8dfd1;padding-top:8px}
+#account details summary{font-weight:700;cursor:pointer}
+#day-summary button{position:sticky;bottom:0}
+#menu:not([hidden])~#pause-badge{display:none}
+body:has(#menu:not([hidden])) #pause-badge{display:none}
+@media(max-width:740px) and (min-height:520px){
+  aside{top:8px;left:8px;max-width:calc(100vw - 16px);padding:8px 10px}
+  aside #hint{display:none}
+  #needs{top:125px;left:8px;right:auto;width:min(260px,calc(100vw - 16px));max-height:34dvh;overflow:auto}
+  #needs:not([open]){width:auto;max-width:calc(100vw - 16px)}
+  #needs summary{min-height:30px}
+  #guide{left:8px;max-width:calc(100vw - 16px);width:auto;max-height:min(31dvh,var(--guide-room,31dvh))}
+  #guide:not([open]){max-width:calc(100vw - 16px);width:min(300px,calc(100vw - 16px))}
+  #view-tools{left:50%;bottom:calc(var(--safe) + 98px);transform:translateX(-50%)}
+  body:not(.editing) nav{bottom:calc(var(--safe) + 49px)}
+  #task{bottom:calc(var(--safe) + 146px)}
+  #pause-badge{display:none}
+  #need-alert{top:105px;left:auto;right:8px;transform:none;max-width:45vw}
+  #build-done{min-width:60px}
+}
+@media(max-height:519px){
+  body:not(.editing) #view-tools{left:8px;bottom:calc(var(--safe) + 49px);transform:none}
+  #view-tools button,nav button,#menu-button,#decorate-toggle,#speed button{min-width:44px;min-height:44px}
+  body:not(.editing) nav{left:50%;bottom:var(--safe);transform:translateX(-50%)}
+  #task{bottom:calc(var(--safe) + 96px);max-height:39dvh}
+  #pause-badge{display:none}
+  #build #build-actions{flex-wrap:nowrap}
+  #build #build-done{min-width:60px}
+  #build #build-context{min-height:0}
+  #needs[open]{max-height:55dvh;overflow:auto}
+  #guide{display:block;left:6px;width:min(220px,28vw);max-height:min(28dvh,var(--guide-room,28dvh));padding:6px 8px}
+  #guide summary{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#focus-menu.guide-pulse{animation:none}}
+</style>
 </head>
   <body>
     <div id="save-warning" role="alert"></div>
@@ -1260,6 +1322,7 @@
           <button type="button" data-page="look">Görünüm</button>
           <button type="button" data-page="traits">Kişilik</button>
         </div>
+        <p id="creator-scroll-note">Görünüm seçeneklerini aşağı kaydır: saç, renk, kıyafet, boy ve vücut.</p>
         <div class="creator-body">
           <canvas id="preview" width="220" height="260" aria-label="Karakter önizlemesi"></canvas>
           <div class="creator-options">
@@ -1316,16 +1379,15 @@
       <label><input type="checkbox" id="sandbox"> Serbest oyun · Ücretsiz inşaat</label>
       <p id="bills"></p>
       <section>
-        <h3 id="career-name"></h3><p>Her beceri bu evde günde en fazla bir puan ilerler. Eserlerini cep telefonundan satabilirsin.</p>
+        <h3 id="career-name"></h3><div class="today-card" id="today-finance"></div>
         <select id="job" aria-label="Meslek"></select>
         <p id="shift"></p>
         <button type="button" id="work">İşi sıraya ekle</button>
         <p role="status" id="work-note"></p>
-        <p>08.00–20.00 arasında iki işi tamamla. İlk işten sonra meslek gün sonuna kadar sabit kalır.</p>
+        <details><summary>Mesai kuralları</summary><p>08.00–20.00 arasında iki işi tamamla. İlk işten sonra meslek gün sonuna kadar sabit kalır. Eserlerini cep telefonundan satabilirsin.</p></details>
       </section>
-      <ul id="skills"></ul>
-      <p>Her 4 uygulamada bir seviye kazanırsın. 3 mesai ve 2. seviyede uzman, 7 mesai ve 4. seviyede usta olursun.</p>
-      <h3>Son hareketler</h3><ul id="entries"></ul>
+      <details><summary>Beceriler ve ilerleme</summary><ul id="skills"></ul><p>Her 4 uygulamada bir seviye kazanırsın. 3 mesai ve 2. seviyede uzman, 7 mesai ve 4. seviyede usta olursun.</p></details>
+      <details><summary>Son hareketler</summary><ul id="entries"></ul></details>
     </dialog>
     <dialog id="story" aria-labelledby="story-title">
       <h2 id="story-title"></h2>
@@ -1373,11 +1435,13 @@
       <div id="cat-note" role="status"></div>
       <div id="plan" hidden>
         <div id="steps" role="group" aria-label="Eylem sırası"></div>
-        <button id="clear-plan" type="button" aria-label="Tüm eylemleri iptal et">Temizle</button>
+        <button id="clear-plan" type="button" aria-label="Tüm sırayı temizle">Sırayı temizle</button>
       </div>
       <span id="social-status" hidden></span>
+      <div id="action-context" hidden role="status"></div>
       <div id="actions" hidden></div>
-      <button id="cancel" hidden>İptal</button>
+      <button id="close-actions" type="button" hidden>Menüyü kapat</button>
+      <button id="cancel" hidden>Eylemi iptal et</button>
     </div>
     <details id="needs">
       <summary>İhtiyaçlar</summary>
@@ -1388,7 +1452,7 @@
       <div></div>
     </details>
     <details id="guide" hidden open>
-      <summary id="guide-title">İlk adımlar</summary>
+      <summary><span id="guide-title">İlk adımlar</span><span id="guide-next"></span></summary>
       <p id="welcome">Sudeleri yönet, evini tasarla ve kendi hikâyeni yarat.</p>
       <div id="guide-body"></div>
       <div id="explore">
@@ -1457,6 +1521,7 @@
     </section>
     <button id="patik-target" hidden></button>
     <div id="pause-badge" hidden>Duraklatıldı · devam için Boşluk veya 1×</div>
+    <div id="selection-hint" hidden aria-hidden="true"></div>
     <div id="error-note" role="alert" hidden><span></span><button type="button" aria-label="Uyarıyı kapat" title="Kapat">×</button></div>
     <dialog id="shortcuts" aria-labelledby="shortcuts-title">
       <form method="dialog">
@@ -1467,6 +1532,8 @@
           <dt>J</dt><dd>Günlük</dd>
           <dt>M</dt><dd>Mahalle haritası</dd>
           <dt>D</dt><dd>İnşaat modu</dd>
+          <dt>R</dt><dd>Seçili eşyayı 90° döndür</dd>
+          <dt>Alt + tıkla</dt><dd>Öndeki kişi yerine arkadaki eşyayı seç</dd>
           <dt>Q · E</dt><dd>Kamerayı sola / sağa döndür</dd>
           <dt>+ · −</dt><dd>Yakınlaştır / uzaklaştır</dd>
           <dt>Home</dt><dd>Kamerayı merkeze al</dd>

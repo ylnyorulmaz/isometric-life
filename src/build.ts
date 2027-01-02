@@ -191,8 +191,13 @@ export function openBuild(host: BuildHost) {
 
   function syncCatalog() {
     const definitions=host.catalog(), visible=catalogItems(definitions,category);
+    const keyWillChange=()=>!catalogKey.startsWith(category+":");
     for(const [id,btn] of categoryButtons){
       btn.setAttribute("aria-pressed",String(id===category));
+      if(id===category && keyWillChange()) {
+        const start=btn.offsetLeft-categoryHost.offsetLeft;
+        if(start<categoryHost.scrollLeft || start+btn.offsetWidth>categoryHost.scrollLeft+categoryHost.clientWidth) categoryHost.scrollLeft=Math.max(0,start-8);
+      }
       btn.title=catalogItems(definitions,id).length+" eşya";
     }
     const key=category+":"+visible.map(d=>d.id).join(",");

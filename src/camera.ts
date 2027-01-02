@@ -83,7 +83,7 @@ export function controls(
           ? 65
           : Math.min(320, h*.42)
         : w <= 740
-          ? 116
+          ? 150
           : 78;
     const top = tablet
       ? editing
@@ -93,8 +93,8 @@ export function controls(
         ? 16
         : w <= 740 && h >= 580
           ? h < 700
-            ? 173
-            : 288
+            ? 130
+            : 150
           : h < 520
             ? 65
             : 108;
@@ -255,8 +255,9 @@ export function controls(
       resize();
     },
     // Center once on a spot. Follow mode keeps doing this every frame.
-    focus(x: number, z: number) {
+    focus(x: number, z: number, close = false) {
       if (editing) return;
+      if (close) zoom = Math.max(zoom, 1.35);
       ox = oy = 0;
       center.set(x, 1.65, z);
       update();
