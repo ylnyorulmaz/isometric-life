@@ -1,3 +1,4 @@
+import { pickNearest, itemPickTarget, isVisible, type PickTarget } from "./picking.ts";
 import {milestoneNotes,milestoneSharedNotes} from "./milestonePose.ts";
 import {playroomNotes,playroomResult} from "./playroomPose.ts";
 import { darkSky, requiresDark, pianoActivity, vinylActivity, leisureNotes, sharedLeisureNotes } from "./leisure";
@@ -512,42 +513,30 @@ export async function start(provided?: Store) {
   const glow = highlighter();
   let hovered: THREE.Object3D | undefined,
     menuTarget: THREE.Object3D | undefined;
-  function pointedAt(): THREE.Object3D | undefined {
-    if (people.length) {
-      const hit = ray
-        .intersectObjects(
-          people.map((p) => p.rig.actor),
-          true,
-        )
-        .find((h) => isVisible(h.object));
-      const who = hit && personOf(hit.object);
-      if (who) return who.rig.actor;
-    }
-    const hit = ray
-      .intersectObjects(
-        items.map((i) => i.model),
-        true,
-      )
-      .find((h) => isVisible(h.object));
-    let best: THREE.Object3D | undefined;
-    let distance = hit?.distance ?? Infinity;
-    if (hit) {
-      let node: THREE.Object3D | null = hit.object;
-      while (node && node.parent !== scene) node = node.parent;
-      const item = items.find((i) => i.model === node);
-      if (item?.data.interactions.length || item?.data.id==="stereo") best = item.model;
-    }
-    const animals = pets.map((p) => p.view.root);
-    if (visitorView.root.visible) animals.push(visitorView.root);
-    for (const root of animals) {
-      if (!root.visible) continue;
-      const h = ray.intersectObject(root, true).find((h) => isVisible(h.object));
-      if (h && h.distance < distance) {
-        best = root;
-        distance = h.distance;
-      }
-    }
-    return best;
+  type SceneChoice =
+    | { kind: "person"; person: Person }
+    | { kind: "item"; item: Item }
+    | { kind: "pet"; pet: (typeof pets)[number] }
+    | { kind: "visitor" }
+    | { kind: "robot" };
+  function scenePick() {
+    const targets: PickTarget<SceneChoice>[] = [];
+    for (const p of people) targets.push({ root: p.rig.actor, label: p.tag.sprite, value: { kind: "person", person: p } });
+    for (const item of items) targets.push({ ...itemPickTarget(item), value: { kind: "item", item } });
+    for (const pet of pets) targets.push({ root: pet.view.root, value: { kind: "pet", pet } });
+    if (visitorView.root.visible) targets.push({ root: visitorView.root, value: { kind: "visitor" } });
+    if (helper?.root.visible) targets.push({ root: helper.root, value: { kind: "robot" } });
+    return pickNearest(ray, targets);
+  }
+  function itemAtCell(goal: Cell | undefined) {
+    return goal && items.find(i => goal[0] >= i.x && goal[0] < i.x + i.w &&
+      goal[1] >= i.z && goal[1] < i.z + i.d);
+  }
+  function pointedAt(goal: Cell | undefined): THREE.Object3D | undefined {
+    const picked = scenePick();
+    if (picked && picked.target.value.kind !== "item") return picked.target.root;
+    const item = picked?.target.value.kind === "item" ? picked.target.value.item : itemAtCell(goal);
+    return item && (item.data.interactions.length || item.data.id === "stereo") ? item.model : undefined;
   }
   function pointAt(object: THREE.Object3D | undefined) {
     hovered = object;
@@ -557,7 +546,7 @@ export async function start(provided?: Store) {
     if (e.buttons || e.pointerType !== "mouse") return;
     dirty = true;
     const c = pick(e);
-    pointAt(building ? undefined : pointedAt());
+    pointAt(building ? undefined : pointedAt(c));
     if (building && c && (buildTool === "move" || buildTool === "place")) {
       let w = 1,
         d = 1;
@@ -1532,6 +1521,7 @@ export async function start(provided?: Store) {
       return "Evde boş bir kare gerekli.";
     }
     pets.push(p);
+    if (roster && !roster.hidden) showRoster(true);
     planStories();
     dirty = true;
     saveSoon();
@@ -2114,6 +2104,7 @@ export async function start(provided?: Store) {
       }
     }
     const [entry] = pets.splice(i, 1);
+    if (roster && !roster.hidden) showRoster(true);
     tending.delete(pet);
     planStories();
     entry.view.dispose();
@@ -2479,7 +2470,7 @@ export async function start(provided?: Store) {
     if (p && !building) focusResident(p);
   };
   function showRoster(open: boolean) {
-    if (!focusMenu || !roster) return;
+    if (HEADLESS || !focusMenu || !roster) return;
     roster.hidden = !open || building;
     focusMenu.setAttribute("aria-expanded", String(!roster.hidden));
     if (roster.hidden) return;
@@ -2502,6 +2493,26 @@ export async function start(provided?: Store) {
         return btn;
       }),
     );
+    if (pets.length) {
+      const heading = document.createElement("span");
+      heading.className = "roster-heading";
+      heading.textContent = "Evcil hayvanlar";
+      roster.append(heading);
+      for (const pet of pets) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = (pet.data.breed === "cat" ? "🐈 " : "🐕 ") + pet.data.name;
+        btn.title = pet.data.name + " · bakım menüsü";
+        btn.onclick = () => {
+          if (!pets.includes(pet)) return showRoster(true);
+          if (!selected || building) return;
+          showRoster(false);
+          showCareChoices(selected, pet);
+          dirty = true;
+        };
+        roster.append(btn);
+      }
+    }
   }
   if (focusMenu) focusMenu.onclick = () => showRoster(!!roster?.hidden);
   renderer.domElement.addEventListener("pointerdown", () => showRoster(false));
@@ -2553,15 +2564,6 @@ export async function start(provided?: Store) {
     hover.visible = false;
     return true;
   }
-  const isVisible = (object: THREE.Object3D) => {
-    for (let node: THREE.Object3D | null = object; node; node = node.parent)
-      if (!node.visible) return false;
-    return true;
-  };
-  function personOf(object: THREE.Object3D) {
-    for (let node: THREE.Object3D | null = object; node; node = node.parent)
-      for (const person of people) if (person.rig.actor === node) return person;
-  }
   let lastTap: GroundTap | undefined;
   function tap(event: PointerEvent) {
     const person = selected;
@@ -2574,74 +2576,26 @@ export async function start(provided?: Store) {
       showCatNote(error || robot.bot.name + " · Temizliğe başlıyorum!");
       return;
     }
-    const robotHit = helper?.root.visible
-      ? ray.intersectObject(helper.root, true).find(h => isVisible(h.object))
-      : undefined;
-    // İsim etiketi kontrolü değiştirir, karakterin gövdesi sosyal menüyü açar.
-    const hit = ray
-      .intersectObjects(
-        people.map((p) => p.rig.actor),
-        true,
-      )
-      .find((entry) => isVisible(entry.object));
-    const hitPerson = hit && personOf(hit.object);
-    if (hitPerson && (!robotHit || hit!.distance <= robotHit.distance)) {
-      if (hitPerson !== person && hit?.object === hitPerson.tag.sprite) select(hitPerson);
+    const picked = scenePick();
+    const choice = picked?.target.value;
+    if (choice?.kind === "person") {
+      const hitPerson = choice.person;
+      if (hitPerson !== person && picked?.label) select(hitPerson);
       else if (people.length > 1)
-        openSocial(
-          person,
-          people.filter((p) => p !== person),
-          hitPerson === person ? undefined : hitPerson,
-        );
+        openSocial(person, people.filter(p => p !== person), hitPerson === person ? undefined : hitPerson);
       return;
     }
-    const hits = ray.intersectObjects(
-      items.map((i) => i.model),
-      true,
-    );
-    let nearest: (typeof pets)[number] | undefined;
-    let distance = Math.min(hits[0]?.distance ?? Infinity, robotHit?.distance ?? Infinity);
-    for (const pet of pets) {
-      if (!pet.view.root.visible) continue;
-      const hit = ray
-        .intersectObject(pet.view.root, true)
-        .find((h) => isVisible(h.object));
-      if (hit && hit.distance < distance) {
-        nearest = pet;
-        distance = hit.distance;
-      }
-    }
-    if (visitorView.root.visible) {
-      const hit = ray
-        .intersectObject(visitorView.root, true)
-        .find((h) => isVisible(h.object));
-      if (hit && hit.distance < distance) {
-        const before = visitor.trust;
-        showCatNote(visitor.greet());
-        if (before < FRIEND && visitor.trust === FRIEND)
-          log("Sokak kedisi eve alıştı.");
-        dirty = true;
-        saveSoon();
-        return;
-      }
-    }
-    if (nearest) {
-      showCareChoices(person, nearest);
+    if (choice?.kind === "pet") return showCareChoices(person, choice.pet);
+    if (choice?.kind === "robot") return openRobot();
+    if (choice?.kind === "visitor") {
+      const before = visitor.trust;
+      showCatNote(visitor.greet());
+      if (before < FRIEND && visitor.trust === FRIEND) log("Sokak kedisi eve alıştı.");
+      dirty = true;
+      saveSoon();
       return;
     }
-    if (robotHit && robotHit.distance === distance) return openRobot();
-    let node: THREE.Object3D | null = hits[0]?.object;
-    while (node && node.parent !== scene) node = node.parent;
-    const item =
-      items.find((i) => i.model === node) ??
-      (goal &&
-        items.find(
-          (i) =>
-            goal[0] >= i.x &&
-            goal[0] < i.x + i.w &&
-            goal[1] >= i.z &&
-            goal[1] < i.z + i.d,
-        ));
+    const item = choice?.kind === "item" ? choice.item : itemAtCell(goal);
     if (!item) {
       if (!goal) return;
       if (!grid.isWalkableAt(...goal)) return notice("Bu kareye yol yok.");
@@ -2807,14 +2761,8 @@ export async function start(provided?: Store) {
     actions.append(...primary);
     refreshUi();
   }
-  function findItem(event: PointerEvent) {
-    const hits = ray.intersectObjects(
-      items.map((i) => i.model),
-      true,
-    );
-    let node: THREE.Object3D | null = hits[0]?.object;
-    while (node && node.parent !== scene) node = node.parent;
-    return items.find((i) => i.model === node);
+  function findItem(_event: PointerEvent) {
+    return pickNearest(ray, items.map(itemPickTarget))?.target.value;
   }
   const buildDeps = () => ({
     wallet,

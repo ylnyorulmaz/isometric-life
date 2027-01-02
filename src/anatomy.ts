@@ -38,6 +38,18 @@ const torso = profile(
   [1.51, 0.235, 0.136],
   [1.557, 0.107, 0.094],
 );
+// Opaque terrycloth wrap: generous coverage, rolled edge and overlapping fold.
+const towelWrap = profile(
+  [0.86, 0.278, 0.203], [0.94, 0.286, 0.207],
+  [1.10, 0.26, 0.192], [1.34, 0.28, 0.196, 0.008],
+  [1.48, 0.291, 0.177], [1.53, 0.249, 0.151],
+);
+const towelEdge = profile(
+  [1.465, 0.293, 0.18], [1.49, 0.296, 0.18], [1.525, 0.258, 0.157],
+);
+const towelBottom = profile(
+  [0.86, 0.279, 0.205], [0.89, 0.287, 0.21], [0.915, 0.287, 0.21],
+);
 const hem = profile(
   [0.929, 0.26, 0.18],
   [0.939, 0.275, 0.196],
@@ -405,8 +417,45 @@ export function anatomy(body: THREE.Group, look: Look) {
   const expression = batch(head, owned)!.morphTargetInfluences!;
   for (const joint of [upper, ...eyes, ...legs, ...knees, ...arms, ...elbows])
     batch(joint, owned);
+  // Alternate bath outfit is built once, not per pose. Keep the everyday
+  // outfit batches intact so leaving/cancelling a bath is an exact reset.
+  const normal: THREE.Object3D[] = [], bathing: THREE.Group[] = [];
+  const replace = (joint: THREE.Group) => {
+    normal.push(...joint.children.filter(child => child instanceof THREE.Mesh));
+    const alternate = group(joint);
+    alternate.visible = false;
+    bathing.push(alternate);
+    return alternate;
+  };
+  const towel = replace(upper);
+  const cloth = 0xfff3dc, seam = 0xc2d8cf;
+  piece(towel, towelWrap, cloth, width);
+  piece(towel, towelEdge, seam, width);
+  piece(towel, towelBottom, seam, width);
+  oval(towel, cloth, .125 * width, 1.21, .182 * width, .065 * width, .29, .035).rotation.z = -.16;
+  oval(towel, skin, 0, 1.598, 0, .095, .16, .09);
+  for (let i = 0; i < 2; i++) {
+    const arm = replace(arms[i]), elbow = replace(elbows[i]);
+    piece(arm, sleeve, skin, width);
+    piece(elbow, forearm, skin, width);
+    oval(elbow, skin, 0, -.347, .018, .063, .096, .075);
+    oval(elbow, skin, (i ? -1 : 1) * .044, -.324, .072, .031, .054, .031);
+    piece(replace(legs[i]), thigh, cloth, width);
+    piece(replace(knees[i]), calf, skin, width);
+    const foot = ankles[i].children[0] as THREE.Group;
+    const bathFoot = replace(foot);
+    oval(bathFoot, skin, 0, -.43, .065, .090, .066, .155);
+  }
+  let inBath = false;
+  function setBathwear(on: boolean) {
+    if (on === inBath) return;
+    inBath = on;
+    for (const mesh of normal) mesh.visible = !on;
+    for (const alternate of bathing) alternate.visible = on;
+  }
   return {
     expression,
+    setBathwear,
     spine,
     ankles,
     legs,
