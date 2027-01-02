@@ -69,10 +69,12 @@ export function neighborhood(
     grid.replaceChildren();
     n.plots.forEach((plot, i) => {
       const b = document.createElement("button");
-      const empty = plotStatus(n, i) === "empty";
+      const state=plotStatus(n,i);
+      const empty = state === "empty";
       b.setAttribute("aria-label", plot.name + ", numara " + (i + 1));
       b.innerHTML = "<i></i>" + (empty ? "" : "<em></em>") + "<span></span>";
       b.querySelector("span")!.textContent = plot.name;
+      const badge=document.createElement("small");badge.textContent=state==="here"?"Buradasın":state==="empty"?"Boş arsa":state==="vacant"?"Boş ev":"Dolu ev";badge.className="plot-badge";b.append(badge);
       b.onclick = () => select(i);
       grid.append(b);
     });

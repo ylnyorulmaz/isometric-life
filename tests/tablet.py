@@ -7,7 +7,7 @@ URL = (Path(__file__).resolve().parents[1] / 'index.html').as_uri()
 # iPad 9th gen, iPad mini, iPad Air, iPad Pro 11 and 12.9, Samsung Galaxy Tab 16:10 sizes, a small
 # Android tablet and one phone, in both orientations (CSS pixels).
 SIZES = [(768,1024),(1024,768),(744,1133),(1133,744),(820,1180),(1180,820),(834,1194),(1194,834),
-         (1024,1366),(1366,1024),(800,1280),(1280,800),(600,960),(960,600),(390,844)]
+         (1024,1366),(1366,1024),(800,1280),(1280,800),(600,960),(960,600),(390,844),(844,390)]
 
 def layout(page):
     # The camera and time controls must remain tappable after orientation changes.
@@ -143,6 +143,23 @@ def check(p):
     layout(page)
     page.set_viewport_size(dict(width=1366,height=768))
     expect(page.locator("#welcome")).to_be_visible()
+    # A care menu identifies the selected person and pet; closing only the
+    # menu must not clear a previously queued order.
+    page.tap("#focus-menu")
+    pet=page.locator('#roster button[title$="bakım menüsü"]').first
+    expect(pet).to_be_visible()
+    pet.tap()
+    expect(page.locator("#action-context")).to_contain_text("Bağ:")
+    expect(page.locator("#actions button").first).to_contain_text("Sev")
+    page.locator("#actions button").first.tap()
+    expect(page.locator("#steps button")).to_have_count(1)
+    page.tap("#focus-menu")
+    page.locator('#roster button[title$="bakım menüsü"]').first.tap()
+    page.tap("#close-actions")
+    expect(page.locator("#actions")).to_be_hidden()
+    expect(page.locator("#steps button")).to_have_count(1)
+    page.tap("#clear-plan")
+    expect(page.locator("#steps button")).to_have_count(0)
     page.tap("#menu-button")
     page.tap("#socialize")
     page.locator("#relation").select_option("mother")

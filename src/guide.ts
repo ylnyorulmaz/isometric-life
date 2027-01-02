@@ -40,7 +40,9 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
     document.querySelector<HTMLButtonElement>("#day-summary-close")!;
   let lastGuide = "",
     lastAlerts = "";
-  let summaryTimer: number | undefined;
+  const nextStep = document.querySelector<HTMLElement>("#guide-next");
+  let narrow=innerWidth<=740||innerHeight<520;
+  if(narrow) panel.open=false;
   const needsPanel = document.querySelector<HTMLElement>("#needs");
   const topBar = document.querySelector<HTMLElement>("aside");
   // Rehber, üstteki panellerin hemen altına yerleşir; mobilde ihtiyaç
@@ -49,7 +51,9 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
     document.getElementById(link)!.onclick = () => document.getElementById(target)!.click();
   }
   function place() {
-    const anchor = innerWidth <= 740 ? needsPanel : topBar;
+    const nextNarrow=innerWidth<=740||innerHeight<520;
+    if(nextNarrow!==narrow){narrow=nextNarrow;panel.open=!narrow;}
+    const anchor = innerWidth <= 740 && innerHeight>=520 ? needsPanel : topBar;
     if (!anchor) return;
     const bottom = Math.round(anchor.getBoundingClientRect().bottom);
     const top = Math.max(8, bottom + 10);
@@ -101,12 +105,13 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
         rows.push(
           row(
             o.switched ? "✓" : "○",
-            "İhtiyaç panelinde veya Odak’ta diğer Sude’yi seç",
+            "Ev halkı veya ihtiyaç panelinden diğer Sude’yi seç",
             o.switched,
             step === "switch",
           ),
         );
       body.replaceChildren(...rows);
+      if(nextStep) nextStep.textContent = ({walk:"Zemine tıkla: yürü",run:"Çift tıkla: koş",interact:"Parlayan eşyayı seç",switch:"Ev halkından diğer Sude’yi seç",done:"İlk adımlar tamam"})[step];
     } else {
       title.textContent = "Bugünün hedefi";
       panel.dataset.mode = "daily";
@@ -133,6 +138,7 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
         ),
       );
       body.replaceChildren(...rows);
+      if(nextStep) nextStep.textContent = p.raised + "/" + DAILY_GOAL.raised + " ihtiyaç · hedefleri aç";
     }
   }
 
@@ -158,7 +164,6 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
   }
 
   function hideSummary() {
-    clearTimeout(summaryTimer);
     summaryCard.hidden = true;
   }
 
@@ -178,8 +183,7 @@ export function guidePanel(options: { onAlert: (alert: GuideAlert) => void }) {
       summaryBody.append(line);
     }
     summaryCard.hidden = false;
-    clearTimeout(summaryTimer);
-    summaryTimer = setTimeout(hideSummary, 14000);
+    // The player dismisses the summary; reading time never expires.
   }
 
   summaryClose.onclick = hideSummary;

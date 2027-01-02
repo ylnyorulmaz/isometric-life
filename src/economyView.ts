@@ -46,6 +46,10 @@ export function showEconomy(
     const k = c.job;
     job.disabled = !!shift;
     el("balance").textContent = money(w.balance) + " · " + CURRENCY_NAME + " (" + CURRENCY_CODE + ")";
+    const today = w.ledger.filter(e=>e.day===day);
+    const income = today.reduce((sum,e)=>sum+Math.max(0,e.amount),0);
+    const spent = today.reduce((sum,e)=>sum+Math.max(0,-e.amount),0);
+    el("today-finance").textContent = "Bugünkü mesai "+(shift?.tasks??0)+"/2 · Kayıtlı gelir "+money(income)+" · Kayıtlı harcama "+money(spent);
     el("bills").textContent = w.sandbox
       ? "Bütçe donduruldu. Ücretsiz eşyalar satılamaz."
       : "Gece yarısı ev gideri " +
