@@ -82,7 +82,7 @@ import {
   WEARY_PACE,
 } from "./needs";
 import { needsPanel } from "./hud";
-import {activityPose} from "./activityPose";
+import {activityPose,sharedActivityPose} from "./activityPose";
 import {pantry, portions, recipes, spots, routesFor, shared, finishGame, mealBlockReason, PANTRY_LIMIT} from "./activities";
 import {unlockStrings,strum,keyTone,drumHit} from "./strings";
 import {feelings as bond} from "./relationships";
@@ -559,11 +559,11 @@ export async function start(provided?: Store) {
       directionArrows.hide();accessNote("Yerleştirilemez · alan dolu veya parsel dışında.","blocked");
       dirty=true;return;
     }
-    const access=buildAccess({...rect,rot,data:def},layoutRects(moving),people.map(p=>p.record.cell),pathCtx());
+    const access=placementAccess(def,rect,rot,moving);
     directionArrows.show(rect,access.markers);
-    const warning=!access.usable||!access.pairReady;
-    pickMaterial.color.setHex(warning?0xe0a943:0x00ad58);
-    accessNote(access.message,warning?"warning":"open");
+    const warning=!access.pairReady||access.reachableResidents<people.length;
+    pickMaterial.color.setHex(!access.usable?0xb4482f:warning?0xe0a943:0x00ad58);
+    accessNote(access.message,!access.usable?"blocked":warning?"warning":"open");
     dirty=true;
   }
 
@@ -947,7 +947,7 @@ export async function start(provided?: Store) {
         const waiting = i === 0 && person.queue.waiting;
         btn.toggleAttribute("data-wait", waiting);
         btn.textContent =
-          (waiting ? "Yer/ekip bekliyor · " : i===0&&person.queue.active ? "Sürüyor · " : i + 1 + " · ") + command.label + " ×";
+          (waiting ? (waitReasons.get(person)??"Bekliyor")+" · " : i===0&&person.queue.active ? "Sürüyor · " : i + 1 + " · ") + command.label + " ×";
         btn.setAttribute("aria-label", command.label + " sıradan çıkar");
         btn.onclick = () => {
           if (i === 0) stop(false, true);
@@ -1003,26 +1003,56 @@ export async function start(provided?: Store) {
     }
     return true;
   }
+  const waitReasons=new WeakMap<Person,string>();
+  function defer(p:Person,reason:string):Outcome { waitReasons.set(p,reason);return "wait"; }
+  function orderIssue(p:Person, label:string, reason:string){
+    const message=label+" · "+reason;
+    showCatNote(p.record.name+" · "+message);
+    if(p===selected)status.textContent=message;
+    log(p.record.name+" · "+message);
+    saveSoon();
+  }
+  function guestOf(c:Command|undefined){
+    return c?.type==="social"?c.other:c?.type==="item"?c.guest:undefined;
+  }
+  function invited(p:Person){
+    return people.some(other=>other!==p&&!other.queue.active&&guestOf(other.queue.list[0]?.command)===p);
+  }
+  // Explicit invitations take priority over optional autonomous leisure,
+  // but never interrupt a manually queued activity or somebody's sleep.
+  function guestReady(p:Person,b:Person):boolean {
+    if(b.queue.active||b.queue.ticket<p.queue.ticket||asleep(b)||
+       (b===selected&&!!choosing)||b.pair?.ordered)return false;
+    if(busy(b)){
+      if(b.pending||b.care||b.pair)clearPending(b);
+      b.route=b.route.slice(0,1);
+    }
+    return !busy(b);
+  }
   function execute(p: Person, c: Command): Outcome {
+    waitReasons.delete(p);
     switch (c.type) {
       case "walk":
-        if (occupied(p, c.goal)) return "wait";
+        if (occupied(p, c.goal)) return defer(p,"Hedef kare başka bir sakinde.");
         if (!move(p, c.goal)) return "skip";
         p.run = !!c.run;
         return "started";
       case "item":
         if (!items.includes(c.item)) return "skip";
         if (bedOwner(c.item) && bedOwner(c.item) !== p) return "skip";
-        if (!owner.free(c.item,c.index)) return "wait";
+        if (!owner.free(c.item,c.index)) return defer(p,"Eşya başka bir sakin tarafından kullanılıyor.");
         const kind=c.item.data.interactions[c.index]?.activity;
-        if(kind && !canServe(kind))return "done";
+        if(kind){
+          const reason=actionBlock(kind);
+          if(reason){orderIssue(p,c.label,reason);return "done";}
+        }
         if(shared(kind)){
           const b=c.guest;
           if(!b || b===p || !people.includes(b))return "skip";
-          if(busy(b)||b.queue.ticket<p.queue.ticket)return "wait";
+          if(!guestReady(p,b))return defer(p,b.record.name+" · Mevcut işi veya adımı bitirmesi bekleniyor.");
           if(startActivity(p,b,c.item,c.index))return "started";
-          if(people.some(other=>other.route.length))return "wait";
-          showCatNote("İki kişi için yer yok · Eşyanın çevresini aç.");
+          if(people.some(other=>other.route.length))return defer(p,"Geçişteki sakinlerin yolu açması bekleniyor.");
+          orderIssue(p,c.label,"İki kişi için yer yok · Eşyanın çevresini aç.");
           return "done";
         }
         if (useItem(p, c.item, c.index, undefined, true)) return "started";
@@ -1030,7 +1060,7 @@ export async function start(provided?: Store) {
         return people.some(other => other !== p && other.route.length) &&
           approachCells(c.item, p.record.cell, pathCtx()).some(cell =>
             pathTo(grid, p.record.cell, cell, pathCtx()).length)
-          ? "wait" : "skip";
+          ? defer(p,"Geçişteki sakinlerin yolu açması bekleniyor.") : "skip";
       case "need": {
         let claimed = false;
         const ok = tryActions(
@@ -1047,7 +1077,7 @@ export async function start(provided?: Store) {
           },
           (item, index) => useItem(p, item, index, undefined, true),
         );
-        return ok ? "started" : claimed ? "wait" : "skip";
+        return ok ? "started" : claimed ? defer(p,"Uygun eşya meşgul.") : "skip";
       }
       case "social":
         if (!people.includes(c.other)) return "skip";
@@ -1066,16 +1096,16 @@ export async function start(provided?: Store) {
           return "done";
         }
         if (
-          busy(c.other) ||
-          c.other.queue.ticket < p.queue.ticket ||
-          (c.other === selected && choosing)
+          !guestReady(p,c.other)
         )
-          return "wait";
+          return defer(p,c.other.record.name+" · Mevcut işi veya adımı bitirmesi bekleniyor.");
         return startSocial(p, c.other, c.kind, undefined, true)
           ? "started"
           : "skip";
-      case "pet":
-        return startCare(p, c.pet, c.kind);
+      case "pet": {
+        const result=startCare(p,c.pet,c.kind);
+        return result==="wait"?defer(p,c.pet.data.name+" başka bir sakinle ilgileniyor."):result;
+      }
     }
   }
   function runPlans() {
@@ -1087,6 +1117,7 @@ export async function start(provided?: Store) {
       const prior = q.list[0].command;
       if (!q.active && p === selected && choosing) continue;
       const waiting = q.waiting;
+      const previousReason=waitReasons.get(p);
       const result = q.tick(
         simMs,
         busy(p),
@@ -1096,8 +1127,12 @@ export async function start(provided?: Store) {
       if (!result) continue;
       p.grace = grace(15);
       if (result === "skip") {
-        let reason = "İşlem tamamlanamadı.";
-        if (prior.type === "item") {
+        let reason = waitReasons.get(p)??(
+          prior.type==="walk"?"Hedef kareye yol yok.":
+          prior.type==="need"?"Bu ihtiyacı karşılayacak erişilebilir, uygun eşya yok.":
+          prior.type==="social"?"Diğer sakine ulaşılabilecek boş bir buluşma alanı yok.":
+          prior.type==="pet"?"Evcil hayvan veya gerekli oyuncak erişilebilir değil.":"İşlem tamamlanamadı.");
+        if (prior.type === "item" && !waitReasons.has(p)) {
           const item = prior.item;
           if (!items.includes(item)) reason = "Eşya artık evde değil.";
           else if (bedOwner(item) && bedOwner(item) !== p) reason = "Yatak başka bir sakine ait.";
@@ -1108,11 +1143,9 @@ export async function start(provided?: Store) {
               : item.data.name + " için yol yok. Çevresini aç.";
           else reason = "Geçiş veya kullanım alanı dolu. Tekrar dene.";
         }
-        const message = prior.label + " · " + reason;
-        showCatNote(p.record.name + " · " + message);
-        if (p === selected) status.textContent = message;
+        orderIssue(p,prior.label,reason);waitReasons.delete(p);
       }
-      if (p === selected && (result !== "wait" || !waiting)) refreshUi();
+      if (p === selected && (result !== "wait" || !waiting || previousReason!==waitReasons.get(p))) refreshUi();
     }
   }
   document.querySelector<HTMLButtonElement>("#evening")!.onclick = () => {
@@ -1707,7 +1740,7 @@ export async function start(provided?: Store) {
     ctx: pathCtx,
     clock: () => clock,
     reserved: (person) =>
-      realMs < person.grace || (person === selected && !!choosing),
+      realMs < person.grace || invited(person) || (person === selected && !!choosing),
     taken: unavailable,
     preferred: (item, p) => bedOwner(item) === p,
     useItem,
@@ -1763,23 +1796,25 @@ export async function start(provided?: Store) {
     }
     return mealBlockReason(kind,meals.length,cooking,reserved);
   }
-  function canServe(kind:import("./catalog").Activity){
-    const reason=requiresDark(kind)&&!darkSky(clock)
+  function actionBlock(kind:import("./catalog").Activity){
+    return requiresDark(kind)&&!darkSky(clock)
       ?"Yıldızlar için geceyi bekle · 20.00–06.00":mealReason(kind);
-    if(reason){showCatNote(reason);return false;}
-    return true;
   }
   // Menu decisions use the same capacity/reservation rules as the queue.
   function updateCookingChoices(){
     if(!choosing || actions.hidden)return;
-    for(const button of actions.querySelectorAll<HTMLButtonElement>("button[data-cook]")){
-      const index=Number(button.dataset.cook);
-      const action=choosing.data.interactions[index];
-      if(!action?.activity||!recipes[action.activity])continue;
-      const reason=mealReason(action.activity);
-      const text=action.action+" · "+action.duration+" sn · 2 porsiyon · "+meals.length+"/"+PANTRY_LIMIT+(reason?" · Dolap dolu":"");
-      if(button.textContent!==text)button.textContent=text;
-      button.disabled=!!reason;
+    for(const button of actions.querySelectorAll<HTMLButtonElement>("button[data-dynamic-action]")){
+      const index=Number(button.dataset.dynamicAction);
+      const action=choosing.data.interactions[index],kind=action?.activity;
+      if(!kind)continue;
+      const reason=actionBlock(kind);
+      const label=button.querySelector(".action-label");
+      const text=action.action+" · "+action.duration+" sn"+
+        (recipes[kind]?" · 2 porsiyon · "+meals.length+"/"+PANTRY_LIMIT:portions(kind)?" · "+meals.length+" porsiyon hazır":"")+
+        (reason?" · "+reason.split(" · ")[0]:"")+(shared(kind)?" · 2 kişi ›":"");
+      if(label&&label.textContent!==text)label.textContent=text;
+      const assigned=bedOwner(choosing);
+      button.disabled=!!reason||!!assigned&&assigned!==selected;
       button.title=reason??"";
     }
   }
@@ -1861,6 +1896,7 @@ export async function start(provided?: Store) {
     const bubble = socialBubble(kind);
     scene.add(bubble);
     a.pair = b.pair = { a, b, event: encounter(kind), bubble, ordered };
+    if(ordered){a.jointWait={};b.jointWait={};}
     if (selected === a || selected === b) {
       choosing = undefined;
       actions.hidden = true;
@@ -1941,8 +1977,7 @@ export async function start(provided?: Store) {
       event.remaining-=dt;
       if(event.remaining<=0)return endSocial(pair,true);
       const t=action.duration-event.remaining;
-      activityPose(a.rig,item,kind,t,action.duration);
-      activityPose(b.rig,item,kind,t,action.duration,a.rig);
+      sharedActivityPose(a.rig,b.rig,item,kind,t,action.duration);
       if(kind==="dance"){
         const left=a.rig.actor,right=b.rig.actor;
         left.rotation.y=Math.atan2(right.position.x-left.position.x,right.position.z-left.position.z);
@@ -1963,6 +1998,7 @@ export async function start(provided?: Store) {
       )
     ) {
       endSocial(pair);
+      if(pair.ordered)orderIssue(a,socials[event.kind].label,"Buluşma alanı kapandı.");
       return;
     }
     if (advanceSocial(event, a.record, b.record, dt)) {
@@ -2135,7 +2171,11 @@ export async function start(provided?: Store) {
     const care = p.care!;
     const { animal } = care.pet;
     const pos = p.rig.actor.position;
-    if (!pets.some((e) => e === care.pet) || !animal.cell) return endCare(p, false);
+    if (!pets.some((e) => e === care.pet) || !animal.cell) {
+      endCare(p,false);
+      if(p.queue.active)orderIssue(p,careLabel(care.kind),"Evcil hayvan artık erişilebilir değil.");
+      return;
+    }
     animal.attend(pos.x, pos.z, careKinds[care.kind].play);
     if (p.route.length) return;
     // The pet may have finished a step while the resident walked over.
@@ -2146,7 +2186,10 @@ export async function start(provided?: Store) {
     if (!beside) {
       const spot = care.tries < 2 && careReach(care.pet, p.record.cell);
       care.tries++;
-      if (!spot || !move(p, spot)) endCare(p, false);
+      if (!spot || !move(p, spot)) {
+        endCare(p,false);
+        if(p.queue.active)orderIssue(p,careLabel(care.kind),"Evcil hayvanın yanına yol yok.");
+      }
       return;
     }
     if (animal.walking) return;
@@ -2375,7 +2418,7 @@ export async function start(provided?: Store) {
         const item = items.find((i) => i.uid === d.uid);
         if (!item || !item.data.interactions[d.index]) return false;
         const action=item.data.interactions[d.index];
-        if(action.activity && !canServe(action.activity))return false;
+        if(action.activity && actionBlock(action.activity))return false;
         if(shared(action.activity)){
           const b=d.guest===undefined?undefined:byStamp(d.guest);
           if(!b||!startActivity(p,b,item,d.index)||!p.pair)return false;
@@ -2515,10 +2558,17 @@ export async function start(provided?: Store) {
     dirty = true;
     saveSoon();
   }
+  function placementAccess(def: Definition, rect: Rect, rot: Turn, moving?:Item) {
+    return buildAccess({...rect,rot,data:def},layoutRects(moving),people.map(p=>p.record.cell),pathCtx());
+  }
+  function accessBlock(def: Definition, rect: Rect, rot: Turn, moving?:Item) {
+    const result=placementAccess(def,rect,rot,moving);
+    return !result.usable?result.message:undefined;
+  }
   function accessWarning(item: Item) {
     if(!item.data.interactions.length)return undefined;
     const result=buildAccess(item,layoutRects(item),people.map(p=>p.record.cell),pathCtx());
-    return !result.usable||!result.pairReady ? item.data.name+" · "+result.message : undefined;
+    return !result.usable||!result.pairReady||result.reachableResidents<people.length ? item.data.name+" · "+result.message : undefined;
   }
   function buildNotice(text:string){
     document.querySelector<HTMLElement>("#build-status")!.textContent=
@@ -2534,6 +2584,8 @@ export async function start(provided?: Store) {
       );
       return false;
     }
+    const blocked=accessBlock(item.data,rect,item.rot,item);
+    if(blocked){buildNotice(blocked);return false;}
     applyLayout(item, rect);
     buildNotice(accessWarning(item) ?? item.data.name + " taşındı.");
     return true;
@@ -2547,6 +2599,8 @@ export async function start(provided?: Store) {
       buildNotice("Döndürülemez; yer yok.");
       return false;
     }
+    const blocked=accessBlock(item.data,trial,nextRot,item);
+    if(blocked){buildNotice(blocked);return false;}
     item.rot = nextRot;
     applyLayout(item, { x: trial.x, z: trial.z, w, d });
     buildNotice(accessWarning(item) ?? item.data.name + " döndürüldü.");
@@ -2559,7 +2613,10 @@ export async function start(provided?: Store) {
       0.05,
       person.record.cell[1] + 0.5,
     );
+    const initiator=person.pair?.a??person;
+    const command=initiator.queue.active?initiator.queue.list[0]?.command:undefined;
     clearPending(person);
+    if(command)orderIssue(initiator,command.label,message);
     if (person !== selected) return;
     target.visible = false;
     notice(message);
@@ -2751,12 +2808,10 @@ export async function start(provided?: Store) {
   }
   function openItem(person:Person,item:Item) {
     const order = (index: number,guest?:Person) => {
-      if (item.data.model === "drumkit" && !spots(item, person.route.at(-1) ?? person.record.cell, pathCtx()).some(
-        cell => pathTo(grid, person.route.at(-1) ?? person.record.cell, cell, pathCtx()).length)) {
-        const message = "Bateri oturağına yol yok. Önünü veya yanını aç.";
-        showCatNote(message);
-        status.textContent = message;
-        return false;
+      const from=person.route.at(-1)??person.record.cell;
+      if(!spots(item,from,pathCtx()).some(cell=>pathTo(grid,from,cell,pathCtx()).length)){
+        const message=item.data.model==="drumkit"?"Bateri oturağına yol yok. Önünü veya yanını aç.":item.data.name+" · Yaklaşma alanına yol yok. Eşyanın çevresini aç.";
+        orderIssue(person,item.data.interactions[index].action,message);return false;
       }
       return enqueue(person, {
         type: "item",
@@ -2861,17 +2916,28 @@ export async function start(provided?: Store) {
       }
       const kind=action.activity;
       if(kind && recipes[kind]){
-        choice.dataset.cook=String(index);
+        choice.dataset.dynamicAction=String(index);
         const reason=mealReason(kind);
         choice.disabled=choice.disabled||!!reason;
         choice.title=reason??"";
         choice.textContent+=" · 2 porsiyon · "+meals.length+"/"+PANTRY_LIMIT+(reason?" · Dolap dolu":"");
       }
-      if(portions(kind))choice.textContent+=" · "+meals.length+" porsiyon hazır";
-      if(requiresDark(kind)&&!darkSky(clock)){choice.disabled=true;choice.textContent+=" · 20.00–06.00";}
+      if(portions(kind)){
+        choice.dataset.dynamicAction=String(index);
+        const reason=kind&&actionBlock(kind);choice.disabled=choice.disabled||!!reason;
+        choice.textContent+=" · "+meals.length+" porsiyon hazır"+(reason?" · Yemek gerekiyor":"");
+        if(reason)choice.title=reason;
+      }
+      if(requiresDark(kind)){
+        choice.dataset.dynamicAction=String(index);
+        if(!darkSky(clock)){choice.disabled=true;choice.textContent+=" · 20.00–06.00";}
+      }
       if(kind==="study")choice.textContent+=" · "+(person.record.chessPractice??0)+"/10";
       if(shared(kind))choice.textContent+=" · 2 kişi ›";
       if(!HEADLESS){
+        if(choice.dataset.dynamicAction!==undefined){
+          const label=document.createElement("span");label.className="action-label";label.textContent=choice.textContent;choice.replaceChildren(label);
+        }
         const gains=keys.filter(k=>effect(action,k)!==0).map(k=>meters[k].label+(effect(action,k)>0?" ↑":" ↓"));
         if(gains.length){const detail=document.createElement("small");detail.textContent=gains.join(" · ");choice.append(detail);}
       }
@@ -2887,7 +2953,7 @@ export async function start(provided?: Store) {
         back.onclick=()=>restoreChoices();
         actions.replaceChildren(back,...others.map(other=>{
           const invite=document.createElement("button");
-          invite.textContent=other.record.name+" · "+action.action;
+          invite.textContent=other.record.name+" · "+action.action+(busy(other)?" · Şu an meşgul":"");
           if(kind==="chess"){
             const a=bond(person.record,other.record).wins??0,b=bond(other.record,person.record).wins??0;
             if(a+b)invite.textContent=other.record.name+" · Rövanş ("+a+"–"+b+")";
@@ -2966,6 +3032,7 @@ export async function start(provided?: Store) {
     },
     showEdgePreview: walls.showEdgePreview,
     accessWarning,
+    accessBlock,
     onPlace: () => {
       daily = { ...daily, placed: daily.placed + 1 };
       refreshGuide();
@@ -2992,7 +3059,8 @@ export async function start(provided?: Store) {
     ordered = false,
   ) {
     const mine = person === selected;
-    if (unavailable(item,person,index) || shared(item.data.interactions[index]?.activity)) return false;
+    const kind=item.data.interactions[index]?.activity;
+    if (unavailable(item,person,index) || shared(kind) || (kind&&actionBlock(kind))) return false;
     if (!item.data.interactions.length) {
       if (mine) notice(item.data.name);
       return false;
@@ -3121,6 +3189,7 @@ export async function start(provided?: Store) {
             : Infinity
           : pending.remaining,
         pending.seat,
+        pending.index,
       );
       dirty = true;
       const text =
@@ -3381,7 +3450,7 @@ export async function start(provided?: Store) {
     for (const other of people) {
       for (let i = other.queue.list.length - 1; i >= 0; i--) {
         const c = other.queue.list[i].command;
-        if (c.type === "social" && c.other === person) other.queue.remove(i);
+        if (guestOf(c) === person) other.queue.remove(i);
       }
     }
     scene.remove(person.rig.actor);

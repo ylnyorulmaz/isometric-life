@@ -1116,6 +1116,11 @@
       #build #build-categories{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}
       #build #build-categories button{min-height:34px;padding:6px 11px;font-size:12.5px;font-weight:700;background:#e7efe5;color:#214d41;border:1px solid #dbe5d9;border-radius:999px}
       #build #build-categories button[aria-pressed=true]{background:#214d41;color:white;border-color:#214d41}
+      #catalog-filter{display:flex;gap:6px;align-items:center;min-width:0}
+      #catalog-search{flex:1;min-width:0;width:100%;padding:7px 10px;border:1px solid #d8dccc;border-radius:9px;background:#fffdf7;color:#214d41;font:inherit}
+      #build #catalog-favorite{white-space:nowrap;font-size:12px;min-height:34px}
+      #catalog-empty{font-size:12px;color:#52685b;padding:4px}
+      @media(pointer:coarse){#catalog-search,#build #catalog-favorite{min-height:44px}}
       #build-catalog-nav{display:flex;align-items:stretch;gap:6px;min-width:0;width:100%}
       #build-cards{display:flex;flex:1;min-width:0;gap:8px;overflow-x:auto;padding:3px 1px 6px;scrollbar-width:thin;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
       #build #catalog-prev,#build #catalog-next{width:34px;min-width:34px;min-height:44px;padding:0;font-size:24px;border:1px solid #d8dccc;background:#edf0e8;color:#214d41;align-self:stretch;justify-content:center}
@@ -1206,6 +1211,11 @@ body:has(#menu:not([hidden])) #pause-badge{display:none}
   body:not(.editing) nav{left:50%;bottom:var(--safe);transform:translateX(-50%)}
   #task{bottom:calc(var(--safe) + 96px);max-height:39dvh}
   #pause-badge{display:none}
+  /* One scrollable tool row leaves room for search and the sticky footer
+     on 390px-high landscape screens. */
+  #build,#build.compact{width:min(340px,43vw);gap:5px}
+  #build #build-tools{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}
+  #build #build-tools button{flex-shrink:0}
   #build #build-actions{flex-wrap:nowrap}
   #build #build-done{min-width:60px}
   #build #build-context{min-height:0}
@@ -1474,6 +1484,8 @@ body:has(#menu:not([hidden])) #pause-badge{display:none}
       <div id="build-context">
         <div id="build-catalog" data-pane="catalog" hidden>
           <div id="build-categories" role="group" aria-label="Eşya kategorileri"></div>
+          <div id="catalog-filter"><input id="catalog-search" type="search" aria-label="Eşya ara" placeholder="Eşya ara…" autocomplete="off" maxlength="80"><button id="catalog-favorite" type="button" aria-pressed="false">☆ Favoriye ekle</button></div>
+          <div id="catalog-empty" role="status" hidden></div>
           <div id="build-catalog-nav">
             <button type="button" id="catalog-prev" aria-label="Önceki eşyalar">‹</button>
             <div id="build-cards" role="group" aria-label="Kategori eşyaları"></div>

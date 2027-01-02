@@ -64,6 +64,7 @@ export function pose(
   t: number,
   left: number,
   seat?: number,
+  actionIndex = 0,
 ) {
   const { actor, body, legs, arms, knees, elbows, props } = rig;
   resetPose(rig, item);
@@ -114,13 +115,13 @@ export function pose(
           ? 0.42
           : item.data.model === "toilet"
             ? 0.27
-            : 0.63;
+            : item.data.model === "gardenbench" || item.data.model === "stool" ? 0 : 0.63;
     angle = (((sleep && !bed ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
     const [ox,oz]=toWorld(side,front,item.rot??0);
     x=dx+ox;z=dz+oz;
     y = sleep
       ? (bed ? 1.04 : 1.34) + 0.018 * Math.sin(t * 3)
-      : 1.18 - HIP * rig.height;
+      : (item.data.model==="gardenbench"?.73:item.data.model==="stool"?1.21:item.data.model==="toilet"?1.12:1.18) - HIP * rig.height;
     // Sitting down and getting up lean the chest over the knees.
     const rise = Math.sin(Math.PI * f);
     if (sleep) {
@@ -192,6 +193,12 @@ export function pose(
     for (const elbow of elbows) elbow.rotation.x = -1.2 * f;
     rig.spine.rotation.x = 0.08 * f;
   } else if (animation === "paint") {
+    if(item.data.model==="easel"){
+      angle=(item.rot??0)*Math.PI/2+Math.PI;
+      const [fx,fz]=toWorld(0,.83,item.rot??0);
+      x=dx+fx;z=dz+fz;
+      rig.spine.rotation.x=.14*f;
+    }
     // Brush strokes on the canvas with the right hand, the left holds still.
     const stroke = Math.sin(t * 3.2);
     arms[1].rotation.x = -(1.25 + 0.18 * stroke) * f;
@@ -237,6 +244,24 @@ export function pose(
     arms[1].rotation.x = -(1.35 * out + 0.92 * inHand) * f;
     elbows[1].rotation.x = -(0.2 * out + 1.18 * inHand) * f;
     if (animation === "write") arms[1].rotation.y += (0.37 + 0.1 * Math.sin(14*t)) * f * inHand;
+  } else if (animation==="wash" && item.data.model==="shower") {
+    // The cabin is open on +Z and +X. Step inside only visually and keep
+    // the walkable navigation anchor outside. The towel is opaque.
+    angle=(item.rot??0)*Math.PI/2;
+    x=dx;z=dz;y=.21;
+    rig.setBathwear(f>.65);
+    rig.head.rotation.x=.13*f;
+    rig.spine.rotation.x=.10*f;
+    props.drops.visible=show;
+    props.drops.children.forEach((drop,i)=>{
+      const fall=(t*2.2+i/6)%1;
+      drop.position.set(.29*Math.sin(i*2.4),2.5-1.8*fall,.24*Math.cos(i*2.4));
+    });
+    for(const [i,arm] of arms.entries()){
+      arm.rotation.x=(-.98-.32*Math.sin(t*3+i*Math.PI))*f;
+      arm.rotation.y=(i?1:-1)*.28*f;
+      elbows[i].rotation.x=(-1.15+.16*Math.sin(t*4+i))*f;
+    }
   } else if (animation === "water" || animation === "wash") {
     const plant = animation === "water";
     props.can.visible = plant && show;
@@ -254,6 +279,27 @@ export function pose(
       arm.rotation.x = -(plant ? 0.9 : 1.48 + (i ? 1 : -1) * 0.14 * beat) * f;
       arm.rotation.y = (plant ? 0 : i ? -0.45 : 0.45) * f;
     }
+  } else if (animation==="look" && (item.data.model==="tea"||item.data.model==="coffee.glb")) {
+    const sipping=item.data.model==="tea"?actionIndex===1:t>=(t+left)*.58;
+    const sip=sipping?(1-Math.cos(t*3))*.5:0;
+    const reachFactor=sipping?0:.6+.18*beat;
+    const distance=Math.hypot(dx,dz)||1;
+    x=dx/distance*.20;z=dz/distance*.20;
+    rig.head.rotation.x=(.14-.18*sip)*f;
+    arms[1].rotation.x=-(.78+.56*sip+.40*reachFactor)*f;
+    elbows[1].rotation.x=-(.85+.8*sip)*f;
+    arms[0].rotation.x=-.28*f;
+    elbows[0].rotation.x=-.65*f;
+    props.cup.visible=show&&sipping;
+    props.cup.position.set(.27-.14*sip,1.18+.52*sip,.52-.23*sip);
+    props.cup.rotation.x=-.30*sip;
+  } else if (animation==="look" && item.data.model==="aquarium" && actionIndex===1) {
+    const feed=Math.pow(Math.max(0,Math.sin(t*3)),2);
+    rig.head.rotation.x=-.16*f;
+    arms[1].rotation.x=-(1.45+.21*feed)*f;
+    elbows[1].rotation.x=-(.49+.39*feed)*f;
+    arms[1].rotation.y=.19*Math.sin(t*2)*f;
+    rig.spine.rotation.x=.10*f;
   } else if (animation === "look") {
     // Standing back a little with the hands loosely behind, the head tipped
     // up to the wall and slowly taking it in. Right under the decoration,

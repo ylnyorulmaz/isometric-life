@@ -1,3 +1,4 @@
+import { spots } from "./activities.ts";
 import type { Turn } from "./rotation.ts";
 import { effect, keys, meters } from "./needs.ts";
 import { socialWeight } from "./emotions.ts";
@@ -7,7 +8,6 @@ import { affinity } from "./relationships.ts";
 import { decide, urgency, type History, type Option } from "./ai.ts";
 import type { Action, Cell, Rect } from "./catalog.ts";
 import {
-  approachCells,
   pathTo,
   type gridFor,
   type PathContext,
@@ -34,7 +34,7 @@ type Resident = {
 };
 type Furniture = Rect & {
   rot: Turn;
-  data: { id: string; model?: string; interactions: Action[] };
+  data: { id: string; model?: string; wall?: boolean; interactions: Action[] };
 };
 type Home<P, I> = {
   people: P[];
@@ -155,7 +155,7 @@ export function autonomy<P extends Resident, I extends Furniture>(
       const route = () => {
         if (cached) return cached;
         free ??= reservedFor(person);
-        for (const goal of approachCells(item, cell, ctx())) {
+        for (const goal of spots(item, cell, ctx())) {
           if (!free.isWalkableAt(...goal)) continue;
           const path = pathTo(free, cell, goal, ctx());
           if (path.length) return (cached = path);

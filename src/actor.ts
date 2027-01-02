@@ -43,7 +43,13 @@ export function character(scene: THREE.Scene, look: Look = defaultLook) {
     if(!dogToy){dogToy=dogBall(body,.15);dogToy.visible=false;}
     return dogToy;
   }
-  const props = { book, snack, handset, can, drops };
+  // Small ceramic cup used by tea/coffee actions; like other props it
+  // belongs to the rig and is never allocated during animation.
+  const cup=group(body,.24,1.22,.47);
+  ball(cup,cream,0,0,0,.105,.125,.105);
+  ball(cup,0x66402e,0,.105,0,.084,.016,.084);
+  ball(cup,cream,.106,.02,0,.048,.054,.035);
+  const props = { book, snack, handset, can, drops, cup };
   for (const prop of Object.values(props)) prop.visible = false;
   return { actor, body, props, ensureYarn, ensureDogToy, get yarn(){return yarn;}, get dogToy(){return dogToy;}, ...rig };
 }

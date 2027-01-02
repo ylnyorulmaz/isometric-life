@@ -54,6 +54,7 @@ export type BuildSessionDeps = {
   showEdgePreview: (edge: Edge | undefined, ok: boolean) => void;
   // Yeni bir eşya yerleştirildiğinde günlük hedefi ilerletir.
   onPlace?: (def: Definition, item: Item) => void;
+  accessBlock?: (def: Definition, rect: Rect, rot: Turn) => string | undefined;
   accessWarning?: (item: Item) => string | undefined;
 };
 
@@ -139,7 +140,9 @@ export function attachWallStroke(
 }
 
 export function createBuildTap(deps: BuildSessionDeps) {
+  let placing=false;
   return async function buildTap(event: PointerEvent) {
+    if(placing)return;
     const goal = deps.pick(event);
     const item = deps.findItem(event);
     const buildTool = deps.getTool();
@@ -185,25 +188,31 @@ export function createBuildTap(deps: BuildSessionDeps) {
       }
       if (!deps.wallet.sandbox && Math.ceil(def.price) > deps.wallet.balance)
         return deps.notice("Bütçe yetersiz · " + money(Math.ceil(def.price)));
+      const rotation=deps.getPlaceRot();
+      const blocked=deps.accessBlock?.(def,preview,rotation);
+      if(blocked)return deps.notice(blocked);
       const uid = def.id + "-" + Math.random().toString(36).slice(2, 8);
-      const created = await addItem(
-        deps.scene,
-        deps.catalog,
-        def,
-        preview.x,
-        preview.z,
-        deps.getPlaceRot(),
-        uid,
-      );
-      if (!purchase(deps.wallet, deps.day(), created)) {
-        removeItem(deps.scene, created);
-        return;
-      }
-      deps.items.push(created);
-      deps.refreshWorld();
-      deps.onPlace?.(def, created);
-      deps.saveSoon();
-      deps.notice(deps.accessWarning?.(created) ?? def.name + " yerleştirildi.");
+      placing=true;
+      try {
+        const created = await addItem(
+          deps.scene,
+          deps.catalog,
+          def,
+          preview.x,
+          preview.z,
+          rotation,
+          uid,
+        );
+        if (!purchase(deps.wallet, deps.day(), created)) {
+          removeItem(deps.scene, created);
+          return;
+        }
+        deps.items.push(created);
+        deps.refreshWorld();
+        deps.onPlace?.(def, created);
+        deps.saveSoon();
+        deps.notice(deps.accessWarning?.(created) ?? def.name + " yerleştirildi.");
+      } finally { placing=false; }
       return;
     }
     const detail = deps.pickDetail(event);

@@ -1,4 +1,4 @@
-import { categories, catalogItems, catalogMeta, type CategoryId } from "./buildCatalog.ts";
+import { categories, catalogItems, catalogMeta, readFavorites, type CategoryId } from "./buildCatalog.ts";
 import type { Turn } from "./rotation.ts";
 // Sims tarzı build modu arayüzü ve araç seçimi.
 import { money, type Wallet } from "./economy.ts";
@@ -107,6 +107,20 @@ export function openBuild(host: BuildHost) {
   const catalogNav = document.querySelector<HTMLElement>("#build-catalog-nav")!;
   const prev = document.querySelector<HTMLButtonElement>("#catalog-prev")!;
   const next = document.querySelector<HTMLButtonElement>("#catalog-next")!;
+  const search=document.querySelector<HTMLInputElement>("#catalog-search")!;
+  const favorite=document.querySelector<HTMLButtonElement>("#catalog-favorite")!;
+  const empty=document.querySelector<HTMLElement>("#catalog-empty")!;
+  const favoriteKey="sude.catalog.favorites.v1";
+  let favorites=new Set<string>();
+  try { favorites=readFavorites(JSON.parse(localStorage.getItem(favoriteKey)??"[]"),host.catalog()); } catch { /* Preferences are optional. */ }
+  search.oninput=()=>{if(search.value.trim()&&category!=="favorites")category="all";cards.scrollLeft=0;syncCatalog();};
+  favorite.onclick=()=>{
+    const id=host.placeId();
+    if(!host.catalog().some(d=>d.id===id))return;
+    if(favorites.has(id))favorites.delete(id);else favorites.add(id);
+    try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]));}catch{/* Keep the session preference. */}
+    syncCatalog();
+  };
   let compact = false, category: CategoryId = "living";
   let catalogKey = "";
   const categoryButtons = new Map<CategoryId,HTMLButtonElement>();
@@ -116,6 +130,7 @@ export function openBuild(host: BuildHost) {
     categoryButtons.set(id,b);categoryHost.append(b);
   }
   categoryButton("all","Tümü","▦");
+  categoryButton("favorites","Favoriler","★");
   for(const c of categories)categoryButton(c.id,c.label,c.icon);
   function navState(){
     prev.disabled=cards.scrollLeft<2;
@@ -190,7 +205,13 @@ export function openBuild(host: BuildHost) {
   );
 
   function syncCatalog() {
-    const definitions=host.catalog(), visible=catalogItems(definitions,category);
+    const definitions=host.catalog(), visible=catalogItems(definitions,category,search.value,favorites);
+    const selected=definitions.find(d=>d.id===host.placeId());
+    favorite.disabled=!selected;
+    favorite.textContent=selected?(favorites.has(selected.id)?"★ Favoriden çıkar":"☆ Favoriye ekle"):"☆ Favori";
+    favorite.title=selected?.name??"";favorite.setAttribute("aria-pressed",String(!!selected&&favorites.has(selected.id)));
+    empty.hidden=visible.length!==0;
+    empty.textContent=category==="favorites"&&!search.value.trim()?"Favori eşya yok · Bir eşya seçip yıldızı kullan.":"Aramana uygun eşya yok.";
     const keyWillChange=()=>!catalogKey.startsWith(category+":");
     for(const [id,btn] of categoryButtons){
       btn.setAttribute("aria-pressed",String(id===category));
@@ -198,7 +219,7 @@ export function openBuild(host: BuildHost) {
         const start=btn.offsetLeft-categoryHost.offsetLeft;
         if(start<categoryHost.scrollLeft || start+btn.offsetWidth>categoryHost.scrollLeft+categoryHost.clientWidth) categoryHost.scrollLeft=Math.max(0,start-8);
       }
-      btn.title=catalogItems(definitions,id).length+" eşya";
+      btn.title=catalogItems(definitions,id,"",favorites).length+" eşya";
     }
     const key=category+":"+visible.map(d=>d.id).join(",");
     if(key!==catalogKey){
@@ -229,6 +250,7 @@ export function openBuild(host: BuildHost) {
       button.disabled=!host.wallet.sandbox&&price>host.wallet.balance;
       const priceText=host.wallet.sandbox?"Serbest":money(price);
       button.querySelector(".catalog-price")!.textContent=priceText;
+      button.querySelector(".catalog-name")!.textContent=(favorites.has(def.id)?"★ ":"")+def.name;
       button.setAttribute("aria-label",def.name+" · "+priceText+" · "+def.size.join("×")+" kare");
       button.setAttribute("aria-pressed",String(host.placeId()===def.id&&host.tool()==="place"));
     }
