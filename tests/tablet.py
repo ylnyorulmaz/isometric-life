@@ -160,14 +160,27 @@ def check(p):
     page.get_by_role("button", name="Eşya koy", exact=True).tap()
     catalog=page.locator("#build-catalog")
     expect(catalog).to_be_visible()
-    assert catalog.bounding_box()["height"] <= 94
-    catalog.locator("button:enabled").first.tap()
+    assert page.locator("#build").bounding_box()["width"] >= 1000
+    assert page.locator("#build-categories button").count()==9
+    page.locator("#build-categories [data-category=music]").tap()
+    expect(page.locator("#build-cards button")).to_have_count(5)
+    drums=page.locator("#build-cards [data-item-id=drumkit]")
+    drums.tap()
+    expect(drums).to_have_attribute("aria-pressed","true")
+    expect(catalog).to_be_visible()
+    for angle in [90,180,270,0]:
+        page.tap("#build-rotate")
+        expect(page.locator("#build-rotate")).to_contain_text(str(angle)+"°")
+    page.tap("#catalog-toggle")
     expect(catalog).to_be_hidden()
-    assert page.locator("#build").bounding_box()["height"] < 155
     page.tap("#catalog-toggle")
     expect(catalog).to_be_visible()
-    page.tap("#catalog-toggle")
-    expect(catalog).to_be_hidden()
+    # Category scroll controls and completion remain reachable on a phone.
+    page.set_viewport_size(dict(width=390,height=844))
+    expect(page.locator("#build-categories")).to_be_visible()
+    expect(page.locator("#build-done")).to_be_visible()
+    assert page.locator("#build").bounding_box()["width"] <= 390
+    page.set_viewport_size(dict(width=1366,height=768))
     page.tap("#build-done")
     page.set_viewport_size(dict(width=390,height=844))
     page.tap("#menu-button")

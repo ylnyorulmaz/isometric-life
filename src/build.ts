@@ -1,3 +1,5 @@
+import { categories, catalogItems, catalogMeta, type CategoryId } from "./buildCatalog.ts";
+import type { Turn } from "./rotation.ts";
 // Sims tarzı build modu arayüzü ve araç seçimi.
 import { money, type Wallet } from "./economy.ts";
 import type { Definition } from "./catalog.ts";
@@ -30,6 +32,8 @@ export type BuildHost = {
   setTool: (tool: BuildTool) => void;
   catalog: () => Definition[];
   placeId: () => string;
+  turn: () => Turn;
+  canRotate: () => boolean;
   setPlaceId: (id: string) => void;
   floorId: () => string;
   setFloorId: (id: string) => void;
@@ -64,7 +68,7 @@ const hints: Record<BuildTool, string> = {
   door: "Duvar kenarına kapı.",
   floor: "Zemin kaplaması seç, kareye boya.",
   paint: "Duvar rengi seç, duvara boya.",
-  place: "Eşya seç, döndür ile çevir, zemine yerleştir.",
+  place: "Eşya seç · Döndür (R) · yeşil erişim oklarını boş bırak.",
   move: "Mobilyaya tıkla, yere taşı; döndür ile çevir.",
   erase: "Kaldırmak için mobilyaya tıkla.",
   lot: "Yeni parsel seç veya alanı genişlet.",
@@ -97,7 +101,30 @@ export function openBuild(host: BuildHost) {
   const undoBtn = document.querySelector<HTMLButtonElement>("#build-undo")!;
 
   const fold = document.querySelector<HTMLButtonElement>("#catalog-toggle")!;
-  let compact = false;
+  const categoryHost = document.querySelector<HTMLElement>("#build-categories")!;
+  const cards = document.querySelector<HTMLElement>("#build-cards")!;
+  const rotate = document.querySelector<HTMLButtonElement>("#build-rotate")!;
+  const catalogNav = document.querySelector<HTMLElement>("#build-catalog-nav")!;
+  const prev = document.querySelector<HTMLButtonElement>("#catalog-prev")!;
+  const next = document.querySelector<HTMLButtonElement>("#catalog-next")!;
+  let compact = false, category: CategoryId = "living";
+  let catalogKey = "";
+  const categoryButtons = new Map<CategoryId,HTMLButtonElement>();
+  function categoryButton(id: CategoryId,label:string,icon:string){
+    const b=document.createElement("button");b.type="button";b.dataset.category=id;
+    b.textContent=icon+" "+label;b.onclick=()=>{category=id;cards.scrollLeft=0;syncCatalog();};
+    categoryButtons.set(id,b);categoryHost.append(b);
+  }
+  categoryButton("all","Tümü","▦");
+  for(const c of categories)categoryButton(c.id,c.label,c.icon);
+  function navState(){
+    prev.disabled=cards.scrollLeft<2;
+    next.disabled=cards.scrollLeft+cards.clientWidth>=cards.scrollWidth-2;
+  }
+  cards.addEventListener("scroll",navState,{passive:true});
+  if(typeof ResizeObserver!=="undefined")new ResizeObserver(navState).observe(cards);
+  prev.onclick=()=>cards.scrollBy({left:-Math.max(160,cards.clientWidth*.85),behavior:"smooth"});
+  next.onclick=()=>cards.scrollBy({left:Math.max(160,cards.clientWidth*.85),behavior:"smooth"});
   fold.onclick = () => {
     compact = !compact;
     refresh();
@@ -163,26 +190,45 @@ export function openBuild(host: BuildHost) {
   );
 
   function syncCatalog() {
-    catalogHost.replaceChildren();
-    for (const def of host.catalog()) {
-      const button = document.createElement("button");
-      button.type = "button";
-      const price = Math.ceil(def.price);
-      button.textContent =
-        def.name + (host.wallet.sandbox ? "" : " · " + money(price));
-      button.disabled = !host.wallet.sandbox && price > host.wallet.balance;
-      button.onclick = () => {
-        host.setPlaceId(def.id);
-        compact = true;
-        host.setTool("place");
-        refresh();
-      };
-      button.setAttribute(
-        "aria-pressed",
-        String(host.placeId() === def.id && host.tool() === "place"),
-      );
-      catalogHost.append(button);
+    const definitions=host.catalog(), visible=catalogItems(definitions,category);
+    for(const [id,btn] of categoryButtons){
+      btn.setAttribute("aria-pressed",String(id===category));
+      btn.title=catalogItems(definitions,id).length+" eşya";
     }
+    const key=category+":"+visible.map(d=>d.id).join(",");
+    if(key!==catalogKey){
+      const scroll=cards.scrollLeft;
+      cards.replaceChildren();catalogKey=key;
+      for(const def of visible){
+        const button=document.createElement("button");
+        button.type="button";button.className="catalog-card";button.dataset.itemId=def.id;
+        const icon=document.createElement("span");icon.className="catalog-icon";icon.setAttribute("aria-hidden","true");icon.textContent=catalogMeta(def).icon;
+        const name=document.createElement("strong");name.className="catalog-name";name.textContent=def.name;
+        const detail=document.createElement("span");detail.className="catalog-detail";
+        const price=document.createElement("span");price.className="catalog-price";
+        const size=document.createElement("span");size.className="catalog-size";size.textContent=def.size.join("×");
+        detail.append(price,size);button.append(icon,name,detail);
+        button.onclick=()=>{
+          host.setPlaceId(def.id);
+          if(host.tool()!=="place")host.setTool("place");
+          refresh();
+        };
+        cards.append(button);
+      }
+      cards.scrollLeft=scroll;
+    }
+    for(const button of cards.querySelectorAll<HTMLButtonElement>("button")){
+      const def=visible.find(d=>d.id===button.dataset.itemId);
+      if(!def)continue;
+      const price=Math.ceil(def.price);
+      button.disabled=!host.wallet.sandbox&&price>host.wallet.balance;
+      const priceText=host.wallet.sandbox?"Serbest":money(price);
+      button.querySelector(".catalog-price")!.textContent=priceText;
+      button.setAttribute("aria-label",def.name+" · "+priceText+" · "+def.size.join("×")+" kare");
+      button.setAttribute("aria-pressed",String(host.placeId()===def.id&&host.tool()==="place"));
+    }
+    catalogNav.hidden=visible.length===0;
+    navState();
   }
 
   function syncParcels() {
@@ -221,7 +267,10 @@ export function openBuild(host: BuildHost) {
     if (fold.hidden) compact = false;
     panel.classList.toggle("compact", compact);
     fold.setAttribute("aria-expanded", String(!compact));
-    const selected = compact && host.catalog().find(d => d.id === host.placeId());
+    const selected = tool==="place" && host.catalog().find(d => d.id === host.placeId());
+    rotate.textContent = "Döndür ↻ · "+host.turn()*90+"°";
+    rotate.disabled = !host.canRotate();
+    rotate.title="Saat yönünde 90° döndür (R)";
     fold.textContent = compact ? "Kataloğu aç" : "Kataloğu daralt";
     erase.hidden = tool !== "wall" || !active;
     if (erase.hidden) erase.setAttribute("aria-pressed", "false");
@@ -233,7 +282,7 @@ export function openBuild(host: BuildHost) {
       " · " +
       (tool === "erase" && !host.wallet.sandbox
         ? "Satış %60 · Ücretsiz eşyalar " + money(0)
-        : selected ? selected.name + " · Yerleştirmek için zemine dokun" : hints[tool]);
+        : selected ? selected.name + " · "+host.turn()*90+"° · Yerleştirmek için zemine tıkla" : hints[tool]);
     const eraseTool = toolButtons.find((t) => t.id === "erase")!;
     eraseTool.button.textContent = host.wallet.sandbox ? "Sil" : "Sat";
     for (const { button, id } of toolButtons)

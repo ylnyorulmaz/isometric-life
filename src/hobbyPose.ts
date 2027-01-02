@@ -26,7 +26,7 @@ export function hobbyPose(
     kind === "veg-water" || kind === "veg-tend" || kind === "veg-pick";
   if (!(screen || sewing || washing || fire || garden)) return false;
   if (!garden) {
-    actor.rotation.y = item.rot === 1 ? -Math.PI / 2 : Math.PI;
+    actor.rotation.y = Math.PI + item.rot*Math.PI/2;
     const dx = item.x + item.w / 2 - actor.position.x,
       dz = item.z + item.d / 2 - actor.position.z;
     const s = Math.sin(actor.rotation.y),

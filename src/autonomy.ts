@@ -1,3 +1,4 @@
+import type { Turn } from "./rotation.ts";
 import { effect, keys, meters } from "./needs.ts";
 import { socialWeight } from "./emotions.ts";
 import { affinity } from "./relationships.ts";
@@ -32,7 +33,7 @@ type Resident = {
   queue: { list: readonly unknown[] };
 };
 type Furniture = Rect & {
-  rot: 0 | 1;
+  rot: Turn;
   data: { id: string; model?: string; interactions: Action[] };
 };
 type Home<P, I> = {

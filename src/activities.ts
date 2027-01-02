@@ -1,3 +1,4 @@
+import { localCell, localSize } from "./rotation.ts";
 import type { Activity, Cell } from "./catalog.ts";
 import type { Item } from "./items.ts";
 import type { CharacterRecord } from "./state.ts";
@@ -59,21 +60,21 @@ export function finishGame(
   );
 }
 type Grid = ReturnType<typeof gridFor>;
-export function spots(item: Item, from: Cell, ctx: PathContext, guest=false) {
-  const edges = approachCells(item, from, ctx);
-  const model=item.data.model;
-  if(model==="tripodcamera"){
-    // Photographer behind the camera (+Z), subject in front of its lens (-Z).
-    return edges.filter(([x,z]) => item.rot ? x===(guest?item.x-1:item.x+item.w) : z===(guest?item.z-1:item.z+item.d));
-  }
-  if(model==="tavla"||model==="pingpong")
-    return edges.filter(([x,z])=>item.rot ?
-      (x===item.x-1||x===item.x+item.w)&&z===item.z+1 :
-      (z===item.z-1||z===item.z+item.d)&&x===item.x+1);
-  if (model !== "dining" && model !== "chess") return edges;
-  return edges.filter(([x, z]) =>
-    item.rot ? z === item.z + 1 : x === item.x + 1,
-  );
+export type SpotTarget = Pick<Item,"x"|"z"|"w"|"d"|"rot"|"data">;
+export function spots(item: SpotTarget, from: Cell, ctx: PathContext, guest=false, includeBlocked=false) {
+  const edges=approachCells(item,from,ctx,includeBlocked);
+  const model=item.data.model,[,d]=localSize(item);
+  if(model==="tripodcamera")return edges.filter(cell=>localCell(item,cell)[1]===(guest?-1:d));
+  if(model==="tavla"||model==="pingpong")return edges.filter(cell=>{
+    const [x,z]=localCell(item,cell);return (z===-1||z===d)&&x===1;
+  });
+  if(model!=="dining"&&model!=="chess")return edges;
+  return edges.filter(cell=>localCell(item,cell)[0]===1);
+}
+export function pairSpotsCompatible(item: SpotTarget,left:Cell,right:Cell) {
+  if(left[0]===right[0]&&left[1]===right[1])return false;
+  return !["tavla","pingpong"].includes(item.data.model??"") ||
+    localCell(item,left)[1]!==localCell(item,right)[1];
 }
 // Reserve both destinations together. Test both seat assignments before committing.
 export function routesFor(
@@ -89,9 +90,7 @@ export function routesFor(
     const first = pathTo(ga, a, left, ctx);
     if (!first.length) continue;
     for (const right of spots(item, b, ctx, true)) {
-      if (left[0] === right[0] && left[1] === right[1]) continue;
-      if ((item.data.model==="tavla"||item.data.model==="pingpong") &&
-          (item.rot?left[0]===right[0]:left[1]===right[1])) continue;
+      if (!pairSpotsCompatible(item,left,right)) continue;
       const second = pathTo(gb, b, right, ctx);
       if (!second.length) continue;
       if (

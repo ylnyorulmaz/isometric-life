@@ -9,7 +9,7 @@ export function controls(
   renderer: THREE.WebGLRenderer,
   camera: THREE.OrthographicCamera,
   tap: (e: PointerEvent) => void,
-  hide: () => void,
+  hide: (keepPlacement?: boolean) => void,
   drawingWall = () => false,
 ) {
   const canvas = renderer.domElement;
@@ -81,7 +81,7 @@ export function controls(
       : editing
         ? h < 520
           ? 65
-          : 225
+          : Math.min(320, h*.42)
         : w <= 740
           ? 116
           : 78;
@@ -190,7 +190,9 @@ export function controls(
     pointers.set(e.pointerId, point(e));
     origin = point(e);
     dragged = pointers.size > 1;
-    hide();
+    // A second tap must confirm the same placement preview. Actual camera
+    // drags/zoom still call update(), which clears that preview.
+    hide(editing && pointers.size === 1);
   };
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;

@@ -1,3 +1,4 @@
+import type { Turn } from "./rotation.ts";
 // İnşaat modu: duvar/eşya araçları ve kenar sürükleme.
 import { money, purchase, sell, type Wallet } from "./economy.ts";
 import type { BuildTool } from "./build.ts";
@@ -28,7 +29,7 @@ export type BuildSessionDeps = {
 
   getTool: () => BuildTool;
   getPlaceId: () => string;
-  getPlaceRot: () => 0 | 1;
+  getPlaceRot: () => Turn;
   getFloorPaint: () => string;
   getWallPaint: () => string;
   getBuildItem: () => Item | undefined;

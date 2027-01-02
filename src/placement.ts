@@ -39,13 +39,14 @@ export function fits(
 // Seçili mobilyayı merkez etrafında 90° saat yönünde döndürür.
 export function rotated(rect: Rect): Rect {
   const { x, z, w, d } = rect;
-  const cx = x + w / 2;
-  const cz = z + d / 2;
+  // Preserve the snapped anchor cell so four turns never drift by a tile.
+  const cx = x + Math.floor(w / 2);
+  const cz = z + Math.floor(d / 2);
   const nw = d;
   const nd = w;
   return {
-    x: Math.round(cx - nw / 2),
-    z: Math.round(cz - nd / 2),
+    x: cx - Math.floor(nw / 2),
+    z: cz - Math.floor(nd / 2),
     w: nw,
     d: nd,
   };
