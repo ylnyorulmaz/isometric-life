@@ -991,8 +991,23 @@ export async function start(provided?: Store) {
       );
       if (!result) continue;
       p.grace = grace(15);
-      if (result === "skip")
-        showCatNote(p.record.name + " · " + prior.label + " atlandı");
+      if (result === "skip") {
+        let reason = "İşlem tamamlanamadı.";
+        if (prior.type === "item") {
+          const item = prior.item;
+          if (!items.includes(item)) reason = "Eşya artık evde değil.";
+          else if (bedOwner(item) && bedOwner(item) !== p) reason = "Yatak başka bir sakine ait.";
+          else if (!owner.free(item, prior.index)) reason = "Eşya meşgul.";
+          else if (!spots(item, p.record.cell, pathCtx()).some(cell => pathTo(grid, p.record.cell, cell, pathCtx()).length))
+            reason = item.data.model === "drumkit"
+              ? "Bateri oturağına yol yok. Önünü veya yanını aç."
+              : item.data.name + " için yol yok. Çevresini aç.";
+          else reason = "Geçiş veya kullanım alanı dolu. Tekrar dene.";
+        }
+        const message = prior.label + " · " + reason;
+        showCatNote(p.record.name + " · " + message);
+        if (p === selected) status.textContent = message;
+      }
       if (p === selected && (result !== "wait" || !waiting)) refreshUi();
     }
   }
@@ -2392,6 +2407,11 @@ export async function start(provided?: Store) {
     dirty = true;
     saveSoon();
   }
+  function accessWarning(item: Item) {
+    if (item.data.model !== "drumkit") return undefined;
+    return approachCells(item, [item.x, item.z], pathCtx()).some(cell => grid.isWalkableAt(...cell))
+      ? undefined : "Bateri oturağı kapalı. Önünde veya yanında bir kare boş bırak.";
+  }
   function moveDecor(item: Item, x: number, z: number) {
     const rect = { x, z, w: item.w, d: item.d };
     if (!placeable(item.data, rect, item)) {
@@ -2403,7 +2423,7 @@ export async function start(provided?: Store) {
       return false;
     }
     applyLayout(item, rect);
-    notice(item.data.name + " taşındı.", 1200);
+    notice(accessWarning(item) ?? item.data.name + " taşındı.", 3500);
     return true;
   }
   function rotateDecor(item: Item) {
@@ -2418,7 +2438,7 @@ export async function start(provided?: Store) {
     }
     item.rot = nextRot;
     applyLayout(item, { x: trial.x, z: trial.z, w, d });
-    notice(item.data.name + " döndürüldü.", 1200);
+    notice(accessWarning(item) ?? item.data.name + " döndürüldü.", 3500);
     return true;
   }
   function halt(person: Person, message: string) {
@@ -2606,14 +2626,22 @@ export async function start(provided?: Store) {
       enqueue(person, { type: "walk", goal, run, label: run ? "Koş" : "Yürü" });
       return;
     }
-    const order = (index: number,guest?:Person) =>
-      enqueue(person, {
+    const order = (index: number,guest?:Person) => {
+      if (item.data.model === "drumkit" && !spots(item, person.route.at(-1) ?? person.record.cell, pathCtx()).some(
+        cell => pathTo(grid, person.route.at(-1) ?? person.record.cell, cell, pathCtx()).length)) {
+        const message = "Bateri oturağına yol yok. Önünü veya yanını aç.";
+        showCatNote(message);
+        status.textContent = message;
+        return false;
+      }
+      return enqueue(person, {
         type: "item",
         item,
         index,
         guest,
         label: item.data.interactions[index].action+(guest?" · "+guest.record.name:""),
       });
+    };
     if(item.data.id==="stereo")return openPhone("music");
     if (!item.data.interactions.length) return notice(item.data.name);
     if (item.data.interactions.length === 1 && !item.data.interactions[0].activity && item.data.model !== "bed") return order(0);
@@ -2801,6 +2829,7 @@ export async function start(provided?: Store) {
         (wallet.sandbox ? "Serbest" : money(wallet.balance)) + " · " + msg;
     },
     showEdgePreview: walls.showEdgePreview,
+    accessWarning,
     onPlace: () => {
       daily = { ...daily, placed: daily.placed + 1 };
       refreshGuide();

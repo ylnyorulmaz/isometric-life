@@ -174,7 +174,9 @@ export function approachCells(
   }
   const edges: Cell[] = [];
   function add(outside: Cell, inside: Cell) {
-    if (canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure))
+    if (outside[0] >= 0 && outside[1] >= 0 &&
+        outside[0] < ctx.lotW && outside[1] < ctx.lotD &&
+        canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure))
       edges.push(outside);
   }
   for (let a = x; a < x + w; a++) {
@@ -203,10 +205,23 @@ export function approachCells(
   }
   // Control panels and built-in chairs are on the front of these objects.
   // Do not animate through a rear wall or from behind a desk.
+  // A drum stool is at local +Z, with open access from the front corners
+  // and either side of its last row. A fence may remove the center tile
+  // entirely; side entry is legitimate and never crosses the drum shells.
+  if (item.data.model === "drumkit") {
+    const front = ([a,b]: Cell) => rot ? a === x+w : b === z+d;
+    const side = ([a,b]: Cell) => rot
+      ? a === x+w-1 && (b === z-1 || b === z+d)
+      : b === z+d-1 && (a === x-1 || a === x+w);
+    const center = ([a,b]: Cell) => front([a,b]) && (rot ? b === z+1 : a === x+1);
+    return edges.filter(p => front(p) || side(p)).sort((a,b) =>
+      (center(a) ? -200 : front(a) ? -100 : 0) -
+      (center(b) ? -200 : front(b) ? -100 : 0) + rank(a) - rank(b));
+  }
   const frontOnly = item.data.model === "computer" || item.data.model === "laundry" ||
     item.data.model === "fireplace" || item.data.model === "sewing" ||
     item.data.model === "piano" || item.data.model === "telescope" ||
-    item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel" || item.data.model === "drumkit" ||
+    item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel" ||
     item.data.model === "woodbench" || item.data.model === "birdfeeder" || item.data.model === "bathtub";
   const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
   // Reserve a real seat on either side of the bench, even after rotation.
@@ -215,7 +230,5 @@ export function approachCells(
         const pos=rot?b-z:a-x, span=rot?d:w;
         return span===3 ? pos===0 || pos===2 : pos===1 || pos===2;
       }) : accessible;
-  const centered = item.data.model === "drumkit"
-    ? seats.filter(([a,b]) => rot ? b===z+1 : a===x+1) : seats;
-  return centered.sort((a, b) => rank(a) - rank(b));
+  return seats.sort((a, b) => rank(a) - rank(b));
 }
