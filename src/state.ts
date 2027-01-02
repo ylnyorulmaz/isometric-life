@@ -1,3 +1,4 @@
+import type { Turn } from "./rotation.ts";
 import { readHistory, type Reading } from "./reading.ts";
 import { readWorks, type Work } from "./works.ts";
 import { readCareer, type Career, type Wallet } from "./economy.ts";
@@ -90,7 +91,7 @@ export type WorldRecord = {
     defId: string;
     x: number;
     z: number;
-    rot?: 0 | 1;
+    rot?: Turn;
   }[];
   calendarStart?: string;
   timeZone?: string;

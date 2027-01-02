@@ -1,3 +1,4 @@
+import { toWorld } from "./rotation.ts";
 import { log } from "./log.ts";
 import * as THREE from "three";
 import { group, box, ball } from "./shapes.ts";
@@ -93,7 +94,8 @@ export function landingSpots(
       // The tray projects in front of the roof. Only garden placements
       // invite actual birds; a feeder can still be decorative indoors.
       if (!world.garden || inside(world.garden,left+item.w/2,top+item.d/2)) continue;
-      const x=left+item.w/2+(rot?.49:0),z=top+item.d/2+(rot?0:.49);
+      const [dx,dz]=toWorld(0,.49,rot);
+      const x=left+item.w/2+dx,z=top+item.d/2+dz;
       const holds=()=>items.includes(item)&&item.x===left&&item.z===top&&item.rot===rot
         && walkers().every(p=>Math.hypot(p.x-x,p.z-z)>.85);
       if(holds())perches.push({kind:"feeder",x,y:1.653,z,holds});

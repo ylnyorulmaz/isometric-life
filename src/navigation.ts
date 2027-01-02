@@ -1,3 +1,4 @@
+import { localCell, localSize, type Turn } from "./rotation.ts";
 import PF from "pathfinding";
 import { N, type Cell, type Rect } from "./catalog.ts";
 import { canCross, type StructureState } from "./structure.ts";
@@ -158,25 +159,26 @@ export { N };
 
 // Rotate both the model front and the fridge hinge. Never reach through a wall.
 export function approachCells(
-  item: Rect & { rot: 0 | 1; data: { model?: string; wall?: boolean } },
+  item: Rect & { rot: Turn; data: { model?: string; wall?: boolean } },
   from: Cell,
   ctx: PathContext,
+  includeBlocked = false,
 ) {
-  const { x, z, w, d, rot } = item;
+  const { x, z, w, d } = item;
   if (item.data.wall) {
     // Stand back one cell facing the wall, or right under the decoration.
     const turn = wallFacing([x, z], ctx.structure);
     if (turn === undefined) return [];
     const front = frontCell([x, z], turn);
-    return canCross(front, [x, z], ctx.lotW, ctx.lotD, ctx.structure)
+    return (includeBlocked || canCross(front, [x, z], ctx.lotW, ctx.lotD, ctx.structure))
       ? [front, [x, z] as Cell]
       : [[x, z] as Cell];
   }
   const edges: Cell[] = [];
   function add(outside: Cell, inside: Cell) {
-    if (outside[0] >= 0 && outside[1] >= 0 &&
+    if (includeBlocked || (outside[0] >= 0 && outside[1] >= 0 &&
         outside[0] < ctx.lotW && outside[1] < ctx.lotD &&
-        canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure))
+        canCross(outside, inside, ctx.lotW, ctx.lotD, ctx.structure)))
       edges.push(outside);
   }
   for (let a = x; a < x + w; a++) {
@@ -187,21 +189,14 @@ export function approachCells(
     add([x - 1, b], [x, b]);
     add([x + w, b], [x + w - 1, b]);
   }
-  function rank([a, b]: Cell) {
-    const fridge = item.data.model === "fridge";
-    const front = fridge
-      ? rot
-        ? b === z - 1
-        : a === x + w
-      : rot
-        ? a === x + w
-        : b === z + d;
-    const hinge = fridge && (rot ? a === x : b === z);
-    return (
-      Math.hypot(a - from[0], b - from[1]) +
-      (front ? 0 : 100) +
-      (hinge ? 50 : 0)
-    );
+  const [lw,ld] = localSize(item);
+  const front = (cell: Cell) => localCell(item,cell)[1] === ld;
+  function rank(cell: Cell) {
+    const [a,b]=cell, [u,v]=localCell(item,cell);
+    const fridge=item.data.model==="fridge";
+    const preferred=fridge ? u===lw : front(cell);
+    const hinge=fridge && v===0;
+    return Math.hypot(a-from[0],b-from[1])+(preferred?0:100)+(hinge?50:0);
   }
   // Control panels and built-in chairs are on the front of these objects.
   // Do not animate through a rear wall or from behind a desk.
@@ -209,11 +204,11 @@ export function approachCells(
   // and either side of its last row. A fence may remove the center tile
   // entirely; side entry is legitimate and never crosses the drum shells.
   if (item.data.model === "drumkit") {
-    const front = ([a,b]: Cell) => rot ? a === x+w : b === z+d;
-    const side = ([a,b]: Cell) => rot
-      ? a === x+w-1 && (b === z-1 || b === z+d)
-      : b === z+d-1 && (a === x-1 || a === x+w);
-    const center = ([a,b]: Cell) => front([a,b]) && (rot ? b === z+1 : a === x+1);
+    const side = (cell: Cell) => {
+      const [u,v]=localCell(item,cell);
+      return v===ld-1 && (u===-1 || u===lw);
+    };
+    const center = (cell: Cell) => front(cell) && localCell(item,cell)[0]===1;
     return edges.filter(p => front(p) || side(p)).sort((a,b) =>
       (center(a) ? -200 : front(a) ? -100 : 0) -
       (center(b) ? -200 : front(b) ? -100 : 0) + rank(a) - rank(b));
@@ -223,11 +218,11 @@ export function approachCells(
     item.data.model === "piano" || item.data.model === "telescope" ||
     item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel" ||
     item.data.model === "woodbench" || item.data.model === "birdfeeder" || item.data.model === "bathtub";
-  const accessible = frontOnly ? edges.filter(([a,b]) => rot ? a===x+w : b===z+d) : edges;
+  const accessible = frontOnly ? edges.filter(front) : edges;
   // Reserve a real seat on either side of the bench, even after rotation.
   const seats = item.data.model === "piano" || item.data.model === "swing"
     ? accessible.filter(([a,b]) => {
-        const pos=rot?b-z:a-x, span=rot?d:w;
+        const pos=localCell(item,[a,b])[0], span=lw;
         return span===3 ? pos===0 || pos===2 : pos===1 || pos===2;
       }) : accessible;
   return seats.sort((a, b) => rank(a) - rank(b));

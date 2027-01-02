@@ -1,3 +1,4 @@
+import type { Turn } from "./rotation.ts";
 import { log } from "./log.ts";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -18,7 +19,7 @@ export type Item = {
   w: number;
   d: number;
   uid: string;
-  rot: 0 | 1;
+  rot: Turn;
   model: THREE.Group;
   parts: Parts;
 };
@@ -31,7 +32,7 @@ async function spawn(
   w: number,
   d: number,
   uid: string,
-  rot: 0 | 1,
+  rot: Turn,
 ): Promise<Item> {
   const model = new THREE.Group();
   model.position.set(x + w / 2, 0, z + d / 2);
@@ -145,7 +146,7 @@ export async function addItem(
   data: Definition,
   x: number,
   z: number,
-  rot: 0 | 1,
+  rot: Turn,
   uid: string,
 ): Promise<Item> {
   const [w, d] = footprint(data, rot);

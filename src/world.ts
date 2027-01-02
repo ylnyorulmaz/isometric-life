@@ -1,3 +1,4 @@
+import { readTurn, swapsAxes, type Turn } from "./rotation.ts";
 import { layout, type Cell, type Definition, type Rect } from "./catalog.ts";
 import { fits } from "./placement.ts";
 import { isCell, cellKey, type WorldRecord } from "./state.ts";
@@ -49,7 +50,7 @@ export type FurnitureInstance = {
   defId: string;
   x: number;
   z: number;
-  rot: 0 | 1;
+  rot: Turn;
 };
 
 export type WorldState = {
@@ -72,9 +73,9 @@ function clampLot(n: unknown, fallback: number) {
   return Math.min(MAX_LOT, Math.max(MIN_LOT, n));
 }
 
-export function footprint(def: Definition, rot: 0 | 1): [number, number] {
+export function footprint(def: Definition, rot: Turn): [number, number] {
   const [w, d] = def.size;
-  return rot ? [d, w] : [w, d];
+  return swapsAxes(rot) ? [d, w] : [w, d];
 }
 
 function legacyInstances(
@@ -118,7 +119,7 @@ function parseInstances(
     const { defId, x, z, uid, rot } = row as FurnitureInstance;
     const def = defs.get(defId);
     if (!def || !Number.isInteger(x) || !Number.isInteger(z)) continue;
-    const rotation = rot === 1 ? 1 : 0;
+    const rotation = readTurn(rot);
     const [w, d] = footprint(def, rotation);
     const rect = { x, z, w, d };
     const placed = def.wall ? hung : floor;

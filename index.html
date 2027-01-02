@@ -836,6 +836,7 @@
       #plan #clear-plan{background:transparent;color:#923d2b}
       #task:has(#plan:not([hidden])) #cancel{display:none}
       #task:has(#plan:not([hidden])):has(#actions:not([hidden])) #cancel{display:flex}
+
     </style>
     <style>
       @media (max-width:760px){
@@ -1096,6 +1097,61 @@
 #patik-target{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(130px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:90vw;min-height:44px;padding:10px 16px;border-radius:18px;white-space:normal}
 @media(max-height:519px){#patik-target{bottom:65px}}
 #patik header button{width:44px;font-size:22px}
+      /* Construction dock: one wide, calm, categorized shelf instead of a cramped list. */
+      #build{width:min(1240px,calc(100vw - 24px));max-width:none;bottom:calc(var(--safe) + 51px);padding:10px 14px;gap:7px;max-height:44dvh;border:1px solid #d8d4c4;border-radius:20px;background:#fffdf5;box-shadow:0 9px 35px #25453926}
+      #build.compact{width:min(1240px,calc(100vw - 24px))}
+      #build.compact #build-tools{display:flex}
+      #build #build-tools{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px;scrollbar-width:thin}
+      #build-tools button{min-height:36px;border:1px solid transparent}
+      #build-tools button[aria-pressed=true]{border-color:#214d41}
+      #build-header{gap:8px}
+      .build-info{min-width:0;display:flex;flex-direction:column;gap:2px}
+      #build-status{font-size:14px;font-weight:700;color:#254539;white-space:normal;padding:0}
+      #build-access{font-size:12px;color:#527568;max-width:100%;line-height:1.3}
+      #build-access:empty{display:none}
+      #build-access[data-state=blocked]{color:#a5462c;font-weight:700}
+      #build-access[data-state=warning]{color:#976020;font-weight:700}
+      #build-context{display:block;min-width:0;flex-shrink:0}
+      #build #build-catalog{display:flex;flex-direction:column;flex-wrap:nowrap;max-height:none;overflow:visible;gap:6px;width:100%;min-width:0;scroll-snap-type:none}
+      #build #build-categories{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}
+      #build #build-categories button{min-height:34px;padding:6px 11px;font-size:12.5px;font-weight:700;background:#e7efe5;color:#214d41;border:1px solid #dbe5d9;border-radius:999px}
+      #build #build-categories button[aria-pressed=true]{background:#214d41;color:white;border-color:#214d41}
+      #build-catalog-nav{display:flex;align-items:stretch;gap:6px;min-width:0;width:100%}
+      #build-cards{display:flex;flex:1;min-width:0;gap:8px;overflow-x:auto;padding:3px 1px 6px;scrollbar-width:thin;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+      #build #catalog-prev,#build #catalog-next{width:34px;min-width:34px;min-height:44px;padding:0;font-size:24px;border:1px solid #d8dccc;background:#edf0e8;color:#214d41;align-self:stretch;justify-content:center}
+      #build #build-cards .catalog-card{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;text-align:left;column-gap:6px;row-gap:5px;width:162px;min-height:78px;flex:0 0 162px;white-space:normal;padding:9px 10px;border:1px solid #d8dccc;background:#f6f1e6;color:#254539;border-radius:13px;scroll-snap-align:start;font-size:13px}
+      #build #build-cards .catalog-card[aria-pressed=true]{border:2px solid #238568;background:#e0f0e5;box-shadow:inset 0 0 0 1px #fff;color:#214d41;padding:8px 9px}
+      .catalog-icon{font-size:25px;line-height:1;text-align:center}
+      .catalog-name{font-size:12.5px;line-height:1.22;overflow-wrap:anywhere}
+      .catalog-detail{grid-column:1/-1;display:flex;justify-content:space-between;gap:5px;align-items:center;font-weight:650;font-size:12px}
+      .catalog-price{color:#24684e}
+      .catalog-size{padding:2px 5px;background:#e4e1d5;color:#5e685d;border-radius:6px;font-size:11px;white-space:nowrap}
+      #build-actions{justify-content:flex-end;gap:6px;overflow-x:auto;flex-shrink:0}
+      #build-done{margin-left:0}
+      #build-rotate{background:#e7efe5;color:#214d41;font-weight:700}
+      #build-rotate:disabled{opacity:.5}
+      #build #catalog-toggle{min-height:36px}
+      @media(max-width:740px){
+        #build,#build.compact{width:calc(100vw - 12px);padding:7px 9px;max-height:45dvh;border-radius:15px}
+        #build #build-tools,#build-actions{display:flex;flex-wrap:nowrap;justify-content:flex-start}
+        #build #build-tools button,#build #build-categories button{min-height:44px}
+        #build-status{font-size:12px}
+        #build-access{font-size:11.5px}
+        #build #build-cards .catalog-card{width:148px;flex-basis:148px;min-height:75px}
+        #build #catalog-prev,#build #catalog-next{width:38px;min-width:38px}
+        #build-done{margin-left:auto}
+      }
+      @media(pointer:coarse) and (min-height:520px){
+        #build #build-tools button,#build #build-categories button,#build #catalog-prev,#build #catalog-next{min-height:44px;min-width:44px}
+      }
+      @media(max-height:519px){
+        #build,#build.compact{left:auto;right:6px;top:6px;bottom:auto;transform:none;width:246px;max-height:calc(100dvh - 12px);padding:7px}
+        #build #build-tools{flex-wrap:wrap;overflow:visible}
+        #build #build-categories button{min-height:36px}
+        #build #build-cards .catalog-card{flex-basis:144px}
+        #build-header{flex-wrap:wrap}
+        #build-actions{justify-content:flex-start;flex-wrap:wrap}
+      }
 </style>
 </head>
   <body>
@@ -1348,11 +1404,18 @@
     <div id="build" hidden>
       <div id="build-tools" role="group" aria-label="İnşaat araçları"></div>
       <div id="build-header">
-        <span id="build-status"></span>
+        <div class="build-info"><span id="build-status"></span><output id="build-access" aria-live="polite"></output></div>
         <button id="catalog-toggle" type="button" aria-controls="build-catalog" hidden>Kataloğu daralt</button>
       </div>
       <div id="build-context">
-        <div id="build-catalog" data-pane="catalog" hidden></div>
+        <div id="build-catalog" data-pane="catalog" hidden>
+          <div id="build-categories" role="group" aria-label="Eşya kategorileri"></div>
+          <div id="build-catalog-nav">
+            <button type="button" id="catalog-prev" aria-label="Önceki eşyalar">‹</button>
+            <div id="build-cards" role="group" aria-label="Kategori eşyaları"></div>
+            <button type="button" id="catalog-next" aria-label="Sonraki eşyalar">›</button>
+          </div>
+        </div>
         <div id="build-floors" data-pane="floors" hidden></div>
         <div id="build-walls" data-pane="walls" hidden></div>
         <div id="build-parcels" data-pane="parcels" hidden></div>

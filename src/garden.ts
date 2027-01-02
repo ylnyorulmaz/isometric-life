@@ -1,3 +1,4 @@
+import { swapsAxes } from "./rotation.ts";
 import { MAX_LOT, type Cell, type Rect, type Definition } from "./catalog.ts";
 import { edgeKey, parseEdge, perimeterEdges, type Edge } from "./edges.ts";
 import { isCell, type CharacterRecord } from "./state.ts";
@@ -72,7 +73,8 @@ export function surround(
   if (blank) return;
   const occupied = w.instances.map((i) => {
     const size = catalog.find((d) => d.id === i.defId)!.size;
-    return { ...i, w: size[i.rot], d: size[1 - i.rot] };
+    const axis = swapsAxes(i.rot) ? 1 : 0;
+    return { ...i, w: size[axis], d: size[1 - axis] };
   });
   const front = n + depth - 1;
   const doors = w.structure.openings;

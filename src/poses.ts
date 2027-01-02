@@ -1,3 +1,4 @@
+import { toWorld, type Turn } from "./rotation.ts";
 import { blink } from "./motion.ts";
 import * as THREE from "three";
 import type { character } from "./actor.ts";
@@ -5,7 +6,7 @@ import type { Animation, Rect } from "./catalog.ts";
 import type { Parts } from "./models.ts";
 type Rig = ReturnType<typeof character>;
 type Item = Rect & {
-  rot?: 0 | 1;
+  rot?: Turn;
   data: { model?: string };
   parts?: Parts;
   model?: { rotation: { y: number } };
@@ -115,8 +116,8 @@ export function pose(
             ? 0.27
             : 0.63;
     angle = (((sleep && !bed ? 1 : 0) + (item.rot ?? 0)) * Math.PI) / 2;
-    x = dx + (item.rot ? front : side);
-    z = dz + (item.rot ? -side : front);
+    const [ox,oz]=toWorld(side,front,item.rot??0);
+    x=dx+ox;z=dz+oz;
     y = sleep
       ? (bed ? 1.04 : 1.34) + 0.018 * Math.sin(t * 3)
       : 1.18 - HIP * rig.height;

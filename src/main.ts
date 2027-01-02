@@ -1,3 +1,6 @@
+import { buildAccess } from "./buildAccess.ts";
+import { accessArrows } from "./accessArrows.ts";
+import { rotateTurn, type Turn } from "./rotation.ts";
 import { pickNearest, itemPickTarget, isVisible, type PickTarget } from "./picking.ts";
 import {milestoneNotes,milestoneSharedNotes} from "./milestonePose.ts";
 import {playroomNotes,playroomResult} from "./playroomPose.ts";
@@ -391,7 +394,7 @@ export async function start(provided?: Store) {
       person.rig.actor.position.set(x + 0.5, 0.05, z + 0.5);
     });
     buildItem = undefined;
-    ghost.visible = false;
+    clearPlacement();
     refreshWorld();
     syncParcelCamera();
     syncButtons();
@@ -459,10 +462,10 @@ export async function start(provided?: Store) {
   }
 
   let building = false;
-  let buildTool: BuildTool = "move";
+  let buildTool: BuildTool = "place";
   let buildItem: Item | undefined;
-  let placeId = CATALOG[0]?.id ?? "plant";
-  let placeRot: 0 | 1 = 0;
+  let placeId = CATALOG.find(d=>d.id==="sofa")?.id ?? CATALOG[0]?.id ?? "plant";
+  let placeRot: Turn = 0;
   let floorPaint = "parke";
   let wallPaint = "krem";
   const ghost = new THREE.Mesh(
@@ -479,6 +482,44 @@ export async function start(provided?: Store) {
   ghost.visible = false;
   scene.add(ghost);
   const pickMaterial = ghost.material as THREE.MeshBasicMaterial;
+  const directionArrows = accessArrows(scene, !HEADLESS && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const accessText = document.querySelector<HTMLOutputElement>("#build-access")!;
+  let previewCell: Cell | undefined, previewKey="", touchConfirmKey="";
+  function accessNote(message="",state=""){
+    if(accessText.textContent!==message)accessText.textContent=message;
+    if(!HEADLESS)accessText.dataset.state=state;
+  }
+  function clearPlacement(){
+    ghost.visible=false;directionArrows.hide();
+    previewCell=undefined;previewKey="";touchConfirmKey="";
+    accessNote(building&&(buildTool==="place"||buildTool==="move")?"Yeşil ok: açık geçiş · Kırmızı ×: kapalı geçiş.":"");
+  }
+  function showPlacement(cell:Cell, force=false){
+    const moving=buildTool==="move"?buildItem:undefined;
+    const def=buildTool==="place"?CATALOG.find(d=>d.id===placeId):moving?.data;
+    if(!def){clearPlacement();return;}
+    const rot=moving?.rot??placeRot,[w,d]=footprint(def,rot);
+    const rect=anchorAt({x:0,z:0,w,d},cell),key=[buildTool,moving?.uid??def.id,rot,...cell].join(":");
+    if(!force&&key===previewKey&&ghost.visible)return;
+    if(key!==previewKey)touchConfirmKey="";
+    previewCell=cell;previewKey=key;
+    const ok=placeable(def,rect,moving);
+    ghost.scale.set(w,d,1);
+    ghost.position.set(rect.x+w/2,.045,rect.z+d/2);
+    ghost.visible=true;hover.visible=false;
+    if(!ok){
+      pickMaterial.color.setHex(0xb4482f);
+      directionArrows.hide();accessNote("Yerleştirilemez · alan dolu veya parsel dışında.","blocked");
+      dirty=true;return;
+    }
+    const access=buildAccess({...rect,rot,data:def},layoutRects(moving),people.map(p=>p.record.cell),pathCtx());
+    directionArrows.show(rect,access.markers);
+    const warning=!access.usable||!access.pairReady;
+    pickMaterial.color.setHex(warning?0xe0a943:0x00ad58);
+    accessNote(access.message,warning?"warning":"open");
+    dirty=true;
+  }
+
 
   let dirty = true;
   const canvas = renderer.domElement;
@@ -547,35 +588,8 @@ export async function start(provided?: Store) {
     dirty = true;
     const c = pick(e);
     pointAt(building ? undefined : pointedAt(c));
-    if (building && c && (buildTool === "move" || buildTool === "place")) {
-      let w = 1,
-        d = 1;
-      if (buildTool === "place") {
-        const def = CATALOG.find((entry) => entry.id === placeId);
-        if (!def) return;
-        [w, d] = footprint(def, placeRot);
-      } else if (!buildItem) return;
-      else {
-        w = buildItem.w;
-        d = buildItem.d;
-      }
-      hover.visible = false;
-      const ghostRect = anchorAt({ x: 0, z: 0, w, d }, c);
-      const ghostDef =
-        buildTool === "place"
-          ? CATALOG.find((entry) => entry.id === placeId)
-          : buildItem?.data;
-      const ok =
-        !!ghostDef &&
-        placeable(
-          ghostDef,
-          ghostRect,
-          buildTool === "place" ? undefined : buildItem,
-        );
-      ghost.scale.set(w, d, 1);
-      ghost.position.set(ghostRect.x + w / 2, 0.045, ghostRect.z + d / 2);
-      pickMaterial.color.setHex(ok ? 0x00ad58 : 0xb4482f);
-      ghost.visible = true;
+    if (building && c && (buildTool === "place" || (buildTool === "move" && buildItem))) {
+      showPlacement(c);
       return;
     }
     if (
@@ -589,7 +603,7 @@ export async function start(provided?: Store) {
       const detail = pickDetail(e);
       if (detail) {
         hover.visible = false;
-        ghost.visible = false;
+        clearPlacement();
         const ok = edgePreviewForTool(
           buildTool,
           detail.edge,
@@ -607,18 +621,22 @@ export async function start(provided?: Store) {
       }
     }
     walls.showEdgePreview(undefined, false);
-    ghost.visible = false;
+    clearPlacement();
     hover.visible = !!c && grid.isWalkableAt(...c) && e.pointerType === "mouse";
     if (c && hover.visible) hover.position.set(c[0] + 0.5, 0.055, c[1] + 0.5);
   };
-  const invalidate = () => {
+  const invalidate = (keepPlacement=false) => {
     pointAt(undefined);
     hover.visible = false;
-    ghost.visible = false;
+    if(!keepPlacement||!building||!previewCell)clearPlacement();
     walls.showEdgePreview(undefined, false);
     dirty = true;
   };
-  canvas.onpointerleave = invalidate;
+  canvas.onpointerleave = () => {
+    // Keep the last preview while the player uses the rotate/catalog controls.
+    if(building&&previewCell){pointAt(undefined);hover.visible=false;dirty=true;}
+    else invalidate();
+  };
 
   // Furniture actions use the closest reachable free edge of the footprint.
   const actions = document.querySelector<HTMLElement>("#actions")!;
@@ -752,6 +770,18 @@ export async function start(provided?: Store) {
   function handleTap(event: PointerEvent) {
     if (failed || loadingEdit || resetting) return;
     if (building) {
+      if(event.pointerType==="touch"&&(buildTool==="place"||(buildTool==="move"&&buildItem))){
+        const cell=pick(event);
+        if(cell&&(buildTool==="place"||!findItem(event))){
+          showPlacement(cell);
+          if(touchConfirmKey!==previewKey){
+            touchConfirmKey=previewKey;
+            const note=accessText.textContent??"";
+            accessNote(note+" · Aynı kareye tekrar dokun: yerleştir.",accessText.dataset.state??"");
+            return;
+          }
+        }
+      }
       loadingEdit = true;
       void buildTap(event)
         .catch((error) =>
@@ -2363,6 +2393,7 @@ export async function start(provided?: Store) {
     return blocks;
   }
   function refreshWorld() {
+    clearPlacement();
     dirty = true;
     grid = rebuildGrid();
     robot?.layout(grid, pathCtx(), worldState.garden);
@@ -2408,9 +2439,13 @@ export async function start(provided?: Store) {
     saveSoon();
   }
   function accessWarning(item: Item) {
-    if (item.data.model !== "drumkit") return undefined;
-    return approachCells(item, [item.x, item.z], pathCtx()).some(cell => grid.isWalkableAt(...cell))
-      ? undefined : "Bateri oturağı kapalı. Önünde veya yanında bir kare boş bırak.";
+    if(!item.data.interactions.length)return undefined;
+    const result=buildAccess(item,layoutRects(item),people.map(p=>p.record.cell),pathCtx());
+    return !result.usable||!result.pairReady ? item.data.name+" · "+result.message : undefined;
+  }
+  function buildNotice(text:string){
+    document.querySelector<HTMLElement>("#build-status")!.textContent=
+      (wallet.sandbox?"Serbest":money(wallet.balance))+" · "+text;
   }
   function moveDecor(item: Item, x: number, z: number) {
     const rect = { x, z, w: item.w, d: item.d };
@@ -2423,22 +2458,21 @@ export async function start(provided?: Store) {
       return false;
     }
     applyLayout(item, rect);
-    notice(accessWarning(item) ?? item.data.name + " taşındı.", 3500);
+    buildNotice(accessWarning(item) ?? item.data.name + " taşındı.");
     return true;
   }
   function rotateDecor(item: Item) {
-    const nextRot = item.rot ? 0 : 1;
-    const [w, d] =
-      nextRot === 1 ? [item.d, item.w] : [item.data.size[0], item.data.size[1]];
+    const nextRot = rotateTurn(item.rot);
+    const [w,d] = footprint(item.data,nextRot);
     const rect = rotated({ x: item.x, z: item.z, w: item.w, d: item.d });
     const trial = { ...rect, w, d };
     if (!placeable(item.data, trial, item)) {
-      notice("Döndürülemez; yer yok.");
+      buildNotice("Döndürülemez; yer yok.");
       return false;
     }
     item.rot = nextRot;
     applyLayout(item, { x: trial.x, z: trial.z, w, d });
-    notice(accessWarning(item) ?? item.data.name + " döndürüldü.", 3500);
+    buildNotice(accessWarning(item) ?? item.data.name + " döndürüldü.");
     return true;
   }
   function halt(person: Person, message: string) {
@@ -2808,6 +2842,9 @@ export async function start(provided?: Store) {
     getBuildItem: () => buildItem,
     setBuildItem: (item: Item | undefined) => {
       buildItem = item;
+      if(item)showPlacement([item.x+Math.floor(item.w/2),item.z+Math.floor(item.d/2)],true);
+      else clearPlacement();
+      buildUi.refresh();
     },
     pick,
     pickDetail,
@@ -3419,6 +3456,8 @@ export async function start(provided?: Store) {
     document.body.classList.toggle("editing", active);
     cam.setEditing(active);
     if (active) {
+      buildTool="place";buildItem=undefined;
+      clearPlacement();
       edits.begin(capture());
       syncButtons();
       menu.close();
@@ -3426,7 +3465,7 @@ export async function start(provided?: Store) {
     last = performance.now();
     if (!active) {
       buildItem = undefined;
-      ghost.visible = false;
+      clearPlacement();
       hint.textContent = instruction;
     } else {
       choosing = undefined;
@@ -3549,8 +3588,11 @@ export async function start(provided?: Store) {
     },
     catalog: () => CATALOG,
     placeId: () => placeId,
+    turn: () => buildTool==="move"&&buildItem?buildItem.rot:placeRot,
+    canRotate: () => buildTool==="place" ? !CATALOG.find(d=>d.id===placeId)?.wall : buildTool==="move" && !!buildItem && !buildItem.data.wall,
     setPlaceId: (id) => {
-      placeId = id;
+      if(id!==placeId){placeId=id;placeRot=0;previewKey="";touchConfirmKey="";}
+      if(previewCell&&buildTool==="place")showPlacement(previewCell,true);
     },
     floorId: () => floorPaint,
     setFloorId: (id) => {
@@ -3626,14 +3668,29 @@ export async function start(provided?: Store) {
     },
     undo: () => travel(-1),
   });
-  document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick = () => {
-    if (building && buildTool === "place" && !buildItem) {
-      placeRot = placeRot ? 0 : 1;
-      dirty = true;
-      return;
+  function rotateSelection(){
+    if(!building)return;
+    if(buildTool==="place"){
+      if(CATALOG.find(d=>d.id===placeId)?.wall)return;
+      placeRot=rotateTurn(placeRot);touchConfirmKey="";
+      if(previewCell)showPlacement(previewCell,true);
+      buildUi.refresh();dirty=true;return;
     }
-    if (buildItem) rotateDecor(buildItem);
-  };
+    if(buildItem&&buildTool==="move"&&!buildItem.data.wall){
+      const item=buildItem;
+      if(rotateDecor(item)){
+        buildUi.refresh();
+        showPlacement([item.x+Math.floor(item.w/2),item.z+Math.floor(item.d/2)],true);
+        buildNotice(accessWarning(item)??item.data.name+" döndürüldü.");
+      }
+    }
+  }
+  document.querySelector<HTMLButtonElement>("#build-rotate")!.onclick=rotateSelection;
+  window.addEventListener("keydown",e=>{
+    if(!building||e.key?.toLowerCase()!=="r"||e.ctrlKey||e.altKey||e.metaKey||
+      document.querySelector("dialog[open]")||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName??""))return;
+    e.preventDefault();rotateSelection();
+  });
   const creator = openCreator({
     suggestName: () => "Sakin " + (people.length + 1),
     save: createPerson,
@@ -3904,6 +3961,7 @@ export async function start(provided?: Store) {
       !building && !loadingEdit && guideStep === "interact"
         ? guideItem()?.model
         : undefined;
+    if(building&&directionArrows.pulse(now))dirty=true;
     const lit =
       building || loadingEdit
         ? undefined

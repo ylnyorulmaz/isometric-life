@@ -1,3 +1,4 @@
+import { toLocal } from "./rotation.ts";
 import type { character } from "./actor.ts";
 import type { Item } from "./items.ts";
 import type { Activity } from "./catalog.ts";
@@ -42,7 +43,7 @@ function atSeat(
 function seatSide(r: Rig, item: Item) {
   const dx = r.actor.position.x - item.x - item.w / 2,
     dz = r.actor.position.z - item.z - item.d / 2;
-  return (item.rot === 1 ? -dz : dx) >= 0 ? 1 : -1;
+  return toLocal(dx,dz,item.rot)[0] >= 0 ? 1 : -1;
 }
 export function leisurePose(
   r: Rig,
