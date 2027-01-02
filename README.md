@@ -30,7 +30,7 @@ An isometric, single-player life simulation built with TypeScript, Three.js, Pat
 | Follow selected character | Takip. Drag or reset to stop. |
 | Undo and redo | Geri al and Yinele, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl+Y. Last 40 changes in the current build session. |
 | Build mode | İnşaat button or Menu → İnşaat modu (D): walls, windows, doors, floors, paint, roof, fence, parcels, place/move/delete furniture |
-| Place furniture | Use the categorized shelf; green arrows mark reachable approach cells, red × marks blocked ones. Rotate with R or Döndür (0°, 90°, 180°, 270°). On touch, tap once to preview and again to place. |
+| Place furniture | Use the categorized shelf, search by name or add favorites with the star button. Green arrows mark reachable approach cells; completely inaccessible placements are rejected before purchase. Amber means some residents or shared activities need another passage. Rotate with R or Döndür (0°, 90°, 180°, 270°). On touch, tap once to preview and again to place. |
 | Menu | ☰ button, bottom left. Grouped into Ev, Hane, Ayarlar and Geri alınamaz |
 | Keyboard shortcuts | ? or Menü → Kısayollar |
 

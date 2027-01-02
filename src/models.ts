@@ -118,6 +118,8 @@ export const builders = {
     box(bed, 0xfff6e8, 0, 0.84, -1.42, 1.3, 0.16, 0.52);
     box(bed, 0x4f7fa8, 0, 0.8, 0.6, 1.86, 0.1, 2.36);
     box(bed, 0xf1e2c8, 0, 0.82, -0.46, 1.86, 0.08, 0.3);
+    for(const x of [-.83,.83])box(bed,0x7c9db6,x,.855,.67,.026,.015,2.16);
+    for(const z of [.20,.86,1.52])box(bed,0x608eb2,0,.855,z,1.62,.012,.024);
     return {};
   },
   // The console is at -z. The runner faces it.
@@ -152,10 +154,15 @@ export const builders = {
     return {};
   },
   sofa(sofa: THREE.Group): Parts {
+    for(const x of [-1.64,1.64])for(const z of [-.72,.72])
+      box(sofa,0x654638,x,.10,z,.20,.20,.19);
     box(sofa, 0xc5543b, 0, 0.5, 0, 3.94, 0.74, 1.88);
     box(sofa, 0xd56649, 0, 1.18, -0.73, 3.9, 1.25, 0.45);
     for (const s of [-1, 1]) {
       box(sofa, 0xf18a61, s * 0.81, 0.92, 0.2, 1.58, 0.32, 1.35);
+      // Thin upholstery piping reads at close zoom without a new texture.
+      box(sofa,0xe77853,s*.81,1.075,.865,1.50,.033,.035);
+      box(sofa,0xe77853,s*.81,1.075,-.465,1.50,.033,.035);
       box(sofa, 0xde694b, s * 1.78, 0.96, 0.12, 0.36, 0.78, 1.62);
       box(
         sofa,
@@ -172,6 +179,8 @@ export const builders = {
   },
   table(table: THREE.Group): Parts {
     box(table, oak, 0, 0.81, 0, 2.88, 0.2, 1.82);
+    for(const z of [-.59,0,.59])box(table,0xb67d55,0,.915,z,2.72,.012,.024);
+    for(const x of [-1.35,1.35])box(table,0x895339,x,.79,0,.06,.12,1.71);
     for (const x of [-1.2, 1.2])
       for (const z of [-0.68, 0.68])
         box(table, dark, x, 0.38, z, 0.15, 0.76, 0.15);
@@ -234,6 +243,10 @@ export const builders = {
     box(stool, 0x245453, 0, 0.31, 0, 1.58, 0.52, 1.58);
     box(stool, 0x499e99, 0, 0.75, 0, 1.85, 0.58, 1.85);
     box(stool, 0x6dbab0, 0, 1.06, 0, 1.78, 0.09, 1.78);
+    for(const side of [-1,1]){
+      box(stool,0x438c84,side*.86,1.105,0,.025,.019,1.7);
+      box(stool,0x438c84,0,1.105,side*.86,1.7,.019,.025);
+    }
     return {};
   },
   fridge(g: THREE.Group): Parts {

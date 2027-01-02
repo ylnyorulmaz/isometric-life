@@ -125,15 +125,24 @@ export function aquarium(g: THREE.Group) {
   box(g, brass, 0, 0.87, 0, 1.8, 0.13, 0.74);
   for (const x of [-0.71, -0.55, 0.7])
     ball(g, 0x58b66c, x, 1.13, 0, 0.09, 0.34, 0.09).rotation.z = x * 0.35;
+  const fishGroups:THREE.Group[]=[];
   for (const side of [-1, 1]) {
     const fish = group(g, 0.31 * side, 1.4 + side * 0.19, 0.12);
+    fishGroups.push(fish);
     fish.rotation.y = side === 1 ? 0 : Math.PI;
     ball(fish, side === 1 ? coral : brass, 0, 0, 0, 0.21, 0.135, 0.09);
     box(fish, cream, -0.21, 0, 0, 0.12, 0.12, 0.03).rotation.z = 0.79;
     for (const z of [-0.08, 0.08])
       ball(fish, dark, 0.09, 0.03, z, 0.025, 0.025, 0.025);
   }
-  return {};
+  // Two small fish swim along opposite paths, with no allocations per tick.
+  return {animate(t:number){
+    for(let i=0;i<fishGroups.length;i++){
+      const fish=fishGroups[i],side=i?1:-1,phase=t*4*Math.PI+i*Math.PI;
+      fish.position.set(.31*side+(t?.17*Math.sin(phase):0),1.4+side*.19+(t?.04*Math.sin(phase*2):0),.12+(t?.07*Math.sin(phase):0));
+      fish.rotation.y=t===0?(side===1?0:Math.PI):Math.cos(phase)<0?Math.PI:0;
+    }
+  }};
 }
 
 export function tea(g: THREE.Group) {

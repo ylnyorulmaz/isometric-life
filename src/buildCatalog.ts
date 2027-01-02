@@ -9,12 +9,21 @@ export const categories = [
   {id:"pets", label:"Hayvanlar", icon:"🐾", items:{aquarium:"🐠",dogtoybox:"🎾",yarnbasket:"🧶"}},
   {id:"decor", label:"Dekor", icon:"🖼️", items:{painting:"🖼️",photos:"📸",plant:"🪴"}},
 ] as const;
-export type CategoryId = typeof categories[number]["id"] | "all";
+export type CategoryId = typeof categories[number]["id"] | "all" | "favorites";
 const lookup = new Map<string,{category: CategoryId;icon:string}>();
 for(const category of categories)for(const [id,icon] of Object.entries(category.items))lookup.set(id,{category:category.id,icon});
 export function catalogMeta(def:Definition) {
   return lookup.get(def.id) ?? {category:def.outdoor?"garden" as const:"decor" as const,icon:def.outdoor?"🌿":"📦"};
 }
-export function catalogItems(catalog:Definition[],category:CategoryId) {
-  return catalog.filter(def=>category==="all"||catalogMeta(def).category===category);
+// Turkish i/ı and accented Latin letters should be searchable with either
+// keyboard. Search the display name and identifier, never user HTML.
+const normalize = (value:string) => value.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu,"").replace(/ı/g,"i");
+export function catalogItems(catalog:Definition[],category:CategoryId,query="",favorites:ReadonlySet<string>=new Set()) {
+  const terms=normalize(query).trim().split(/\s+/).filter(Boolean);
+  return catalog.filter(def=>(category==="all" || (category==="favorites"?favorites.has(def.id):catalogMeta(def).category===category)) &&
+    terms.every(term=>normalize(def.name+" "+def.id+" "+categories.find(c=>c.id===catalogMeta(def).category)?.label).includes(term)));
+}
+export function readFavorites(raw:unknown, catalog:Definition[]):Set<string> {
+  const ids=new Set(catalog.map(d=>d.id));
+  return new Set(Array.isArray(raw)?raw.filter((id):id is string=>typeof id==="string"&&ids.has(id)):[]);
 }

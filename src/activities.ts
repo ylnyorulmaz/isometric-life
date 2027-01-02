@@ -60,7 +60,7 @@ export function finishGame(
   );
 }
 type Grid = ReturnType<typeof gridFor>;
-export type SpotTarget = Pick<Item,"x"|"z"|"w"|"d"|"rot"|"data">;
+export type SpotTarget = Pick<Item,"x"|"z"|"w"|"d"|"rot"> & {data:Pick<Item["data"],"model"|"wall"|"interactions">};
 export function spots(item: SpotTarget, from: Cell, ctx: PathContext, guest=false, includeBlocked=false) {
   const edges=approachCells(item,from,ctx,includeBlocked);
   const model=item.data.model,[,d]=localSize(item);
@@ -93,6 +93,8 @@ export function routesFor(
       if (!pairSpotsCompatible(item,left,right)) continue;
       const second = pathTo(gb, b, right, ctx);
       if (!second.length) continue;
+      // Two residents cannot swap a single narrow tile simultaneously.
+      if(first.length>1&&second.length>1&&String(first[1])===String(b)&&String(second[1])===String(a))continue;
       if (
         !best ||
         first.length + second.length < best[0].length + best[1].length

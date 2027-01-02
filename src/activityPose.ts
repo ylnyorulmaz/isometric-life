@@ -15,28 +15,30 @@ export function activityPose(
   t: number,
   duration: number,
   partner?: Rig,
+  driveModel = true,
 ) {
   resetPose(r);
   const { actor, body, arms, elbows, head, spine } = r;
-  const f = Math.max(0, Math.min(1, t * 2, (duration - t) * 2));
+  const blend = Math.max(0, Math.min(1, t * 2, (duration - t) * 2));
+  const f=blend*blend*(3-2*blend);
   const dx = item.x + item.w / 2 - actor.position.x,
     dz = item.z + item.d / 2 - actor.position.z;
   const beat = Math.sin(t * Math.PI * 4);
   actor.rotation.y = Math.atan2(dx, dz);
   if (milestonePose(r,item,kind,t,duration,f,partner)) {
-    item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
+    if(driveModel)item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
     return;
   }
   if (playroomPose(r,item,kind,t,duration,f,partner)) {
-    item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
+    if(driveModel)item.parts.play?.(t/duration,kind,partner?.body??body,partner?body:undefined);
     return;
   }
   if (leisurePose(r, item, kind, t, duration, f, partner)) {
-    if (!partner) item.parts.play?.(t / duration, kind, body);
+    if (driveModel && !partner) item.parts.play?.(t / duration, kind, body);
     return;
   }
   if (hobbyPose(r, item, kind, t, f)) {
-    item.parts.play?.(t / duration, kind, body);
+    if(driveModel)item.parts.play?.(t / duration, kind, body);
     return;
   }
   if (kind === "dance" && partner) {
@@ -95,5 +97,12 @@ export function activityPose(
     arms[1].rotation.y = 0.34 * Math.cos(t * 5) * f;
     elbows[1].rotation.x = -0.61 * f;
   }
-  if (!partner) item.parts.play?.(t / duration, kind, body);
+  if (driveModel && !partner) item.parts.play?.(t / duration, kind, body);
+}
+
+/** Both poses are calculated before the shared prop is advanced exactly once. */
+export function sharedActivityPose(a:Rig,b:Rig,item:Item,kind:Activity,t:number,duration:number){
+  activityPose(a,item,kind,t,duration,undefined,false);
+  activityPose(b,item,kind,t,duration,a,false);
+  item.parts.play?.(t/duration,kind,a.body,b.body);
 }

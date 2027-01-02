@@ -217,8 +217,11 @@ export function approachCells(
     item.data.model === "fireplace" || item.data.model === "sewing" ||
     item.data.model === "piano" || item.data.model === "telescope" ||
     item.data.model === "swing" || item.data.model === "turntable" || item.data.model === "potterywheel" ||
-    item.data.model === "woodbench" || item.data.model === "birdfeeder" || item.data.model === "bathtub";
-  const accessible = frontOnly ? edges.filter(front) : edges;
+    item.data.model === "woodbench" || item.data.model === "birdfeeder" || item.data.model === "bathtub" || item.data.model === "easel";
+  // A shower has an open front and right side; the other two are glass.
+  // For the low bench the backrest should never be used as an entrance.
+  const accessible = item.data.model==="shower"?edges.filter(cell=>front(cell)||localCell(item,cell)[0]===lw)
+    : frontOnly||item.data.model==="gardenbench" ? edges.filter(front) : edges;
   // Reserve a real seat on either side of the bench, even after rotation.
   const seats = item.data.model === "piano" || item.data.model === "swing"
     ? accessible.filter(([a,b]) => {
