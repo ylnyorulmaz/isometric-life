@@ -667,6 +667,7 @@
       #view-tools button[aria-pressed=true],#focus-menu[aria-expanded=true]{background:#bd5534;color:white}
       #roster{position:absolute;bottom:calc(100% + 6px);right:0;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:14px;background:#fffaf0f0;box-shadow:0 4px 14px #214d4133;max-height:60dvh;overflow:auto}
       #roster[hidden]{display:none}
+      #roster .roster-heading{font-size:.75rem;font-weight:700;color:#416559;padding:4px 5px 0;border-top:1px solid #214d4126}
       #roster button[aria-current]{font-weight:700;border-color:#bd5534}
       #roster button{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
       #walls::before{content:"Duvar · ";white-space:pre}
@@ -1375,8 +1376,8 @@
     <div id="view-tools">
       <button id="walls" title="Duvar görünümü: Kesit · tıkla: Alçak">Kesit</button>
       <button id="follow" aria-pressed="false" title="Kamera seçili Sude'yi izlesin · sürükleyince durur">Takip</button>
-      <button id="focus-menu" aria-expanded="false" aria-controls="roster" title="Bir Sude'ye odaklan">Odak</button>
-      <div id="roster" role="group" aria-label="Sude'ye odaklan" hidden></div>
+      <button id="focus-menu" aria-expanded="false" aria-controls="roster" title="Sakin seç veya evcil hayvan bakımı">Ev halkı</button>
+      <div id="roster" role="group" aria-label="Sakinler ve evcil hayvanlar" hidden></div>
     </div>
     <nav aria-label="Kamera">
       <button id="ccw" aria-label="Sola döndür (Q)" title="Sola döndür (Q)">↶</button>

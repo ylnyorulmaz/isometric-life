@@ -57,8 +57,9 @@ export function milestonePose(r:Rig,item:Item,kind:Activity,t:number,duration:nu
     return true;
   }
   if(kind==="bath-soak"||kind==="bath-bubbles"){
-    // Pose the clothing-covered resident in the tub, under the foam. The
-    // path anchor remains on the approach tile and never enters furniture.
+    // Change only the visual outfit; the saved look and path anchor stay
+    // untouched. At both ends the ordinary outfit is restored.
+    r.setBathwear(f > .65);
     place(r,item,-.47,.71,0,Math.PI/2,f);
     spine.rotation.x=(-.42+.03*wave)*f;head.rotation.x=.18*f;
     for(let i=0;i<2;i++){

@@ -37,6 +37,7 @@ function rest(part: THREE.Object3D) {
 export function resetPose(rig: Rig, item?: Item) {
   const { body, legs, arms, knees, elbows, props, eyes } = rig;
   for (const eye of eyes) eye.scale.y = 0.061;
+  rig.setBathwear(false);
   rig.expression.fill(0);
   rig.spine.rotation.set(0, 0, 0);
   rig.spine.scale.setScalar(1);
